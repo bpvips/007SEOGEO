@@ -1,0 +1,125 @@
+/* Native post tables and the corresponding editor panel only. */
+.wp-list-table .column-llq_seo,
+.wp-list-table .column-llq_geo { width: 92px; }
+.wp-list-table .column-llq_geo .llq-geo-cell > a:not(.llq-light-open) { font-size: 12px; color: #6353a8; }
+.llq-editor-lights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 10px; align-items: start; }
+.llq-editor-lights .llq-light-editor + .llq-light-editor { background: #f6f4ff; }
+.llq-editor-lights .llq-light-reasons { background: transparent; }
+.llq-editor-lights .llq-light-editor { margin-block: 8px; }
+@media (min-width: 783px) and (max-width: 1199px) {
+    .wp-list-table .column-llq_geo, .wp-list-table .column-llq_seo { width: 76px; }
+    .wp-list-table .llq-light-more { display: none; }
+}
+.llq-light {
+	--llq-dot: #8c959f;
+	--llq-ink: #535d69;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 20px;
+	color: var(--llq-ink);
+	vertical-align: middle;
+	white-space: nowrap;
+}
+.llq-light--urgent { --llq-dot: #dc4145; --llq-ink: #af272c; }
+.llq-light--review { --llq-dot: #e99d13; --llq-ink: #855006; }
+.llq-light--advice { --llq-dot: #2271b1; --llq-ink: #135e96; }
+.llq-light--good { --llq-dot: #16a16d; --llq-ink: #106845; }
+.llq-light > span {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--llq-dot);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--llq-dot) 13%, transparent);
+}
+.wp-list-table a.llq-light-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 3px 6px;
+	border-radius: 5px;
+	vertical-align: top;
+	text-decoration: none;
+}
+.llq-light-more {
+	display: inline-block;
+	width: 5px;
+	height: 5px;
+	transform: rotate(45deg);
+	border-block-start: 1.5px solid;
+	border-inline-end: 1.5px solid;
+	color: #8494a3;
+}
+.wp-list-table a.llq-light-open:is(:hover, :focus) { background: #eaf3fb; }
+.llq-light-modal {
+	box-sizing: border-box;
+	width: min(420px, calc(100vw - 32px));
+	max-height: 80vh;
+	max-height: 80dvh;
+	margin: auto;
+	padding: 22px 24px;
+	border: 1px solid #dce4ed;
+	border-radius: 14px;
+	background: #fff;
+	color: #1d2327;
+	box-shadow: 0 20px 60px #152b4826;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+.llq-light-modal::backdrop { background: #11274150; }
+.llq-light-heading, .llq-light-actions { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+.llq-light-close {
+	margin-inline-start: auto;
+	border: none;
+	background: transparent;
+	border-radius: 5px;
+	padding: 5px;
+	color: #596576;
+	cursor: pointer;
+}
+.llq-light-close:hover { background: #f0f4f9; }
+.llq-light-modal h2 { margin: 12px 0; font-size: 19px; line-height: 1.45; }
+.llq-light-editor, .llq-light-reasons {
+	background: #f6f8fb;
+	border-radius: 8px;
+	padding: 12px 16px;
+	margin: 12px 0;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+.llq-light-editor summary { cursor: pointer; font-weight: 600; }
+.llq-light-editor .llq-light-reasons { padding: 0; margin-bottom: 8px; }
+.llq-light-reasons li { margin: 0; line-height: 1.65; }
+.llq-light-reasons li + li { padding-top: 6px; margin-top: 6px; border-top: 1px solid #e1e7ee; }
+p.llq-light-tip { margin: 8px 0; line-height: 1.7; }
+p.llq-light-when { color: #596676; font-size: 12px; margin: 6px 0; }
+.llq-light-report .dashicons { margin: 2px 0 0 4px; font-size: 15px; width: 15px; height: 15px; }
+.llq-light-actions { padding-top: 16px; border-top: 1px solid #e3e8ef; margin-top: 18px; gap: 10px; }
+.llq-light-actions .button { border-radius: 5px; padding: 2px 13px; }
+#wp-media-grid .llq-alt-marker {
+	position: absolute;
+	inset-inline-start: 10px;
+	top: 10px;
+	z-index: 3;
+	display: inline-flex;
+	white-space: nowrap;
+	padding: 1px 7px;
+	border-radius: 5px;
+	background: #fffffff5;
+	box-shadow: 0 1px 4px #0a2c5821;
+	gap: 5px;
+	font-size: 11px;
+	line-height: 19px;
+	pointer-events: none;
+}
+#wp-media-grid .llq-alt-marker > span { width: 7px; height: 7px; box-shadow: none; }
+@media screen and (max-width: 782px) {
+	.wp-list-table a.llq-light-open { min-height: 32px; }
+	.llq-light-modal { padding: 18px; }
+	.llq-light-close { padding: 10px; }
+}
+@media (forced-colors: active) {
+	.llq-light > span { outline: 1px solid CanvasText; }
+}

@@ -1,0 +1,52 @@
+# 007SEOGEO
+
+**Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
+
+[中文说明](README.zh-CN.md) · [Download the WordPress plugin](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [Release notes](https://github.com/2405474279/007SEOGEO/releases) · [GPL v3](LICENSE)
+
+The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
+
+## Install
+
+1. Back up your site files and database. Test the upgrade on a staging site first.
+2. From [Releases](https://github.com/2405474279/007SEOGEO/releases), download **007SEOGEO-1.9.7.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
+3. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the installable ZIP, and activate it. To install from a checkout, copy only the [local-search-seo](local-search-seo) directory into `wp-content/plugins/`.
+4. In **系统设置 → 公开输出**, check which component owns each SEO field. If another plugin or your theme already emits a tag, review the public output before changing its owner.
+
+Requires WordPress 6.8 or newer and PHP 7.4 or newer. Enable DOM, mbstring and cURL for HTML inspection. Public checks need an HTTPS site that the server can reach at its own public address. No AI account or external API key is required.
+
+## A first check
+
+Open **SEO 优化 → 公开页面复检**. Enter `0` for the homepage or select up to three public content IDs. Compare the saved preview with the measured title, description, canonical URL, robots directives, structured data and sharing tags. If the response does not establish freshness, the report keeps that uncertainty visible.
+
+| Task | What you can do |
+| --- | --- |
+| Search appearance | Preview desktop and mobile results for Google and Baidu, inspect title length, and check which fields are delegated. Search engines may rewrite snippets. |
+| Site checks | Review duplicate titles, headings, image descriptions, internal links, redirects, 404 records and sitemap output. |
+| Structured data | Set conditional templates, check article and product details, and compare missing fields with published content. |
+| Editing and recovery | Preview changes, review recent SEO field history, import or export UTF-8 CSV, and undo eligible batches. |
+| GEO | Prepare a draft with up to three questions per page, review the evidence, and explicitly confirm insertion into published content. |
+
+The plugin does not measure rankings or guarantee indexing, AI citations or recommendations.
+
+## Data and updates
+
+Diagnostic requests go to your own site and may pass through your hosting provider or CDN. The plugin stores settings, metadata, review records, drafts and change history in WordPress. Review your site's privacy requirements before enabling 404 logging. Uninstall retains data by default. Optional cleanup preserves published page content.
+
+This is a self-hosted release with manual updates. The WordPress.org directory check has outstanding findings, including the update header and the cURL transport hook used for same-site requests. This project has not been approved for the WordPress.org plugin directory.
+
+## Verify and build
+
+Run these commands from the repository root with PHP, Python 3 and Node.js on your PATH.
+
+```sh
+python tests/verify.py
+php tests/seo197-boundary.php
+python tests/build-release.py 007SEOGEO-1.9.7.zip
+```
+
+The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.
+
+## Attribution
+
+Parts of the metadata and excerpt logic are adapted from [Slim SEO 4.11.7](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags), Copyright (C) 2010–2025 Tran Ngoc Tuan Anh. See the [upstream notices](local-search-seo/readme.txt) and [license](LICENSE).

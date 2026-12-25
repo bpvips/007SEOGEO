@@ -1,0 +1,3 @@
+* text=auto eol=lf
+local-search-seo/** -text
+*.webp binary

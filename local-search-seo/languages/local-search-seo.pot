@@ -1,0 +1,296 @@
+# Local Search SEO 1.9.7
+# Distributed under GPL v3.
+msgid ""
+msgstr ""
+"Project-Id-Version: local-search-seo 1.9.7\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"X-Domain: local-search-seo\n"
+
+#: includes/admin.php:48 includes/overview.php:25
+msgid "优化总览"
+msgstr ""
+
+#: includes/admin.php:49
+msgid "SEO 优化"
+msgstr ""
+
+#: includes/admin.php:50
+msgid "GEO 优化"
+msgstr ""
+
+#: includes/admin.php:51 includes/overview.php:26
+msgid "系统设置"
+msgstr ""
+
+#: includes/admin.php:139
+msgid "网站检查"
+msgstr ""
+
+#: includes/admin.php:139
+msgid "公开页面复检"
+msgstr ""
+
+#: includes/admin.php:139
+msgid "批量修改"
+msgstr ""
+
+#: includes/admin.php:139
+msgid "网址维护"
+msgstr ""
+
+#: includes/admin.php:263
+msgid "首页与可见性"
+msgstr ""
+
+#: includes/admin.php:264
+msgid "公开输出"
+msgstr ""
+
+#: includes/admin.php:265
+msgid "主体与模块"
+msgstr ""
+
+#: includes/admin.php:266
+msgid "机构资料"
+msgstr ""
+
+#: includes/admin.php:267
+msgid "站点地图"
+msgstr ""
+
+#: includes/admin.php:268
+msgid "卸载策略"
+msgstr ""
+
+#: includes/admin.php:423
+msgid "本页事实与出处（选填）"
+msgstr ""
+
+#: includes/admin.php:424
+msgid "仅用于核对，清空整行可移除。"
+msgstr ""
+
+#: includes/admin.php:425
+msgid "跨页核对标识（选填）"
+msgstr ""
+
+#: includes/core/entities.php:11
+msgid "通用页面"
+msgstr ""
+
+#: includes/core/entities.php:12
+msgid "文章"
+msgstr ""
+
+#: includes/core/entities.php:13
+msgid "指南与知识库"
+msgstr ""
+
+#: includes/core/entities.php:14
+msgid "个人资料"
+msgstr ""
+
+#: includes/core/entities.php:15
+msgid "组织介绍"
+msgstr ""
+
+#: includes/core/entities.php:16
+msgid "品牌"
+msgstr ""
+
+#: includes/core/entities.php:17
+msgid "地点"
+msgstr ""
+
+#: includes/core/entities.php:18
+msgid "服务"
+msgstr ""
+
+#: includes/core/entities.php:19
+msgid "新闻"
+msgstr ""
+
+#: includes/core/entities.php:20
+msgid "课程"
+msgstr ""
+
+#: includes/core/entities.php:21
+msgid "软件"
+msgstr ""
+
+#: includes/core/entities.php:22
+msgid "活动"
+msgstr ""
+
+#: includes/core/entities.php:23
+msgid "自定义对象"
+msgstr ""
+
+#: includes/core/profile-admin.php:8
+msgid "商品资料与参数核对"
+msgstr ""
+
+#: includes/core/profile-admin.php:9
+msgid "百度专项设置"
+msgstr ""
+
+#: includes/core/profile-admin.php:10
+msgid "分类与标签页 SEO"
+msgstr ""
+
+#: includes/core/profile-admin.php:21
+msgid "请填写要公开的姓名或笔名。"
+msgstr ""
+
+#: includes/core/profile-admin.php:39
+msgid "属性名称"
+msgstr ""
+
+#: includes/core/profile-admin.php:39
+msgid "公开值"
+msgstr ""
+
+#: includes/core/profile-admin.php:39
+msgid "资料链接（选填）"
+msgstr ""
+
+#: includes/core/profile-admin.php:47
+msgid "添加一项"
+msgstr ""
+
+#: includes/core/profile-admin.php:55
+msgid "谁在发布这个网站？"
+msgstr ""
+
+#: includes/core/profile-admin.php:56
+msgid "个人可用公开署名，机构名称在「机构资料」中填写。"
+msgstr ""
+
+#: includes/core/profile-admin.php:60
+msgid "网站主体"
+msgstr ""
+
+#: includes/core/profile-admin.php:62
+msgid "沿用现有设置"
+msgstr ""
+
+#: includes/core/profile-admin.php:62
+msgid "个人"
+msgstr ""
+
+#: includes/core/profile-admin.php:62
+msgid "组织或团队"
+msgstr ""
+
+#: includes/core/profile-admin.php:62
+msgid "不声明发布主体"
+msgstr ""
+
+#: includes/core/profile-admin.php:67
+msgid "公开姓名或笔名"
+msgstr ""
+
+#: includes/core/profile-admin.php:69
+msgid "用于首页及文章的发布者信息。"
+msgstr ""
+
+#: includes/core/profile-admin.php:70
+msgid "网站事实与出处（选填）"
+msgstr ""
+
+#: includes/core/profile-admin.php:71
+msgid "最多 12 项。清空整行并保存可移除。"
+msgstr ""
+
+#: includes/core/profile-admin.php:74
+msgid "可选模块"
+msgstr ""
+
+#: includes/core/profile-admin.php:75
+msgid "自动模式按站点情况启用。关闭后暂停对应的检测或输出，保留资料。"
+msgstr ""
+
+#: includes/core/profile-admin.php:79
+msgid "自动"
+msgstr ""
+
+#: includes/core/profile-admin.php:79
+msgid "开启"
+msgstr ""
+
+#: includes/core/profile-admin.php:79
+msgid "关闭"
+msgstr ""
+
+#: includes/core/profile-admin.php:85
+msgid "保存主体与模块"
+msgstr ""
+
+#: includes/inspection-workbench.php:105
+msgid "抽查规范网址和内链（最多额外请求 5 次）"
+msgstr ""
+
+#: includes/inspection.php:506
+msgid "按 WordPress 类型"
+msgstr ""
+
+#: includes/modules/products.php:8
+msgid "商品"
+msgstr ""
+
+#: includes/modules/taxonomies.php:22
+msgid "分类与标签 SEO"
+msgstr ""
+
+#: includes/modules/taxonomies.php:24
+msgid "搜索标题"
+msgstr ""
+
+#: includes/modules/taxonomies.php:25
+msgid "页面描述"
+msgstr ""
+
+#: includes/modules/taxonomies.php:26
+msgid "建议不收录此归档及分页"
+msgstr ""
+
+#: includes/modules/taxonomies.php:27
+msgid "标题、描述仅用于归档首页。留空沿用原有输出。"
+msgstr ""
+
+#: includes/modules/taxonomies.php:30
+msgid "复检公开页面"
+msgstr ""
+
+#: includes/overview.php:39
+msgid "首次网站检查"
+msgstr ""
+
+#: includes/overview.php:68 includes/overview.php:137
+msgid "查看完整报告"
+msgstr ""
+
+#: includes/overview.php:78
+msgid "首页搜索可见性"
+msgstr ""
+
+#: includes/overview.php:85
+msgid "常用操作"
+msgstr ""
+
+#: includes/overview.php:99
+msgid "查看首页访问检查详情"
+msgstr ""
+
+#: includes/public-content.php:103
+msgid "公开正文、图片与链接"
+msgstr ""
+
+#: includes/public-content.php:111
+msgid "核对本页抓取权限"
+msgstr ""
+
+
+#: includes/modules/taxonomies.php
+msgid "搜索设置"
+msgstr ""

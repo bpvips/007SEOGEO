@@ -1,0 +1,54 @@
+/* Layout specific to public inspection. Tokens and components are in workspace.css. */
+.llq-inspection :is(.llq-inspection-subject-title,.llq-inspection-summary-title) { display: flex; align-items: center; gap: var(--llq-2) var(--llq-3); flex-wrap: wrap; }
+.llq-inspection .llq-inspection-summary-title { justify-content: space-between; }
+.llq-inspection .llq-inspection-form { padding: var(--llq-4); }
+.llq-inspection-form .description { margin: var(--llq-2) 0 0; }
+.llq-inspection-inputs { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) max-content; gap: var(--llq-3); }
+.llq-inspection-input { display: flex; align-items: center; gap: var(--llq-2); min-width: 0; }
+.llq-lookup-modes { display: flex; flex-wrap: wrap; gap: var(--llq-4); margin-bottom: var(--llq-3); }
+.llq-inspection .llq-unverified-data { margin: 0; padding: 0 var(--llq-4) var(--llq-4); }
+.llq-unverified-data[open] > summary { margin-bottom: var(--llq-4); }
+.llq-inspection-input input:not([type="radio"]) { flex: 1 1 0; min-width: 0; margin: 0; }
+.llq-inspection-input input:disabled { background: var(--llq-wash); }
+.llq-inspection-samples { display: flex; gap: var(--llq-2); flex-wrap: wrap; margin-bottom: var(--llq-3); }
+.llq-inspection-result { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,24%); align-items: start; gap: var(--llq-4); margin-bottom: var(--llq-4); }
+.llq-inspection .llq-inspection-sheet { margin: 0; padding: 0; }
+.llq-inspection .llq-inspection-summary { margin: 0; padding: var(--llq-4); }
+.llq-inspection-subject, .llq-inspection-panel-body { padding: var(--llq-4); }
+.llq-inspection-subject h2 { margin: 0; }
+.llq-inspection-meta { display: flex; flex-wrap: wrap; gap: var(--llq-1) var(--llq-3); color: var(--llq-muted); margin: var(--llq-2) 0 0; }
+.llq-inspection .llq-inspection-meta, .llq-inspection-reading small, .llq-inspection-reason { font-size: var(--llq-text-small); }
+.llq-inspection-address { display: inline-block; overflow-wrap: anywhere; }
+.llq-inspection .llq-inspection-tabs { margin-bottom: 0; padding-inline: var(--llq-4); }
+.llq-inspection .llq-inspection-comparison table { border: 0; background: transparent; }
+.llq-inspection .llq-inspection-comparison thead th:first-child { width: 19%; }
+.llq-inspection .llq-inspection-comparison thead th:last-child { width: 19%; }
+.llq-inspection .llq-inspection-comparison :is(.llq-evidence-value, details) { margin: 0; }
+.llq-inspection .llq-inspection-comparison .llq-evidence-value { padding: 0; background: transparent; }
+.llq-inspection .llq-technical-toggle { display: block; width: 100%; padding: 14px 16px; text-align: start; color: var(--llq-blue-dark); font-size: 13px; border-top: 1px solid var(--llq-divider); }
+.llq-inspection-reading + .llq-inspection-reading { border-top: 1px solid var(--llq-divider); padding-top: var(--llq-1); margin-top: var(--llq-1); }
+.llq-inspection-reading small, .llq-inspection-reason { display: block; color: var(--llq-muted); margin-top: var(--llq-1); }
+.llq-inspection-summary h3 { margin: 0 0 var(--llq-2); }
+.llq-inspection-summary .llq-inspection-actions { border-top: 1px solid var(--llq-divider); padding-top: var(--llq-3); }
+.llq-inspection-panel-body > :first-child { margin-top: 0; }
+.llq-inspection-headers div { display: grid; grid-template-columns: minmax(100px,.7fr) minmax(0,2fr); gap: var(--llq-2); padding: var(--llq-2) 0; border-bottom: 1px solid var(--llq-divider); }
+.llq-inspection-headers dd { margin: 0; }
+@media (max-width: 900px) {
+	.llq-inspection-result { grid-template-columns: minmax(0,1fr); }
+	.llq-inspection-summary { grid-row: 1; }
+}
+@media (max-width: 782px) {
+	.llq-inspection-inputs { grid-template-columns: minmax(0,1fr); }
+	.llq-inspection-inputs .button { justify-self: start; }
+}
+
+.llq-inspection .llq-inspection-summary .llq-public-checks { padding: 12px 0 0; }
+.llq-inspection .llq-inspection-summary p { font-size: 13px; margin-block: 10px; }
+.llq-inspection .llq-inspection-summary .llq-inspection-actions { margin-bottom: 0; }
+.llq-inspection .llq-inspection-form .llq-check-links { margin-top: 10px; }
+.llq-inspection .llq-inspection-empty { padding-block: 18px; }
+.llq-inspection .llq-starter { margin-block-start: 14px; padding-block-start: 12px; border-top: 1px solid #dcdcde; text-align: start; overflow-wrap: anywhere; }
+.llq-inspection .llq-starter ul { margin: 8px 0 12px; font-size: 13px; }
+.llq-inspection .llq-starter li { margin: 4px 0; }
+.llq-inspection .llq-inspection-empty p { color: var(--llq-muted); font-size: 13px; }
+.llq-inspection .llq-technical-toggle { font-weight: 500; }

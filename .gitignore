@@ -1,0 +1,11 @@
+*.zip
+*.zip.sha256
+__pycache__/
+*.pyc
+.env
+.env.*
+wp-config.php
+*.log
+*.sql
+.DS_Store
+Thumbs.db

@@ -1,0 +1,663 @@
+<?php
+namespace LocalSearchSEO;
+
+defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/sample-state.php';
+require_once __DIR__ . '/inspection-context.php';
+require_once __DIR__ . '/index-review.php';
+require_once __DIR__ . '/schema-guidance.php';
+require_once __DIR__ . '/review-progress.php';
+require_once __DIR__ . '/public-content.php';
+require_once __DIR__ . '/public-links.php';
+require_once __DIR__ . '/sitemap-inspection.php';
+require_once __DIR__ . '/geo-detection.php';
+require_once __DIR__ . '/geo-brand.php';
+require_once __DIR__ . '/inspection-workbench.php';
+
+function inspection_scope( string $url ): bool {
+	$checked = canonical_input( $url );
+	if ( '' === $checked || $url !== $checked ) { return false; }
+	$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+	$keys = array();
+	parse_str( $query, $keys );
+	if ( preg_match( '~(?:^|/)(?:wp-admin|wp-login\.php|xmlrpc\.php|wp-json|wp-cron\.php)(?:/|$)~i', $path )
+		|| array_intersect( array_keys( array_change_key_case( $keys ) ), array( 'preview', 'preview_id', 'preview_nonce', 'rest_route', 'action', '_wpnonce' ) )
+		|| preg_match( '/[\x00-\x20\x7f\\\\%]/', $path ) ) { return false; }
+	if ( is_multisite() && ! is_subdomain_install() ) {
+		$site = get_site_by_path( (string) wp_parse_url( $url, PHP_URL_HOST ), $path );
+		if ( $site && (int) $site->blog_id !== get_current_blog_id() ) { return false; }
+	}
+	return true;
+}
+
+function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '' ): array {
+	$chain = $hops = array();
+	for ( $hop = 0; $hop < 4; ++$hop ) {
+		if ( ! inspection_scope( $url ) || ( $directory && ! public_source_url( $url ) ) || ( $coverage && ! coverage_safe_url( $url ) ) || in_array( $url, $chain, true ) ) {
+			return array( 'status' => '未验证', 'note' => '跳转到登录入口、超出本站范围或发生循环。', 'chain' => $chain, 'hops' => $hops );
+		}
+		$chain[] = $url;
+		$time = $deadline - microtime( true );
+		if ( $time < 0.25 ) { break; }
+		$send = array( 'Accept' => 'text/html', 'Cache-Control' => 'no-cache', 'Pragma' => 'no-cache' );
+		if ( ! $hop && $share_check ) { $send['X-LLQ-Check'] = $share_check; }
+		$response = public_probe_get( $url, min( 4, $time ), 1048576, $send );
+		if ( is_wp_error( $response ) ) {
+			return array( 'status' => '未验证', 'note' => $response->get_error_message(), 'chain' => $chain, 'hops' => $hops );
+		}
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$hops[] = array( 'url' => $url, 'status' => $code );
+		if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+			$next = wp_remote_retrieve_header( $response, 'location' );
+			if ( ! is_string( $next ) || '' === trim( $next ) ) { break; }
+			$url = \WP_Http::make_absolute_url( explode( '#', $next, 2 )[0], $url );
+			continue;
+		}
+		$body = wp_remote_retrieve_body( $response );
+		$headers = array();
+		foreach ( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-robots-tag' ) as $header ) {
+			$values = (array) wp_remote_retrieve_header( $response, $header );
+			$headers[$header] = array_values( array_filter( array_map( 'trim', array_filter( $values, 'is_string' ) ), 'strlen' ) );
+		}
+		$trace = array( 'chain' => $chain, 'hops' => $hops, 'http_status' => $code, 'headers' => $headers );
+		if ( 200 !== $code || strlen( $body ) > 1048576 || false === stripos( (string) wp_remote_retrieve_header( $response, 'content-type' ), 'text/html' )
+			|| preg_match( '/\bid=["\']loginform["\']|name=["\']post_password["\']/i', $body ) ) {
+			return array( 'status' => '未验证', 'note' => 'HTTP ' . $code . '，公开 HTML 不可用、超过大小限制或页面要求登录/密码。' ) + $trace;
+		}
+		$hint = strtolower( implode( ' ', array_merge( $headers['x-cache'], $headers['cf-cache-status'] ) ) );
+		$policy = implode( ' ', $headers['cache-control'] );
+		$fresh = ! preg_match( '/hit|stale|expired/', $hint ) && ! (int) ( $headers['age'][0] ?? 0 )
+			&& ( preg_match( '/miss|bypass|dynamic|revalidated/', $hint ) || preg_match( '/\bno-store\b/i', $policy ) );
+		$cached = preg_match( '/hit|stale|expired/', $hint ) || (int) ( $headers['age'][0] ?? 0 ) > 0;
+		if ( $share_check && ! $hop && ! $cached && ! array_filter( $headers['age'], static function ( $age ) { return '0' !== $age; } ) ) {
+			$trace['share_cache_clear'] = true;
+		}
+		$note = $cached ? '响应带有缓存命中或旧副本信号。' : '缓存状态未确认。响应头没有明确的回源信号，请核对 Cache-Control、Age、X-Cache 或 CF-Cache-Status。';
+		return array( 'status' => $fresh ? '已验证' : '未验证', 'note' => $fresh ? '取得公开 HTML，响应提供了回源或禁用存储的线索。' : '已读取公开 HTML。' . $note, 'body' => $body ) + $trace;
+	}
+	return array( 'status' => '未验证', 'note' => '已达到请求时限、跳转上限，或响应缺少跳转地址。', 'chain' => $chain, 'hops' => $hops );
+}
+
+/** Attribute only elements enclosed in a complete, unambiguous vendor marker pair. */
+function inspection_head_sources( \DOMXPath $xpath ): array {
+	$stack = $sources = array();
+	foreach ( $xpath->query( '//head/* | //head/comment()' ) as $node ) {
+		if ( $node instanceof \DOMComment ) {
+			$marker = trim( $node->nodeValue );
+			$who = '';
+			if ( preg_match( '/^This site is optimized with the Yoast SEO\b/i', $marker ) ) { $who = 'Yoast SEO'; }
+			if ( preg_match( '/^Search Engine Optimization by Rank Math\b/i', $marker ) ) { $who = 'Rank Math'; }
+			if ( $who ) { $stack[] = array( 'owner' => $who, 'paths' => array() ); continue; }
+			if ( ! preg_match( '/^\/\s*(Yoast SEO)(?: Premium)? plugin\.?$|^\/\s*(Rank Math) WordPress SEO plugin\.?$/i', $marker, $match ) ) { continue; }
+			$last = end( $stack );
+			if ( ! $last ) { continue; }
+			$close = ( $match[1] ?? '' ) ?: ( $match[2] ?? '' );
+			if ( 0 !== strcasecmp( $last['owner'], $close ) ) { $stack = array(); continue; }
+			array_pop( $stack );
+			foreach ( $last['paths'] as $path ) { $sources[$path] = $last['owner'] . '（公开区块标记）'; }
+		} elseif ( 1 === count( $stack ) ) {
+			$stack[0]['paths'][] = $node->getNodePath();
+		}
+	}
+	return $sources;
+}
+
+/** Use the same MIME test for SEO, GEO and scripts inside the article. */
+function jsonld_xpath( string $prefix = '//' ): string {
+	return $prefix . 'script[translate(normalize-space(substring-before(concat(@type,";"),";")),"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="application/ld+json"]';
+}
+
+function inspection_parse( string $html, array $headers, string $base = '', ?\DOMXPath &$document = null ): array {
+	$fields = array_fill_keys( array( 'title', 'description', 'canonical', 'robots', 'X-Robots-Tag', 'dateUpdate', 'schema', 'BreadcrumbList', 'Open Graph', 'X Card' ), array() );
+	$errors = array();
+	if ( ! class_exists( '\DOMDocument' ) ) { return array( $fields, array( '服务器缺少 PHP DOM 扩展。' ), array() ); }
+	$dom = new \DOMDocument();
+	$parsed = @$dom->loadHTML( '<?xml encoding="UTF-8"?>' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
+	if ( ! $parsed ) { return array( $fields, array( 'HTML 解析失败。' ), array() ); }
+	$xpath = new \DOMXPath( $dom );
+	$document = $xpath;
+	$head_sources = inspection_head_sources( $xpath );
+	$identities = $schema_checks = $declarations = array();
+	$queries = array(
+		'title' => array( '//head/title', '' ), 'description' => array( '//head/meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="description"]', 'content' ),
+		'canonical' => array( '//head/link[contains(concat(" ",normalize-space(translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"))," ")," canonical ")]', 'href' ),
+		'robots' => array( '//head/meta[contains("|robots|googlebot|baiduspider|",concat("|",translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"),"|"))]', 'content' ),
+		'dateUpdate' => array( '//head/meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="dateupdate"]', 'content' ),
+		'schema' => array( jsonld_xpath(), '' ),
+	);
+	foreach ( $queries as $field => list( $query, $attribute ) ) {
+		foreach ( $xpath->query( $query ) as $node ) {
+			$value = $attribute ? $node->getAttribute( $attribute ) : $node->textContent;
+			if ( 'robots' === $field ) { $value = $node->getAttribute( 'name' ) . ': ' . $value; }
+			$owner = $node->getAttribute( 'data-llq-output' ) === $field ? PLUGIN_NAME : ( $head_sources[$node->getNodePath()] ?? '来源未确认' );
+			if ( 'schema' === $field ) {
+				$graph = json_decode( $value, true );
+				if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $graph ) ) { $errors[] = 'JSON-LD 解析失败或缺少对象（第 ' . ( count( $fields[$field] ) + 1 ) . ' 段）。'; }
+				elseif ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' yoast-schema-graph ' ) !== false ) { $owner = 'Yoast SEO（图谱标记）'; }
+				elseif ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' rank-math-schema ' ) !== false ) { $owner = 'Rank Math（图谱标记）'; }
+				if ( is_array( $graph ) ) {
+					$entities = $graph['@graph'] ?? ( isset( $graph['@type'] ) ? array( $graph ) : $graph );
+					if ( PLUGIN_NAME === $owner ) { $errors = array_merge( $errors, graph_link_issues( (array) $entities ) ); }
+					foreach ( (array) $entities as $entity ) {
+						if ( ! is_array( $entity ) ) { continue; }
+						if ( in_array( 'BreadcrumbList', inspection_schema_types( $entity ), true ) ) {
+							$fields['BreadcrumbList'][] = array( 'value' => mb_substr( (string) wp_json_encode( $entity, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), 0, 2500, 'UTF-8' ), 'owner' => $owner );
+						}
+						$schema_checks = array_merge( $schema_checks, schema_entity_checks( $entity ) );
+						$keys = inspection_entity_keys( $entity, $base );
+						$matches = array_intersect_key( $identities, $keys );
+						if ( $matches ) {
+							$key = array_key_first( $matches );
+							$previous = $declarations[$key];
+							$errors[] = 'JSON-LD 重复声明实体 ' . $matches[$key] . '（' . $previous['owner'] . ' / ' . $owner . '）';
+							foreach ( array( 'name', 'headline', 'model', 'sku', 'datePublished', 'dateModified' ) as $property ) {
+								$a = $previous['data'][$property] ?? null;
+								$b = $entity[$property] ?? null;
+								if ( is_string( $a ) && is_string( $b ) && trim( $a ) !== trim( $b ) ) {
+									if ( 0 === strpos( $property, 'date' ) && strtotime( $a ) && strtotime( $a ) === strtotime( $b ) ) { continue; }
+									$errors[] = 'JSON-LD 同一实体的 ' . $property . ' 不一致：' . wp_html_excerpt( $a, 80, '…' ) . ' / ' . wp_html_excerpt( $b, 80, '…' );
+								}
+							}
+						}
+						foreach ( array_diff_key( $keys, $identities ) as $key => $label ) { $declarations[$key] = array( 'data' => $entity, 'owner' => $owner ); }
+						$identities += $keys;
+						$published = isset( $entity['datePublished'] ) && is_string( $entity['datePublished'] ) ? strtotime( $entity['datePublished'] ) : false;
+						$modified = isset( $entity['dateModified'] ) && is_string( $entity['dateModified'] ) ? strtotime( $entity['dateModified'] ) : false;
+						if ( $published && $modified && $modified < $published ) { $errors[] = 'JSON-LD 的 dateModified 早于 datePublished。'; }
+					}
+				}
+			}
+			$excerpt = mb_substr( $value, 0, 12000, 'UTF-8' );
+			$fields[$field][] = array( 'value' => $excerpt === $value ? $value : $excerpt . ' …（展示已截断，解析使用完整字段）', 'owner' => $owner );
+		}
+	}
+	foreach ( $xpath->query( '//head/meta[@name or @property]' ) as $node ) {
+		$key = strtolower( trim( $node->getAttribute( 'property' ) ?: $node->getAttribute( 'name' ) ) );
+		if ( 0 === strpos( $key, 'og:' ) ) { $field = 'Open Graph'; }
+		elseif ( 0 === strpos( $key, 'twitter:' ) ) { $field = 'X Card'; }
+		else { continue; }
+		$fields[$field][] = array( 'value' => mb_substr( $key . ': ' . $node->getAttribute( 'content' ), 0, 2500, 'UTF-8' ),
+			'owner' => '1' === $node->getAttribute( 'data-llq-card' ) ? PLUGIN_NAME : ( $head_sources[$node->getNodePath()] ?? '来源未确认' ) );
+	}
+	foreach ( array( 'Open Graph', 'X Card' ) as $family ) {
+		$counts = array_count_values( array_map( static function ( $row ) { return explode( ': ', $row['value'], 2 )[0]; }, $fields[$family] ) );
+		foreach ( array( 'og:title','og:description','og:url','og:type','twitter:card','twitter:title','twitter:description' ) as $key ) {
+			if ( ( $counts[$key] ?? 0 ) > 1 ) { $errors[] = '重复分享标签 ' . $key . '，请检查输出来源。'; }
+		}
+	}
+	foreach ( (array) ( $headers['x-robots-tag'] ?? array() ) as $value ) {
+		if ( is_string( $value ) && '' !== trim( $value ) ) {
+			$fields['X-Robots-Tag'][] = array( 'value' => trim( $value ), 'owner' => '来源未确认（HTTP 响应头）' );
+		}
+	}
+	foreach ( array( 'description' => '重复 description', 'canonical' => '多个 canonical', 'title' => '多个 title' ) as $key => $label ) {
+		if ( count( $fields[$key] ) > 1 ) { $errors[] = $label; }
+	}
+	$canonicals = array_map( static function ( $item ) use ( $base ) {
+		return inspection_canonical_key( $item['value'], $base );
+	}, $fields['canonical'] );
+	if ( count( array_unique( array_filter( $canonicals ) ) ) > 1 ) { $errors[] = 'Canonical 指向冲突'; }
+	$robots_names = array_map( static function ( $item ) { return strtolower( explode( ':', $item['value'], 2 )[0] ); }, $fields['robots'] );
+	foreach ( array_count_values( $robots_names ) as $name => $total ) {
+		if ( $total > 1 ) { $errors[] = '同一爬虫范围内的多个 Robots meta · ' . $name; }
+	}
+	$rules = inspection_robot_rules( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) );
+	foreach ( array( 'googlebot', 'baiduspider' ) as $agent ) {
+		$effective = ( $rules['robots'] ?? array() ) + ( $rules[$agent] ?? array() );
+		if ( isset( $effective['index'], $effective['noindex'] ) ) { $errors[] = "robots 索引指令冲突（{$agent}）"; }
+		if ( isset( $effective['follow'], $effective['nofollow'] ) ) { $errors[] = "robots 链接跟随指令冲突（{$agent}）"; }
+	}
+	$dates = array_map( static function ( $item ) {
+		$raw = trim( $item['value'] );
+		$stamp = strtotime( $raw );
+		return false === $stamp ? $raw : (string) $stamp;
+	}, $fields['dateUpdate'] );
+	if ( count( array_unique( $dates ) ) > 1 ) { $errors[] = 'dateUpdate 实测值冲突。'; }
+	return array( $fields, array_values( array_unique( $errors ) ), array_values( array_unique( $schema_checks ) ) );
+}
+
+/** Report observable fields separately from parser and conflict errors. */
+function share_missing_fields( array $fields ): array {
+	$missing = array();
+	foreach ( array( 'Open Graph' => array( 'og:title', 'og:type', 'og:url', 'og:image' ), 'X Card' => array( 'twitter:card' ) ) as $format => $keys ) {
+		$seen = array();
+		foreach ( $fields[$format] ?? array() as $row ) {
+			$pair = explode( ': ', (string) ( $row['value'] ?? '' ), 2 );
+			if ( '' !== trim( $pair[1] ?? '' ) ) { $seen[] = 'og:image:url' === $pair[0] ? 'og:image' : $pair[0]; }
+		}
+		$absent = array_diff( $keys, $seen );
+		if ( $absent ) { $missing[$format] = $seen ? implode( '、', $absent ) : $format; }
+	}
+	return $missing;
+}
+
+function schema_entity_checks( array $entity ): array {
+	$types = inspection_schema_types( $entity );
+	$checks = array();
+	$recommend = array(
+		'Service' => array( 'serviceType' => '服务类别', 'provider' => '服务机构', 'areaServed' => '服务地区' ),
+		'Course' => array( 'provider' => '开课机构', 'description' => '课程介绍' ),
+		'SoftwareApplication' => array( 'operatingSystem' => '操作系统', 'applicationCategory' => '应用类别' ),
+		'Event' => array( 'startDate' => '开始日期', 'location' => '场地' ),
+		'LocalBusiness' => array( 'address' => '地址', 'telephone' => '公开电话' ),
+	);
+	foreach ( array_intersect( $types, array_keys( $recommend ) ) as $type ) {
+		$missing = array();
+		foreach ( $recommend[$type] as $key => $label ) {
+			if ( empty( $entity[$key] ) ) { $missing[] = $label; }
+		}
+		if ( $missing ) { $checks[] = $type . ' 可核对公开资料：' . implode( '、', $missing ) . '。'; }
+	}
+	if ( in_array( 'Event', $types, true ) && isset( $entity['startDate'], $entity['endDate'] )
+		&& is_string( $entity['startDate'] ) && is_string( $entity['endDate'] )
+		&& inspection_valid_date( $entity['startDate'] ) && inspection_valid_date( $entity['endDate'] )
+		&& strtotime( $entity['endDate'] ) < strtotime( $entity['startDate'] ) ) { $checks[] = '活动结束时间早于开始时间。'; }
+	if ( array_intersect( $types, array( 'Person', 'Organization', 'Product', 'WebSite' ) ) && empty( $entity['name'] ) ) {
+		$checks[] = implode( '、', $types ) . ' 缺少名称，请核对原始资料。';
+	}
+	if ( in_array( 'Person', $types, true ) && empty( $entity['url'] ) && empty( $entity['sameAs'] ) ) { $checks[] = '个人资料可补充公开简介或本人资料链接。'; }
+	if ( in_array( 'Organization', $types, true ) ) {
+		$checks[] = empty( $entity['logo'] ) ? 'Organization 可补充适用的公开品牌标志。' : 'Organization 已检测到品牌标志。';
+	}
+	if ( array_intersect( $types, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ) ) ) {
+		$missing = array_filter( array( '作者' => $entity['author'] ?? null, '代表图' => $entity['image'] ?? null, '发布日期' => $entity['datePublished'] ?? null ), static function ( $value ) { return empty( $value ); } );
+		$checks[] = $missing ? '文章建议核对以下可用信息：' . implode( '、', array_keys( $missing ) ) . '。' : '文章已检测到作者、代表图和发布日期。';
+	}
+	if ( in_array( 'BreadcrumbList', $types, true ) ) {
+		$items = $entity['itemListElement'] ?? null;
+		if ( is_array( $items ) && count( $items ) >= 2 ) {
+			foreach ( array_values( $items ) as $pos => $item ) {
+				if ( ! is_array( $item ) || ! is_numeric( $item['position'] ?? null ) || (float) $item['position'] !== (float) ( $pos + 1 )
+					|| ( empty( $item['name'] ) && empty( $item['item']['name'] ) ) || ( $pos < count( $items ) - 1 && empty( $item['item'] ) ) ) {
+					return array( 'BreadcrumbList 第 ' . ( $pos + 1 ) . ' 项缺少名称、地址或序号不连续。' );
+				}
+			}
+		}
+		$checks[] = is_array( $items ) && count( $items ) >= 2 ? 'BreadcrumbList 已检测到至少两个路径节点。' : 'BreadcrumbList 至少需要两个顺序明确的节点。';
+	}
+	if ( in_array( 'Product', $types, true ) ) {
+		if ( empty( $entity['model'] ) && empty( $entity['sku'] ) && empty( $entity['mpn'] ) && empty( $entity['gtin'] ) ) { $checks[] = 'Product 未见明确的型号或商品标识。'; }
+		if ( empty( $entity['image'] ) ) { $checks[] = 'Product 可补充真实公开的商品图片。'; }
+		$checks = array_merge( $checks, rich_product_checks( $entity ) );
+	}
+	return $checks;
+}
+
+function inspection_url( array $args = array() ): string {
+	return add_query_arg( $args, admin_url( 'admin.php?page=local-search-seo-inspect' ) );
+}
+
+function inspect_submit(): void {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '需要站点管理权限。', '', array( 'response' => 403 ) ); }
+	check_admin_referer( 'llq_inspect' );
+	$mode = maintenance_input( $_POST, 'mode' );
+	if ( 'restore_fields' === $mode ) { restore_output_submit(); }
+	if ( 'reset' === $mode ) {
+		confirm_write( '清除本页历史自动让权记录？', inspection_url() );
+		$id = absint( maintenance_input( $_POST, 'page_id' ) );
+		if ( $id ) { delete_post_meta( $id, '_llq_foreign_output' ); } else { delete_option( 'llq_foreign_home' ); }
+		wp_safe_redirect( inspection_url( array( 'ids' => $id ) ), 303 ); exit;
+	}
+	$input = maintenance_input( $_POST, 'ids' );
+	$override = maintenance_input( $_POST, 'url' );
+	$method = maintenance_input( $_POST, 'lookup' );
+	if ( '' !== $input && '' !== $override ) {
+		if ( 'url' === $method ) { $input = ''; }
+		if ( 'ids' === $method ) { $override = ''; }
+	}
+	$tokens = preg_split( '/[\s,，]+/', $input, -1, PREG_SPLIT_NO_EMPTY );
+	if ( ( '' === $override && ! $tokens ) || count( $tokens ) > ( '' === $override ? 3 : 1 ) ) {
+		wp_die( '请填写 1 至 3 个内容编号（首页用 0），或单独输入一个本站 URL。', '', array( 'response' => 400, 'back_link' => true ) );
+	}
+	inspection_save_report( inspection_collect( $tokens, $override, '1' === maintenance_input( $_POST, 'check_links' ), '1' === maintenance_input( $_POST, 'check_index' ) ) );
+	wp_safe_redirect( inspection_url(), 303 );
+	exit;
+}
+
+function inspection_collect( array $tokens, string $override = '', bool $check_links = false, bool $check_index = false ): array {
+	$report = $page_parameters = $targets = array();
+	$config = (array) get_option( 'llq_output_settings' );
+	$profile = geo_brand_profile( $config );
+	$deadline = microtime( true ) + 12;
+	$manual = '' !== $override;
+	if ( $manual ) { $tokens = array( '0' ); }
+	foreach ( array_unique( $tokens ) as $token ) {
+		if ( ! preg_match( '/^(?:0|[1-9][0-9]*)$/D', $token ) ) { wp_die( '存在无效的内容编号。', '', array( 'response' => 400, 'back_link' => true ) ); }
+		$id = (int) $token;
+		if ( ! $manual && ! $id && 'page' === get_option( 'show_on_front' ) ) { $id = (int) get_option( 'page_on_front' ); }
+		$url = $manual ? $override : ( $id ? get_permalink( $id ) : home_url( '/' ) );
+		if ( ! $manual && ( ( $id && ! route_public_post( $id ) ) || ! $url ) ) {
+			$report[] = array( 'id' => $id, 'time' => time(), 'status' => '未验证', 'note' => '内容未公开、受密码保护或不存在。', 'fields' => array(), 'errors' => array(), 'preview' => array(), 'chain' => array(),
+				'context' => inspection_context( 'unknown', '不可公开采样的内容', $id ), 'requested_ids' => $token );
+			continue;
+		}
+		$fetched = inspection_fetch( (string) $url, $deadline );
+		$chain = $fetched['chain'];
+		$final = $chain ? end( $chain ) : $url;
+		$standard = ! $manual && same_url( $url, $final );
+		if ( $standard ) { $context = inspection_content_context( $id ); }
+		elseif ( 404 === ( $fetched['http_status'] ?? 0 ) ) { $context = inspection_context( 'not_found', '404 页面' ); }
+		elseif ( isset( $fetched['body'] ) ) { $context = inspection_context_for_url( $final ); }
+		else { $context = inspection_context( 'unknown', '对象未知或未验证' ); }
+		$content_id = $context['content_id'];
+		$preview = null === $content_id ? term_inspection_preview( $context ) : inspection_content_preview( $content_id, $config );
+		if ( ! empty( $context['taxonomy'] ) ) {
+			foreach ( array_keys( $preview ) as $field ) {
+				$fetched['owners'][$field] = term_owns_output( $field, $context['taxonomy'] ) ? 'local' : 'external';
+			}
+		}
+		$expected_url = null === $content_id ? '' : ( $content_id ? get_permalink( $content_id ) : home_url( '/' ) );
+		if ( $expected_url && same_url( $expected_url, $final ) ) {
+			foreach ( output_fields() as $field ) {
+				if ( array_key_exists( $field, $preview ) ) {
+					$fetched['owners'][$field] = output_responsibility( $field, $content_id, $config )['owner'];
+				}
+			}
+		}
+		$fields = $errors = array();
+		if ( isset( $fetched['body'] ) ) {
+			$document = null;
+			list( $fields, $errors, $fetched['schema_checks'] ) = inspection_parse( $fetched['body'], $fetched['headers'], end( $fetched['chain'] ), $document );
+			if ( in_array( '服务器缺少 PHP DOM 扩展。', $errors, true ) || in_array( 'HTML 解析失败。', $errors, true ) ) {
+				$fetched['status'] = '未验证';
+				$fields = array();
+			}
+			if ( $document instanceof \DOMXPath && $fields ) {
+				$fetched['observed_html'] = true;
+				$fetched['link_sample'] = public_link_sample( $document, $final, $context, '已验证' === $fetched['status'] );
+				$fetched['schema_checks'] = array_values( array_unique( array_merge( $fetched['schema_checks'], inspection_schema_advice( $fields, $preview, $context ) ) ) );
+				$fetched['schema_help'] = public_schema_help( $fields, $context, $config );
+				$parameters = array();
+				$details = public_content_report( $document, $fields, $final, $context );
+				$fetched['content_checks'] = $details['checks'];
+				if ( $check_links ) { $targets[count( $report )] = $details['targets']; }
+				$geo_context = geo_context( $content_id ?? 0, $profile, null !== $content_id && is_homepage_id( $content_id ) );
+				$geo = geo_page_report( $fetched['body'], $config, $geo_context, true, $parameters );
+				if ( 'product' === $geo_context['kind'] || '' !== $geo_context['identity'] ) {
+					$geo['observations'][] = 'INFO · ' . ( $standard ? sprintf( '提取 %d 组可对照数据（上限 100 组）。', count( $parameters ) ) : '跨页比较需按内容编号复检标准地址。' );
+				}
+				if ( '已验证' === $fetched['status'] && $standard && $content_id && $parameters ) { $page_parameters[count( $report )] = $parameters; }
+				$fetched['geo'] = $geo['observations'];
+				$fetched['geo_findings'] = $geo['findings'];
+				$fetched['model_check'] = $geo['model_check'] ?? array();
+				$fetched['geo_profile_signature'] = geo_profile_signature( $profile );
+			}
+		}
+		if ( empty( $fetched['observed_html'] ) ) { $fetched['geo'] = array( 'UNKNOWN · 公开响应尚未验证，正文检测结论暂不可用。' ); }
+		unset( $fetched['body'] );
+		$report[] = $fetched + array( 'id' => $content_id ?? 0, 'time' => time(), 'fields' => $fields, 'errors' => $errors, 'preview' => $preview, 'standard' => $standard,
+			'context' => $context, 'requested_url' => $url, 'requested_ids' => $manual ? '' : $token,
+			'config_signature' => output_settings_signature( $config ) );
+	}
+	geo_compare_pages( $report, $page_parameters );
+	if ( $targets ) { check_public_targets( $report, $targets, $deadline ); }
+	foreach ( $report as &$sample ) {
+		if ( empty( $sample['observed_html'] ) || '已验证' === $sample['status'] ) { continue; }
+		// Diagnostic observations never become proof of a fix, a takeover or cross-page consistency.
+		$sample['geo'] = preg_replace( '/^PASS · /u', 'INFO · 本次观测：', $sample['geo'] );
+		foreach ( array( 'geo_findings', 'content_checks' ) as $section ) {
+			foreach ( $sample[$section] as $i => $row ) {
+				if ( '通过' === $row['status'] ) { $sample[$section][$i]['status'] = '已观测'; }
+			}
+		}
+	}
+	unset( $sample );
+	if ( $check_index ) { collect_index_review( $report ); }
+	$group = review_request( $report );
+	foreach ( $report as $index => $item ) {
+		$report[$index]['group_ids'] = $group['ids'] ?? '';
+		$report[$index]['check_links'] = $check_links;
+		$report[$index]['input_signature'] = review_input_signature( $item );
+		$report[$index]['sample_stamp'] = output_settings_signature( $report[$index] );
+	}
+	return $report;
+}
+
+function inspection_content_preview( int $id, array $config ): array {
+	$preview = array(
+		'title' => resolve_title( $id ), 'description' => resolve_description( $id ), 'canonical' => resolve_canonical( $id ),
+		'robots' => ! get_option( 'blog_public' ) || '1' === meta_value( $id, 'noindex' ) ? 'noindex' : '未设置 noindex',
+		'X-Robots-Tag' => '由 HTTP 响应决定', 'dateUpdate' => '', 'schema' => '',
+	);
+	$dates = schema_dates( $id );
+	if ( optional_module( 'baidu' ) && ! empty( $config['date'] ) && $dates ) { $preview['dateUpdate'] = $dates['dateModified'] ?? $dates['datePublished']; }
+	if ( ! empty( $config['schema'] ) && $preview['canonical'] ) { $preview['schema'] = schema_json( schema_graph( $id, $preview['canonical'], is_homepage_id( $id ) ) ); }
+	return $preview;
+}
+
+function inspection_save_report( array $report ): void {
+	if ( set_transient( 'llq_inspection_' . get_current_user_id(), $report, HOUR_IN_SECONDS ) ) {
+		foreach ( $report as $item ) {
+			if ( ! empty( $item['requested_url'] ) ) { remember_link_sample( $item['requested_url'], $item['link_sample'] ?? array() ); }
+		}
+		review_public_update( $report );
+		remember_public_audit( $report );
+		set_transient( 'llq_inspection_last_' . get_current_user_id(), time(), 7 * DAY_IN_SECONDS );
+	}
+	remember_inspection_titles( $report );
+	foreach ( $report as $item ) {
+		// 标题读数只关联到该内容的标准地址，分页与手工网址保留在完整报告。
+		if ( ! empty( $item['standard'] ) ) {
+			$compact = array_intersect_key( $item, array_flip( array( 'id', 'time', 'status', 'note', 'chain', 'standard' ) ) );
+			$compact['fields'] = array_intersect_key( $item['fields'], array( 'title' => true, 'description' => true ) );
+			set_transient( 'llq_title_sample_' . get_current_user_id() . '_' . $item['id'], $compact, HOUR_IN_SECONDS );
+		}
+	}
+}
+
+function inspection_value( string $value, string $label ): void {
+	$long = strlen( $value ) > 200;
+	if ( $long ) { echo '<details data-llq-evidence-drawer><summary>' . esc_html( $label ) . '</summary>'; }
+	echo '<div class="llq-evidence-value">' . esc_html( '' === $value ? '—' : $value ) . '</div>';
+	if ( $long ) { echo '</details>'; }
+}
+
+function inspection_report_strings( $values ): array {
+	return is_array( $values ) ? array_filter( $values, 'is_string' ) : array();
+}
+
+function register_output_settings(): void {
+	register_setting( 'llq_geo_brand', 'llq_geo_brand', array( 'sanitize_callback' => __NAMESPACE__ . '\geo_brand_clean' ) );
+	register_setting( 'llq_output', 'llq_output_settings', array( 'sanitize_callback' => static function ( $input ) {
+		$input = is_array( $input ) ? $input : array();
+		return array(
+			'schema' => ! empty( $input['schema'] ), 'date' => ! empty( $input['date'] ), 'baidu' => ! empty( $input['baidu'] ),
+			'organization' => seo_plain_text( is_string( $input['organization'] ?? null ) ? $input['organization'] : '' ),
+			'organization_logo' => schema_public_url( $input['organization_logo'] ?? '' ),
+			'organization_alternate' => seo_plain_text( is_string( $input['organization_alternate'] ?? null ) ? $input['organization_alternate'] : '' ),
+			'organization_profiles' => schema_profiles( $input['organization_profiles'] ?? '' ),
+			'schema_breadcrumbs' => ! empty( $input['schema_breadcrumbs'] ),
+			'visible_breadcrumbs' => ! empty( $input['visible_breadcrumbs'] ),
+			'schema_featured_image' => ! empty( $input['schema_featured_image'] ),
+			'external' => array_values( array_intersect( output_fields(), array_filter( (array) ( $input['external'] ?? array() ), 'is_string' ) ) ),
+		);
+	} ) );
+}
+
+function render_output_settings(): void {
+	$s = (array) get_option( 'llq_output_settings' );
+	$report = output_recent_report();
+	echo '<h2>输出分工</h2>';
+	render_multiple_seo_notice();
+	render_output_guidance( $s );
+	echo '<form id="llq-output-settings" data-llq-output-settings method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '">';
+	settings_fields( 'llq_output' );
+	foreach ( output_switches() as $field => list( $key, $label ) ) {
+		if ( 'dateUpdate' === $field ) {
+			if ( ! optional_module( 'baidu' ) ) { continue; }
+			echo '<details' . ( ! empty( $s['date'] ) && output_is_manually_delegated( 'dateUpdate', $s ) ? ' open' : '' ) . '><summary>百度专项设置（选填）</summary>';
+		}
+		$enabled = ! empty( $s[$key] );
+		$manual = in_array( $field, (array) ( $s['external'] ?? array() ), true );
+		$provider = output_seo_provider();
+		$help = 'schema' === $field ? '启用本站结构化数据' : '输出百度更新时间';
+		echo '<p><label><input type="checkbox" data-llq-output-switch="' . esc_attr( $field ) . '" data-llq-provider="' . esc_attr( $provider ) . '" name="llq_output_settings[' . esc_attr( $key ) . ']" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $help . '（' . $label . '）' ) . '</label> <strong class="description" data-llq-output-conflict="' . esc_attr( $field ) . '" role="status"' . ( $enabled && ( $manual || $provider ) ? '' : ' hidden' ) . '>本站插件不会输出此字段。</strong></p>';
+		$owner_label = output_multiple_seo_providers() ? '实际负责方未确认' : ( $provider ? '由 ' . $provider . ' 负责' : '本站负责，按页面规则输出' );
+		echo '<p data-llq-owner-line="' . esc_attr( $field ) . '">' . esc_html( $label . ( $enabled ? ' 已启用' : ' 已关闭' ) . ' · ' . ( $manual ? '已交给主题或其他插件' : $owner_label ) ) . '</p>';
+		if ( ! $provider ) {
+			echo '<button type="button" class="button" hidden data-llq-assign="' . esc_attr( $field ) . '">准备交回本站（保存后生效）</button>';
+		}
+		if ( $report ) {
+			foreach ( $report as $item ) {
+				if ( ! inspection_report_has_content( $item ) ) { continue; }
+				echo '<p class="description">' . esc_html( ( $item['id'] ? '内容 #' . $item['id'] : '首页' ) . ' · ' . output_status_text( $field, $item['id'], $s ) . ' · ' . output_observed_text( $field, $item ) ) . '</p>';
+			}
+		} else {
+			echo '<p class="description">' . esc_html( output_observed_text( $field, null ) ) . '</p>';
+		}
+	}
+	if ( optional_module( 'baidu' ) ) {
+		echo '<p><label><input type="checkbox" name="llq_output_settings[baidu]" value="1" ' . checked( ! empty( $s['baidu'] ), true, false ) . '> 百度标题长度提醒（32 字仅供参考）</label></p></details>';
+	} else {
+		foreach ( array( 'baidu', 'date' ) as $field ) {
+			if ( ! empty( $s[$field] ) ) { echo '<input type="hidden" name="llq_output_settings[' . esc_attr( $field ) . ']" value="1">'; }
+		}
+	}
+	echo '<p><a href="' . esc_url( inspection_url() ) . '">运行公开页面复检</a></p>';
+	$labels = array( 'title' => '标题', 'description' => '页面描述', 'canonical' => '规范网址', 'robots' => '收录设置', 'keywords' => '关键词', 'dateUpdate' => '百度更新时间', 'schema' => '结构化数据' );
+	echo '<details' . ( ! empty( $s['external'] ) ? ' open' : '' ) . '><summary>由其他组件输出的字段（高级）</summary><fieldset><legend>勾选后，本站插件会停止输出对应内容。</legend>';
+	foreach ( output_fields() as $field ) {
+		echo '<label style="margin-right:12px"><input type="checkbox" name="llq_output_settings[external][]" value="' . esc_attr( $field ) . '" ' . checked( in_array( $field, (array) ( $s['external'] ?? array() ), true ), true, false ) . '> ' . esc_html( $labels[$field] ?? $field ) . '</label>';
+	}
+	echo '</fieldset></details>';
+	echo '<p>分工调整对全站生效。无法确认规范网址时会跳过图谱。保存后请复检。</p>';
+	echo '<p role="status" data-llq-owner-preview></p>';
+	submit_button( '保存输出设置' ); echo '</form>';
+	render_output_restore( $report, $s );
+}
+
+function render_organization_settings(): void {
+	$s = (array) get_option( 'llq_output_settings' );
+	if ( empty( $s['organization'] ) && in_array( site_profile()['type'], array( 'auto', 'organization' ), true ) ) {
+		echo '<p class="llq-review-changes">机构名称为空。组织站请填写公开全称，个人站可留空。</p>';
+	}
+	echo '<h2>机构资料与页面导航</h2>';
+	$profile = site_profile();
+	if ( in_array( $profile['type'], array( 'none', 'person' ), true ) ) {
+		echo '<p>当前选择了个人或不声明发布主体。下方机构资料不会用作发布者。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">核对网站主体</a></p>';
+	} else {
+		echo '<p>标志和资料链接选填。保存后可复检首页的 Organization。</p>';
+	}
+	echo '<div class="llq-form-grid">';
+	foreach ( schema_profile_fields() as $key => $label ) {
+		echo '<label>' . esc_html( $label );
+		if ( 'organization_profiles' === $key ) {
+			echo '<textarea form="llq-output-settings" name="llq_output_settings[organization_profiles]" rows="3">' . esc_textarea( implode( "\n", schema_profiles( $s[$key] ?? array() ) ) ) . '</textarea>';
+		} else {
+			echo '<input form="llq-output-settings" name="llq_output_settings[' . esc_attr( $key ) . ']" value="' . esc_attr( $s[$key] ?? '' ) . '">';
+		}
+		echo '</label>';
+	}
+	echo '</div>';
+	echo '<h3>图片与面包屑</h3><p>主题已有导航时，可只启用结构化路径。商城和构建器的导航仍由原组件管理。</p>';
+	echo '<details><summary>栏目路径规则</summary><p>首页不生成面包屑。多个分类时请在编辑器选择主分类，复检内页核对 BreadcrumbList。</p></details>';
+	if ( empty( $s['schema'] ) || output_seo_provider() || output_is_manually_delegated( 'schema', $s ) ) {
+		echo '<p>本站图谱未开启或由其他组件负责。仅勾选面包屑不会接管输出。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看输出分工</a></p>';
+	}
+	foreach ( array( 'schema_featured_image' => '未手填代表图时使用已公开的特色图', 'schema_breadcrumbs' => '向搜索引擎提供页面所在的栏目路径（面包屑）', 'visible_breadcrumbs' => '在正文上方给访客显示栏目路径（面包屑）' ) as $key => $label ) {
+		$enabled = 'visible_breadcrumbs' === $key ? schema_visible_breadcrumbs_enabled( $s ) : ! empty( $s[$key] );
+		echo '<p><label><input form="llq-output-settings" type="checkbox" name="llq_output_settings[' . esc_attr( $key ) . ']" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $label ) . '</label></p>';
+	}
+	echo '<button type="submit" form="llq-output-settings" class="button button-primary">保存机构与导航设置</button> ';
+	echo '<a class="button" href="' . esc_url( inspection_url( array( 'ids' => 0 ) ) ) . '">复检首页主体</a> <a class="button" href="' . esc_url( audit_screen_url() ) . '">选择内页检查路径</a>';
+}
+
+function render_editor_output_preview( int $id ): void {
+	$title = resolve_title( $id );
+	$s = (array) get_option( 'llq_output_settings' );
+	$sample = inspection_title_sample( $id );
+	$owner = output_owner( 'title', $id );
+	echo '<p>拟保存的 SEO 标题：<strong data-llq-title-preview data-llq-fallback="' . esc_attr( resolve_title( $id, true ) ) . '">' . esc_html( $title ) . '</strong></p>';
+	echo '<p>最近一次公开 &lt;title&gt;：' . esc_html( output_observed_text( 'title', $sample ) ) . '</p>';
+	$title_fields = is_array( $sample['fields'] ?? null ) ? $sample['fields'] : array();
+	foreach ( (array) ( $title_fields['title'] ?? array() ) as $entry ) {
+		if ( is_array( $entry ) && is_string( $entry['value'] ?? null ) ) { echo '<p><strong>' . esc_html( $entry['value'] ) . '</strong></p>'; }
+	}
+	if ( 'local' !== $owner ) {
+		echo '<p><strong>' . esc_html( output_status_text( 'title', $id, $s ) ) . '</strong>。' . ( 'unknown' === $owner ? '请先复检公开标题，确认输出来源。' : ( 'external' === $owner ? '请在搜索设置核对 title 的负责方，再到主题或负责组件编辑标题。' : '请在对应 SEO 插件的本页标题设置中编辑。' ) ) . '</p>';
+	}
+	if ( optional_module( 'baidu' ) && ! empty( $s['baidu'] ) ) {
+		echo '<p data-llq-baidu-hint>' . ( mb_strlen( $title, 'UTF-8' ) > 32 ? '标题超过 32 字，请按需精简并保留重要型号和限定条件。' : '32 字仅为编辑参考，请优先准确表达主题。' ) . '</p>';
+	} else {
+		echo '<p>搜索标题可能随查询及设备被截断。</p>';
+	}
+	if ( current_user_can( 'manage_options' ) && route_public_post( $id ) ) { echo '<p><a href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '">复检公开页面</a></p>'; }
+}
+
+function render_editor_schema( int $id ): void {
+	$settings = (array) get_option( 'llq_output_settings' );
+	$route = editor_output_route( $id, 'schema' );
+	if ( empty( $settings['schema'] ) || '' !== $route ) {
+		$reason = empty( $settings['schema'] ) ? '本站 JSON-LD 未开启' : $route;
+		echo '<div class="llq-routing" role="note">' . esc_html( $reason ) . '。保存资料不会开启本站图谱。';
+		if ( current_user_can( 'manage_options' ) ) {
+			echo ' <a target="_blank" rel="noopener" href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看公开输出</a>';
+		}
+		echo '</div>';
+	}
+	echo '<p><label>结构化内容类型 <select name="local_search_seo[schema_kind]">';
+	$saved = meta_value( $id, 'schema_kind' );
+	foreach ( array( '' => __( '按 WordPress 类型', 'local-search-seo' ) ) + entity_choices( $id, $saved ) as $key => $label ) {
+		echo '<option value="' . esc_attr( $key ) . '" ' . selected( meta_value( $id, 'schema_kind' ), $key, false ) . '>' . esc_html( $label ) . '</option>';
+	}
+	echo '</select></label></p>';
+	if ( 'product' === entity_kind( $id ) && optional_module( 'product', $id ) ) {
+		render_product_record( product_record( get_post( $id ) ) );
+	}
+	render_schema_details( $id, $saved );
+	render_schema_editor_fields( $id );
+}
+
+function render_schema_editor_fields( int $id ): void {
+	$labels = schema_post_fields();
+	$choices = array(
+		'schema_author_source' => array( '' => '沿用手填作者', 'wp' => '手填优先，留空时使用公开署名' ),
+		'schema_offer_mode' => array( '' => '询盘或未公布售价', 'sale' => '确认本页已公开销售价格和币种' ),
+		'schema_availability' => array( '' => '省略库存信息' ) + schema_availability_values(),
+	);
+	$groups = array(
+		'文章与导航' => array( 'schema_author', 'schema_author_url', 'schema_author_source', 'schema_image', 'schema_parent' ),
+		'产品与公开报价' => array( 'schema_model', 'schema_sku', 'schema_brand', 'schema_offer_mode', 'schema_price', 'schema_currency', 'schema_availability' ),
+	);
+	$post = get_post( $id );
+	if ( $post && ! catalog_module( $post ) && ! schema_shop_handles_product( $post ) ) {
+		$terms = breadcrumb_terms( $id );
+		if ( $terms ) {
+			$groups['文章与导航'][] = 'schema_term';
+			$choices['schema_term'] = array( '' => '自动（有多个分类时请选择）' );
+			foreach ( $terms as $key => $term ) { $choices['schema_term'][$key] = $term->name . ' · ' . $term->taxonomy; }
+		}
+	}
+	if ( ! optional_module( 'product', $id ) ) { unset( $groups['产品与公开报价'] ); }
+	elseif ( $post && ! schema_shop_handles_product( $post ) ) {
+		$groups['多规格商品（每种规格独立页面）'] = array( 'schema_group_id', 'schema_group_name', 'schema_variant_color', 'schema_variant_size', 'schema_variant_material', 'schema_variant_pattern' );
+	}
+	foreach ( $groups as $label => $keys ) {
+		echo '<details><summary>' . esc_html( $label ) . '</summary>';
+		if ( '多规格商品（每种规格独立页面）' === $label ) {
+			echo '<p>同类型 2–20 个公开商品使用相同系列编号、名称、品牌和规格维度，各填独立 SKU、型号和页面可核对的规格值。信息不完整时保留单品输出。</p>';
+			if ( meta_value( $id, 'schema_group_id' ) ) { echo '<p>' . ( product_group_data( $id ) ? '系列资料已匹配，发布后请复检图谱。' : '尚未组成有效系列，请核对关联商品、重复 SKU 和规格原文。' ) . '</p>'; }
+		}
+		if ( '产品与公开报价' === $label ) {
+			echo '<p>询盘模式不显示报价。公开销售需填写有效价格和币种。</p>';
+		}
+		foreach ( $keys as $key ) {
+			$name = 'local_search_seo[' . esc_attr( $key ) . ']';
+			$value = meta_value( $id, $key );
+			echo '<p><label>' . esc_html( $labels[$key] ) . ' ';
+			if ( isset( $choices[$key] ) ) {
+				echo '<select name="' . esc_attr( $name ) . '">';
+				foreach ( $choices[$key] as $option => $caption ) {
+					echo '<option value="' . esc_attr( $option ) . '" ' . selected( $value, $option, false ) . '>' . esc_html( $caption ) . '</option>';
+				}
+				echo '</select>';
+			} else {
+				echo '<input class="widefat" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
+			}
+			echo '</label></p>';
+		}
+		echo '</details>';
+	}
+}

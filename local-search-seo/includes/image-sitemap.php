@@ -1,0 +1,102 @@
+<?php
+namespace LocalSearchSEO;
+
+defined( 'ABSPATH' ) || exit;
+
+function image_map_enabled(): bool {
+	return ! empty( get_option( 'llq_image_map', array() )['enabled'] ) && get_option( 'blog_public' ) && ! output_seo_provider();
+}
+
+function register_image_map( $server ): void {
+	if ( ! image_map_enabled() || ! $server->sitemaps_enabled() || ! $server->registry->get_provider( 'posts' ) ) { return; }
+	require_once __DIR__ . '/image-provider.php';
+	$server->registry->add_provider( 'llqimages', new Image_Provider() );
+}
+
+/** Restrict the custom serializer to our registered provider. WP's stock renderer does not serialize image:image. */
+function render_image_map(): void {
+	if ( 'llqimages' !== get_query_var( 'sitemap' ) || get_query_var( 'sitemap-stylesheet' ) ) { return; }
+	$server = wp_sitemaps_get_server();
+	$provider = $server->registry->get_provider( 'llqimages' );
+	if ( ! $provider instanceof Image_Provider ) { return; }
+	$page = get_query_var( 'paged' );
+	$type = get_query_var( 'sitemap-subtype' );
+	$entries = array();
+	if ( image_map_enabled() && $server->sitemaps_enabled() && is_string( $type ) && is_scalar( $page ) && preg_match( '/^[1-9]\d{0,7}$/D', (string) $page ) ) {
+		$entries = $provider->get_url_list( (int) $page, $type );
+	}
+	if ( ! $entries ) {
+		status_header( 404 );
+		nocache_headers();
+		exit;
+	}
+	status_header( 200 );
+	header( 'Content-Type: application/xml; charset=UTF-8' );
+	echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+	echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">';
+	foreach ( $entries as $entry ) {
+		echo "\n<url><loc>" . esc_xml( $entry['loc'] ) . '</loc>';
+		foreach ( $entry['images'] as $image ) {
+			echo '<image:image><image:loc>' . esc_xml( $image ) . '</image:loc></image:image>';
+		}
+		echo '</url>';
+	}
+	echo "\n</urlset>";
+	exit;
+}
+
+function image_map_cache_key( string $type ): string {
+	return 'llq_preview_imgmap_' . md5( $type );
+}
+
+function image_map_invalidate( $post_id, $post ): void {
+	if ( ! image_map_enabled() || ! $post instanceof \WP_Post || 'revision' === $post->post_type ) { return; }
+	if ( 'attachment' === $post->post_type ) {
+		foreach ( managed_post_types() as $type ) { delete_transient( image_map_cache_key( $type ) ); }
+	} else {
+		delete_transient( image_map_cache_key( $post->post_type ) );
+	}
+}
+
+function image_map_meta_change( $meta_id, $post_id, $key ): void {
+	if ( in_array( $key, array( '_thumbnail_id', '_product_image_gallery', '_wp_attached_file', '_wp_attachment_metadata', meta_key( 'social' ), meta_key( 'canonical' ), meta_key( 'noindex' ) ), true ) && image_map_enabled() ) {
+		image_map_invalidate( $post_id, get_post( $post_id ) );
+	}
+}
+
+function clear_image_map_cache(): void {
+	foreach ( managed_post_types() as $type ) { delete_transient( image_map_cache_key( $type ) ); }
+}
+
+function image_map_register_hooks(): void {
+	foreach ( array( 'llq_image_map', 'llq_output_settings', 'llq_site_profile' ) as $option ) {
+		add_action( 'update_option_' . $option, __NAMESPACE__ . '\\clear_image_map_cache' );
+	}
+	add_action( 'wp_sitemaps_init', __NAMESPACE__ . '\register_image_map', 20 );
+	add_action( 'template_redirect', __NAMESPACE__ . '\render_image_map', 8 );
+	add_action( 'clean_post_cache', __NAMESPACE__ . '\image_map_invalidate', 10, 2 );
+	foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $hook ) {
+		add_action( $hook, __NAMESPACE__ . '\image_map_meta_change', 10, 3 );
+	}
+}
+
+function render_image_map_settings(): void {
+	$settings = (array) get_option( 'llq_image_map', array() );
+	$on = ! empty( $settings['enabled'] );
+	$server = wp_sitemaps_get_server();
+	$provider = $server->registry->get_provider( 'llqimages' );
+	echo '<h2>图片 XML 地图</h2>';
+	if ( 'map' === maintenance_input( $_GET, 'llq_saved' ) ) { workspace_message( '图片地图设置已保存。' ); }
+	if ( output_seo_provider() || ! $server->sitemaps_enabled() || ! get_option( 'blog_public' ) || ! $server->registry->get_provider( 'posts' ) ) {
+		echo '<p>当前由其他组件管理或核心地图不可用，本站图片地图暂停。请核对地图负责方和站点可见性。</p>';
+		if ( ! $on ) { return; }
+	} elseif ( $on && $provider instanceof Image_Provider ) {
+		echo '<p>已启用 · <a href="' . esc_url( $server->index->get_index_url() ) . '" target="_blank" rel="noopener">查看核心地图索引</a>。查找 llqimages 子地图。</p>';
+	} elseif ( $on ) {
+		echo '<p>图片地图未能注册，请检查地图组件。</p>';
+	}
+	echo '<p>仅列出公开页面及可核对的本站媒体库图片。不会创建附件详情页。各页可在「分享与图片」单独排除。</p>';
+	social_form( 'map', $settings, $on ? '停止将图片子地图列入核心地图？' : '将符合条件的本站图片列入公开 XML 子地图？请确认其他组件没有生成图片地图。' );
+	echo '<input type="hidden" name="images" value="' . ( $on ? 'off' : 'on' ) . '">';
+	echo '<button class="button" type="submit">' . ( $on ? '关闭图片地图' : '开启图片地图' ) . '</button></form>';
+}
