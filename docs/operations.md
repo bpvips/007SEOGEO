@@ -57,4 +57,4 @@ If undo skips fields, check for later edits, locks, permissions or changes to pu
 
 ## Report a reproducible problem
 
-Include the plugin, WordPress and PHP versions, theme, editor, other SEO plugins, cache configuration, role, page type, steps, expected and observed outcomes, time and timezone. Share only a short redacted excerpt. Keep databases, credentials, cookies, nonces and customer content out of public reports. Use [GitHub Issues](https://github.com/2405474279/007SEOGEO/issues) for ordinary bugs and contact maintainers privately about sensitive security findings.
+Include the plugin, WordPress and PHP versions, theme, editor, other SEO plugins, cache configuration, role, page type, steps, expected and observed outcomes, time and timezone. Share only a short redacted excerpt. Keep databases, credentials, cookies, nonces and customer content out of public reports. Use [GitHub Issues](https://github.com/bpvips/007SEOGEO/issues) for ordinary bugs and contact maintainers privately about sensitive security findings.

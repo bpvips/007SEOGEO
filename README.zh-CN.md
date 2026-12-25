@@ -1,6 +1,6 @@
 # 007SEOGEO · 凌凌漆 SEO + GEO
 
-[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.7 安装包](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [更新记录](https://github.com/2405474279/007SEOGEO/releases)
+[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.7 安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [更新记录](https://github.com/bpvips/007SEOGEO/releases)
 
 用于 WordPress 的站内优化插件。后台提供优化总览、SEO 优化、GEO 优化和系统设置。当前 1.x 版本重点完善 SEO。核心功能使用本站数据，不需要填写 AI API 密钥。
 

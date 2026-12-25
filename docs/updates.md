@@ -6,9 +6,9 @@
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.9.7.zip](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.9.7.zip.sha256](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip.sha256) | 校验文件 · Checksum file |
-| [v1.9.7](https://github.com/2405474279/007SEOGEO/releases/tag/v1.9.7) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.9.7.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.9.7.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip.sha256) | 校验文件 · Checksum file |
+| [v1.9.7](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.7) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
@@ -21,7 +21,7 @@
 
 ### 执行升级
 
-1. 到 [Releases](https://github.com/2405474279/007SEOGEO/releases) 对照目标版本。在 Assets 下载可安装 ZIP 和校验文件。当前通过 GitHub 手动分发。
+1. 到 [Releases](https://github.com/bpvips/007SEOGEO/releases) 对照目标版本。在 Assets 下载可安装 ZIP 和校验文件。当前通过 GitHub 手动分发。
 2. 按下方命令核对下载的文件。若结果不符，停止安装并重新下载。
 3. 在「插件 → 安装插件 → 上传插件」选择 ZIP。如果 WordPress 识别到同名安装，核实目录为 `local-search-seo`，选择使用上传版本替换。不要先删除旧插件。
 4. 打开已安装插件列表，确认版本和启用状态。刷新旧后台标签页。请勿同时启用重命名的第二份副本。
@@ -48,7 +48,7 @@
 
 Record the homepage mode, active SEO components, field assignments, uninstall policy and working sitemap address. Capture the current public output of the homepage, an article, a page and a product or service. Finish active batches and preserve unsaved work. Rehearse on staging.
 
-**Install.** Match the version on the [Releases page](https://github.com/2405474279/007SEOGEO/releases). Download the plugin ZIP and its checksum, then verify the file. Stop if the digest differs. In WordPress, choose **Plugins → Add New Plugin → Upload Plugin** and replace the existing installation in `local-search-seo`. Keep a single active copy. Confirm the version, reopen editors and regenerate previews.
+**Install.** Match the version on the [Releases page](https://github.com/bpvips/007SEOGEO/releases). Download the plugin ZIP and its checksum, then verify the file. Stop if the digest differs. In WordPress, choose **Plugins → Add New Plugin → Upload Plugin** and replace the existing installation in `local-search-seo`. Keep a single active copy. Confirm the version, reopen editors and regenerate previews.
 
 **Verify.** Compare the same public URLs before and after the upgrade. Check redirects, title, description, canonical, robots, structured data and the active XML index. Check ownership, applied batch history and published Q&A. Confirm that unapproved sharing groups remain off. Treat uncertain cache freshness as a reason to investigate before more changes.
 

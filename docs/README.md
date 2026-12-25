@@ -1,6 +1,6 @@
 # 007SEOGEO 文档 · Documentation
 
-[中文首页](../README.zh-CN.md) · [Project home](../README.md) · [下载安装包 / Releases](https://github.com/2405474279/007SEOGEO/releases)
+[中文首页](../README.zh-CN.md) · [Project home](../README.md) · [下载安装包 / Releases](https://github.com/bpvips/007SEOGEO/releases)
 
 | 你要做什么 | What do you need? |
 | --- | --- |

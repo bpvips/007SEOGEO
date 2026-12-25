@@ -1,6 +1,6 @@
 # 007SEOGEO 版本日志 · Changelog
 
-[使用指南](docs/guide.zh-CN.md) · [User guide](docs/guide.md) · [升级与回退 / Upgrade and rollback](docs/updates.md) · [Releases](https://github.com/2405474279/007SEOGEO/releases)
+[使用指南](docs/guide.zh-CN.md) · [User guide](docs/guide.md) · [升级与回退 / Upgrade and rollback](docs/updates.md) · [Releases](https://github.com/bpvips/007SEOGEO/releases)
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
@@ -9,7 +9,7 @@
 - 补充中英文指南、产品优势和适用范围、升级回退、记录保留与开发说明。插件运行文件及已发布安装包不变。
 - Expanded bilingual guides, use cases, upgrade and rollback steps, retention details and developer documentation. No runtime changes or replacement of the published ZIP.
 
-## [1.9.7](https://github.com/2405474279/007SEOGEO/releases/tag/v1.9.7) · 2026-12-25
+## [1.9.7](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.7) · 2026-12-25
 
 首个以 **007SEOGEO** 名义公开的 GitHub 发行版。WordPress 插件目录和 Text Domain 保留 `local-search-seo`。
 First GitHub release under **007SEOGEO**. The WordPress plugin directory and text domain remain `local-search-seo`.
