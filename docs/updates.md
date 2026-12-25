@@ -2,15 +2,19 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.9.8.1 · Self-hosted WordPress release
+适用版本 1.9.9 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.9.8.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8.1/007SEOGEO-1.9.8.1.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.9.8.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8.1/007SEOGEO-1.9.8.1.zip.sha256) | 校验文件 · Checksum file |
-| [v1.9.8.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8.1) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.9.9.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9/007SEOGEO-1.9.9.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.9.9.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9/007SEOGEO-1.9.9.zip.sha256) | 校验文件 · Checksum file |
+| [v1.9.9](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
+
+### 1.9.9 升级提示
+
+升级前请备份数据库及插件文件。1.9.8.1 用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
 
 ### 升级前
 
@@ -77,7 +81,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.9.8.1.zip'
+$zip = '007SEOGEO-1.9.9.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -87,19 +91,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.9.8.1.zip.sha256
+sha256sum -c 007SEOGEO-1.9.9.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.9.8.1.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.9.9.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-75a9e93be8cc1afaae5fe3de1e1be26f67948f60a2dfa476e5954acaa49946f3
+6a32688219741df58b1abb97a33c27e3ed8c6096262b07284e826ba3926744b5
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

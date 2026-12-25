@@ -160,6 +160,10 @@ function coverage_sample( array $entry, float $deadline ): array {
 	}
 	$row['fresh'] = '已验证' === $fetch['status'];
 	$row['images'] = public_image_report( $document );
+	// Use server-rendered anchors, including catalog grids and recommendations.
+	// Keep only the transient sample here, not a second copy in coverage blocks.
+	$row['public_links'] = public_link_sample( $document, $final, $context, $row['fresh'] );
+	$row['public_checks'] = public_content_report( $document, $fields, $final, $context )['checks'];
 	$row['anchors'] = site_link_sample( $document, $final, $context );
 	$row['review'] = coverage_review( $document, $fields, $context );
 	$row['crawl'] = crawl_observations( $document, $fields, $final, $row['chain'] );
@@ -231,8 +235,27 @@ function coverage_step( string $command, string $run, int $cursor ) {
 		}
 		if ( ! $rows ) { $rows = array(); }
 		$deadline = microtime( true ) + 9;
+		$observations = $links = array();
 		do {
-			$row = coverage_sample( $state['queue'][$cursor], $deadline );
+			$entry = $state['queue'][$cursor];
+			$row = coverage_sample( $entry, $deadline );
+			if ( ! empty( $row['public_links'] ) ) {
+				// Do not evict useful directory evidence for a stream of navigation-only detail pages.
+				$keep = in_array( $entry[0], array( 'home', 'archive', 'term' ), true );
+				foreach ( $row['public_links']['links'] as $regions ) {
+					if ( isset( $regions['列表'] ) || isset( $regions['相关推荐'] ) || isset( $regions['正文'] ) ) { $keep = true; break; }
+				}
+				if ( $keep ) { $links[$row['url']] = $row['public_links']; }
+			}
+			if ( in_array( $entry[0], array( 'post', 'home' ), true ) && $row['url'] ) {
+				$observations[] = array(
+					'id' => (int) $entry[1], 'time' => $row['time'], 'requested_url' => $row['url'],
+					'chain' => $row['chain'] ?? array(), 'observed_html' => isset( $row['title'] ),
+					'status' => $row['fresh'] ? '已验证' : '未验证', 'errors' => $row['errors'] ?? array(),
+					'content_checks' => $row['public_checks'] ?? array(),
+				);
+			}
+			unset( $row['public_links'], $row['public_checks'] );
 			if ( empty( $state['links_version'] ) ) {
 				unset( $row['anchors'] );
 			} elseif ( isset( $row['anchors'] ) ) {
@@ -253,6 +276,8 @@ function coverage_step( string $command, string $run, int $cursor ) {
 		if ( ! set_transient( $key, $rows, max( 1, $state['expires'] - time() ) ) && get_transient( $key ) !== $rows ) {
 			return new \WP_Error( 'storage', '未能保存采样，本批可重试。' );
 		}
+		foreach ( $links as $url => $sample ) { remember_link_sample( $url, $sample ); }
+		if ( $observations ) { audit_record_public( $observations ); }
 		$state['cursor'] = $cursor;
 	} else {
 		return new \WP_Error( 'invalid', '无效操作或检查已经结束。' );

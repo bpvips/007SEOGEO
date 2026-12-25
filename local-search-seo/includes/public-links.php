@@ -46,7 +46,9 @@ function public_anchor_region( \DOMElement $anchor, bool $archive ): string {
 			|| preg_match( '/display\s*:\s*none|visibility\s*:\s*hidden/i', $node->getAttribute( 'style' ) ) ) { return ''; }
 		if ( in_array( $node->nodeName, array( 'nav', 'footer', 'header' ), true ) || 'navigation' === $role ) {
 			$region = '导航';
-		} elseif ( '导航' !== $region && preg_match( '/\b(?:products|wp-block-query|post-list|product-list|product-grid|catalog|archive|directory)\b/i', $node->getAttribute( 'class' ) ) ) {
+		} elseif ( '导航' !== $region && preg_match( '/\b(?:related|recommendations|upsells|cross-sells)\b/i', $node->getAttribute( 'class' ) ) ) {
+			$region = '相关推荐';
+		} elseif ( ! in_array( $region, array( '导航', '相关推荐' ), true ) && preg_match( '/\b(?:products|wp-block-query|post-list|product-list|product-grid|product-loop|elementor-loop-container|catalog|archive|directory)\b/i', $node->getAttribute( 'class' ) ) ) {
 			$region = '列表';
 		} elseif ( '页面' === $region && ( 'article' === $node->nodeName || preg_match( '/\b(?:entry-content|wp-block-post-content)\b/', $node->getAttribute( 'class' ) ) ) ) {
 			$region = '正文';

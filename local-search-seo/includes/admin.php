@@ -371,7 +371,7 @@ function render_settings_page() {
 		<section class="llq-panel" id="llq-organization" data-llq-tab-panel="brand"><?php render_organization_settings(); ?></section>
 		<section class="llq-panel" data-llq-tab-panel="brand"><?php render_geo_brand_settings( (array) get_option( 'llq_output_settings' ) ); ?></section>
 		<section class="llq-panel llq-map-panel" data-llq-tab-panel="sitemap">
-			<?php render_sitemap_inspection(); ?>
+			<?php render_sitemap_inspection(); render_map_exclusions(); ?>
 			<?php render_image_map_settings(); ?>
 		</section>
 		<section class="llq-panel llq-policy" data-llq-tab-panel="data"><?php render_lifecycle_settings(); ?></section>

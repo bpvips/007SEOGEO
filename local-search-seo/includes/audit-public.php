@@ -82,7 +82,10 @@ function public_audit_history(): array {
 	} ) : array();
 }
 
+require_once __DIR__ . '/audit-evidence.php';
+
 function remember_public_audit( array $report ): void {
+	audit_record_public( $report );
 	$records = public_audit_history();
 	foreach ( $report as $item ) {
 		if ( ! inspection_report_has_content( $item ) || empty( $item['input_signature'] ) ) { continue; }
@@ -104,12 +107,15 @@ function remember_public_audit( array $report ): void {
 
 function public_audit_samples( array $items ): array {
 	$history = public_audit_history();
-	foreach ( $items as $sample ) {
+	$recent = (array) get_transient( 'llq_inspection_status_' . get_current_user_id() );
+	foreach ( $items as $key => $sample ) {
 		if ( ! inspection_report_has_content( $sample ) ) { continue; }
 		$id = $sample['id'];
+		if ( ( $recent[$id][0] ?? 0 ) > ( $sample['time'] ?? 0 ) && ( ! empty( $sample['standard'] ) || same_url( $sample['requested_url'] ?? '', $id ? get_permalink( $id ) : home_url( '/' ) ) ) ) { unset( $items[$key] ); continue; }
 		if ( ! empty( $sample['standard'] ) || same_url( $sample['requested_url'] ?? '', $id ? get_permalink( $id ) : home_url( '/' ) ) ) { unset( $history[$id] ); }
 	}
 	foreach ( $history as $id => $item ) {
+		if ( ( $recent[$id][0] ?? 0 ) > $item['time'] ) { continue; }
 		if ( $id && ! route_public_post( $id ) ) { continue; }
 		if ( $item['input_signature'] !== review_input_signature( $item ) ) { $item['needs_recheck'] = true; }
 		$items[] = $item;

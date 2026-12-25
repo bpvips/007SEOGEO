@@ -65,7 +65,9 @@ function seo_template_submit(): void {
 	foreach ( array( 'title', 'description' ) as $field ) {
 		if ( ! isset( $_POST[$field] ) || ! is_string( $_POST[$field] ) ) { wp_die( '缺少模板字段。', '', array( 'response' => 400, 'back_link' => true ) ); }
 		$value = seo_plain_text( maintenance_input( $_POST, $field ) );
-		if ( mb_strlen( $value ) > 400 || preg_match( '/[{}]/u', str_replace( $allowed, '', $value ) ) ) { wp_die( '模板超长或包含未知变量，请返回检查。', '', array( 'response' => 400, 'back_link' => true ) ); }
+		$remaining = str_replace( $allowed, '', $value );
+		if ( 0 === strpos( $key, 'post:' ) ) { $remaining = preg_replace( '/\{属性:[^{}:\r\n]{1,80}\}/u', '', $remaining ); }
+		if ( mb_strlen( $value ) > 400 || preg_match( '/[{}]/u', $remaining ) ) { wp_die( '模板超长或包含未知变量，请返回检查。', '', array( 'response' => 400, 'back_link' => true ) ); }
 		if ( '' !== $value && ! preg_match( '/\{(分类|页面标题|目标词|摘要|型号|SKU)\}/u', $value ) ) { wp_die( '请加入能区分页面内容的变量。', '', array( 'response' => 400, 'back_link' => true ) ); }
 		$pattern[$field] = $value;
 	}
@@ -114,7 +116,8 @@ function render_seo_templates(): void {
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<input type="hidden" name="action" value="llq_template"><input type="hidden" name="kind" value="<?php echo esc_attr( $key ); ?>">
 		<?php wp_nonce_field( 'llq_template' ); ?>
-		<p><strong><?php echo esc_html( $types[$key] ); ?></strong> · 可用变量 <code>{站点名称} {分类} {摘要}<?php if ( 0 === strpos( $key, 'post:' ) ) { echo ' {页面标题} {目标词} {品牌} {型号} {SKU}'; } ?></code></p>
+		<p><strong><?php echo esc_html( $types[$key] ); ?></strong> · 可用变量 <code>{站点名称} {分类} {摘要}<?php if ( 0 === strpos( $key, 'post:' ) ) { echo ' {页面标题} {目标词} {品牌} {型号} {SKU} {属性:公开属性名}'; } ?></code></p>
+		<?php if ( 0 === strpos( $key, 'post:' ) ) : ?><p class="description">商品示例：{页面标题} | {属性:材质} | {属性:尺寸}。按公开属性名精确匹配，缺失或有冲突的属性不填。</p><?php endif; ?>
 		<?php if ( $token && ! $draft ) { workspace_message( '预览已过期，请重新预览。', 'warning' ); } ?>
 		<?php foreach ( array( 'title' => '标题模板', 'description' => '描述模板' ) as $field => $label ) : ?>
 			<p><label><?php echo esc_html( $label ); ?><input class="large-text" maxlength="400" placeholder="<?php echo esc_attr( 'description' === $field ? '{摘要}' : ( 0 === strpos( $key, 'term:' ) ? '{分类} | {站点名称}' : '{页面标题} | {站点名称}' ) ); ?>" name="<?php echo esc_attr( $field ); ?>" value="<?php echo esc_attr( $values[$field] ?? '' ); ?>" <?php wp_readonly( (bool) $draft ); ?>></label></p>

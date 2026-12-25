@@ -143,7 +143,7 @@ function editor_check_result( \WP_Post $saved, array $fields ): array {
 	$rules = content_rules();
 	$location_mask = $rules['image_alt'][0] | $rules['headings'][0] | $rules['many_h1'][0];
 	$points = ( $bits & $location_mask ) ? editor_check_locations( $fields['body'] ) : array();
-	$targets = array( 'empty_title' => 'title', 'title_repeat' => 'title', 'desc_title' => 'description', 'focus_title' => 'title' );
+	$targets = array( 'empty_title' => 'title', 'title_repeat' => 'title', 'desc_title' => 'description', 'desc_brief' => 'description', 'focus_title' => 'title' );
 	foreach ( $rules as $code => $rule ) {
 		if ( ! ( $bits & $rule[0] ) ) { continue; }
 		$target = $targets[$code] ?? 'body';

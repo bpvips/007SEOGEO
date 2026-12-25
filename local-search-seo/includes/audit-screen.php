@@ -9,6 +9,7 @@ require_once __DIR__ . '/site-links.php';
 require_once __DIR__ . '/site-links-screen.php';
 
 function register_audit_screen() {
+	add_action( 'admin_post_llq_map_exclusions', __NAMESPACE__ . '\save_map_exclusions' );
 	add_action( 'wp_ajax_llq_link_health', __NAMESPACE__ . '\\link_health_submit' );
 	add_action( 'admin_post_llq_link_health', __NAMESPACE__ . '\\link_health_submit' );
 	add_action( 'wp_ajax_llq_coverage', __NAMESPACE__ . '\\coverage_submit' );
@@ -75,7 +76,7 @@ function audit_scan_button( $state = null ) {
 	?>
 	<form class="llq-audit-run-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 		<?php audit_form_fields( $running ? 'next' : 'start', audit_view_args( $_GET ) ); ?>
-		<button class="button button-primary" type="submit"><?php echo wp_kses( ui_icon( 'complete' === $state['status'] ? 'refresh' : 'play' ), ui_icon_elements() ) . esc_html( $label ); ?></button>
+		<button class="button button-primary" type="submit" title="完成后将抽查最多 3 个本站公开页面"><?php echo wp_kses( ui_icon( 'complete' === $state['status'] ? 'refresh' : 'play' ), ui_icon_elements() ) . esc_html( $label ); ?></button>
 	</form>
 	<?php
 }
@@ -120,8 +121,12 @@ function audit_handle_form() {
 		if ( (string) $id === audit_screen_value( $_POST, 'audit_item' ) ) { $args['audit_item'] = $id; }
 	} elseif ( 'start' === $command || 'next' === $command ) {
 		$result = 'start' === $command ? audit_start() : audit_state();
-		if ( ! is_wp_error( $result ) && 'running' === $result['status'] ) {
+		$ran_step = ! is_wp_error( $result ) && 'running' === $result['status'];
+		if ( $ran_step ) {
 			$result = audit_step();
+		}
+		if ( ! is_wp_error( $result ) && 'complete' === $result['status'] && $ran_step ) {
+			audit_sample_completed( $result );
 		}
 		if ( ! is_wp_error( $result ) && 'running' === $result['status'] ) {
 			$args['run'] = (int) $result['run'];
@@ -146,6 +151,7 @@ function audit_handle_ajax() {
 	$run   = absint( audit_screen_value( $_POST, 'run' ) );
 	if ( $run && $run === $state['run'] ) {
 		$state = audit_step();
+		if ( ! is_wp_error( $state ) && 'complete' === $state['status'] ) { audit_sample_completed( $state ); }
 	}
 	if ( is_wp_error( $state ) ) {
 		wp_send_json_error( array( 'message' => $state->get_error_message() ), 500 );
@@ -154,7 +160,7 @@ function audit_handle_ajax() {
 }
 
 function audit_status_labels(): array {
-	return array( 'passed' => '通过', 'action' => '待处理', 'review' => '待核对', 'advice' => '编辑建议', 'unknown' => '未验证', 'excluded' => '规则不适用' );
+	return array( 'passed' => '站内通过', 'action' => '待处理', 'review' => '待核对', 'advice' => '编辑建议', 'unknown' => '未验证', 'excluded' => '规则不适用' );
 }
 
 /** 已存快照和本管理员最近一次公开采样。这里不启动请求或扫描。 */
@@ -171,9 +177,12 @@ function audit_screen_rows( array $report, array $samples, array $state, ?array 
 		}
 		$tasks = audit_task_codes( $row['issues'] );
 		$row['issues'] = array_merge( $tasks, array_diff( $row['issues'], $tasks ) );
+		$row['basic'] = $tasks ? '待处理' : '通过';
+		$row['quality'] = array_diff( $row['issues'], $tasks ) ? '有建议' : '未见提示';
 		$row['status'] = $row['issues'] ? 'advice' : 'passed';
 		if ( $tasks ) { $row['status'] = 'conflict' === $tasks[0] ? 'action' : 'review'; }
 		if ( $state['stale'] || isset( $pending[$key] ) ) {
+			$row['basic'] = $row['quality'] = '待重查';
 			$row['status'] = 'unknown';
 			$row['note'] = $state['stale'] ? '检查设置已有变更，请重新检查。' : '内容已修改，仍待核对。';
 		}
@@ -241,6 +250,7 @@ function audit_screen_rows( array $report, array $samples, array $state, ?array 
 			$report[$key]['note'] = '最近一次公开复检发现问题，请查看公开证据。';
 		}
 	}
+	audit_merge_public( $report );
 	return $report;
 }
 
@@ -338,7 +348,11 @@ function render_audit_screen() {
 				elseif ( isset( $groups['historical'][$id] ) ) { $hint .= '上次有入口，请重新确认'; }
 				elseif ( isset( $groups['sources'][$id] ) ) {
 					$recent = array_filter( array_intersect_key( $records, $groups['sources'][$id] ), static function ( $source ) { return empty( $source['historical'] ); } );
-					$hint .= '已见 ' . count( $recent ) . ' 个公开来源页';
+					$regions = array();
+					foreach ( $recent as $source_key => $unused ) {
+						$regions = array_merge( $regions, array_keys( $groups['sources'][$id][$source_key] ) );
+					}
+					$hint = '已见 ' . count( $recent ) . ' 个公开来源页（' . implode( '、', array_unique( $regions ) ) . '）· 保存正文未见入链';
 				}
 				else { $hint .= $records ? '抽样未见入口，可补查目录' : '公开入口尚未抽查'; }
 			}
@@ -374,7 +388,7 @@ function render_audit_screen() {
 			</details>
 			<?php if ( $state['run'] || $state['snapshot'] || $rows ) { render_audit_progress( $state, $rows, $error ); } ?>
 			<?php if ( ! $error ) { render_audit_changes( $summary, count( $report ) ); } ?>
-			<p class="description">上方统计已保存内容的基础问题。下方入链与近似正文是独立线索，公开效果请查看<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
+			<p class="description">完成页数只表示站内检查进度。每轮完成后自动抽查最多 3 页，未抽查的页面不代表公开输出正确。更多页面请用<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
 			<?php render_relation_tools( $mode, $groups, $records ); ?>
 			<?php if ( ! $ready && isset( relation_labels()[$mode] ) ) : ?><p>完成全站检查后可分析正文。</p><?php endif; ?>
 			<?php if ( $error ) : ?>
@@ -538,7 +552,7 @@ function render_audit_results( array $rows, array $args ): void {
 		<?php if ( $rows ) : ?><a href="<?php echo esc_url( audit_screen_url( $preferences ) ); ?>">清空筛选</a><?php endif; ?></div>
 	<?php else : ?>
 		<?php if ( ! array_diff( array_column( $visible, 'status' ), array( 'passed' ) ) && ! array_diff( array_keys( $args ), array( 'audit_size', 'audit_p' ) ) && ! array_diff( array_column( $rows, 'status' ), array( 'passed' ) ) ) : ?>
-			<p class="llq-audit-group-note">站内检查通过。模板内容请另做公开复检。</p>
+			<p class="llq-audit-group-note">站内检查通过。请另行核对未抽查的公开页面。</p>
 		<?php endif; ?>
 		<div class="llq-audit-table llq-audit-report">
 			<table class="widefat llq-audit-grid">
@@ -623,7 +637,9 @@ function render_audit_row( array $row, string $key, array $args ): void {
 		<?php list( $type_key, $type_label ) = audit_row_type( $row ); ?>
 		<td data-label="内容类型"><span class="llq-audit-type"><?php echo wp_kses( ui_icon( array( 'product' => 'product', 'home' => 'home', 'brand' => 'organization', 'archive' => 'bulk' )[ $type_key ] ?? 'file' ), ui_icon_elements() ) . esc_html( $type_label ); ?></span></td>
 		<td data-label="<?php echo isset( relation_labels()[ $args['audit_issue'] ?? '' ] ) ? '基础检查' : '检查结果'; ?>"><?php echo wp_kses_post( workspace_status( audit_status_labels()[$row['status']] ) ); ?>
-			<?php if ( ! empty( $row['read_state'] ) && 'verified' !== $row['read_state'] ) : ?>
+			<?php if ( isset( $row['basic'] ) ) : ?>
+				<div class="llq-audit-meta"><?php echo esc_html( '基础 ' . $row['basic'] ); ?><br><?php echo esc_html( '公开 ' . $row['public_label'] ); ?><br><?php echo esc_html( '内容 ' . $row['quality'] ); ?></div>
+			<?php elseif ( ! empty( $row['read_state'] ) && 'verified' !== $row['read_state'] ) : ?>
 				<div class="llq-audit-meta"><?php echo esc_html( public_read_label( $row['read_state'] ) ); ?></div>
 			<?php endif; ?>
 		</td>
@@ -632,7 +648,7 @@ function render_audit_row( array $row, string $key, array $args ): void {
 			<?php if ( $rules ) : ?>
 				<?php echo esc_html( implode( ' · ', array_slice( $rules, 0, 2 ) ) ); ?>
 				<?php if ( count( $rules ) > 2 ) : ?><a class="llq-audit-extra" href="<?php echo esc_url( $detail ); ?>"><?php echo esc_html( sprintf( '另有 %d 项', count( $rules ) - 2 ) ); ?></a><?php endif; ?>
-			<?php elseif ( empty( $row['note'] ) ) : ?><span class="llq-audit-meta">本次未发现问题</span><?php endif; ?>
+			<?php elseif ( empty( $row['note'] ) ) : ?><span class="llq-audit-meta">未发现站内问题</span><?php endif; ?>
 		</td>
 		<td data-label="最近核对"><time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( wp_date( 'm-d H:i', $row['checked'] ) ); ?></time></td>
 		<td data-label="操作">
@@ -674,6 +690,10 @@ function render_audit_detail( ?array $row, array $args, string $key, array $summ
 				<div class="llq-audit-detail-facts">
 					<?php echo wp_kses_post( workspace_status( audit_status_labels()[$row['status']] ) ); ?>
 					<span class="llq-audit-type"><?php echo esc_html( audit_row_type( $row )[1] ); ?></span>
+					<?php if ( isset( $row['basic'] ) ) : ?>
+						<span><?php echo esc_html( '基础 ' . $row['basic'] . ' · 公开 ' . $row['public_label'] . ' · 内容 ' . $row['quality'] ); ?></span>
+						<?php if ( $row['public_time'] ) : ?><span><?php echo esc_html( '公开采样 ' . wp_date( 'Y-m-d H:i:s T', $row['public_time'] ) ); ?></span><?php endif; ?>
+					<?php endif; ?>
 					<time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( '最近核对 ' . wp_date( 'Y-m-d H:i:s T', $row['checked'] ) ); ?></time>
 				</div>
 				<?php if ( $url ) : ?><p><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a></p><?php endif; ?>

@@ -17,7 +17,7 @@ function seo_textarea( string $value ): string {
 
 /** Strip optional labels in the pattern, never in a substituted product name or title. */
 function seo_template_omit( string $piece, string $token ): string {
-	$label = trim( $token, '{}' );
+	$label = preg_replace( '/^属性:/u', '', trim( $token, '{}' ) );
 	$name = 'SKU' === $label ? '(?:货号\s*SKU|货号|SKU)' : preg_quote( $label, '~' );
 	$field = '(?:' . $name . '\s*[：:]?\s*)?' . preg_quote( $token, '~' );
 	$separator = '(?:\s*[,，、;；/|｜—–]\s*|\s+-\s+)';
@@ -78,9 +78,15 @@ function seo_post_template( int $id, string $field, array $draft = array(), ?arr
 			if ( $terms && ! is_wp_error( $terms ) ) { $values['{分类}'] = $terms[0]->name; break; }
 		}
 	}
-	if ( preg_match( '/\{(型号|品牌|SKU)\}/u', $pattern ) && 'product' === entity_kind( $id ) ) {
+	preg_match_all( '/\{属性:([^{}:\r\n]{1,80})\}/u', $pattern, $attributes );
+	foreach ( $attributes[0] as $token ) { $values[$token] = ''; }
+	if ( ( $attributes[0] || preg_match( '/\{(型号|品牌|SKU)\}/u', $pattern ) ) && 'product' === entity_kind( $id ) ) {
 		$product = product_record( $post, $values['{页面标题}'] );
 		if ( ! $product['conflicts'] ) {
+			foreach ( $product['properties'] ?? array() as $property ) {
+				$token = '{属性:' . $property['name'] . '}';
+				if ( isset( $values[$token] ) ) { $values[$token] = $property['value']; }
+			}
 			foreach ( array( '型号' => 'model', '品牌' => 'brand', 'SKU' => 'sku' ) as $token => $key ) {
 				$values['{' . $token . '}'] = $product[$key] ?? '';
 			}

@@ -10,6 +10,7 @@ function content_rules(): array {
 		'image_alt' => array( 2, '图片缺少文字说明（Alt）', '检查正文图片。对有信息的图片写明图意；装饰图片可保留明确的空 alt。' ),
 		'headings' => array( 4, '小标题跳过了一级', '检查正文中相邻标题的层级，例如二级标题后宜接三级而非四级。' ),
 		'many_h1' => array( 8, '正文有多个一级标题（H1）', '核对页面主标题，将从属章节改用适当的小标题。' ),
+		'desc_brief' => array( 1024, '描述较简短', '少于 20 个非空白字符。请核对是否说清本页的用途和区别；已表达清楚可保留。这是编辑建议。' ),
 		'desc_title' => array( 256, '页面介绍与搜索标题相同', '描述里补充能帮助读者选择本页的具体信息，避免只重复标题。' ),
 		'title_repeat' => array( 512, '搜索标题重复了同一段文字', '检查站名或标题模板是否重复拼接，保留一次即可。' ),
 		'focus_title' => array( 64, '核对标题是否表达目标主题', '标题没有逐字出现目标词。若已用自然表达说明同一主题，可以保留。' ),
@@ -121,6 +122,10 @@ function content_findings( $post, string $title, string $description, ?string $f
 	if ( $post && '' !== trim( $description ) && owns_output( 'description', (int) $post->ID ) &&
 		in_array( seo_title_key( $description ), array( seo_title_key( $title ), seo_title_key( (string) $post->post_title ) ), true ) ) {
 		$bits |= $rules['desc_title'][0];
+	}
+	if ( $post && '' !== trim( $description ) && owns_output( 'description', (int) $post->ID )
+		&& ! ( $bits & $rules['desc_title'][0] ) && mb_strlen( preg_replace( '/\s+/u', '', $description ), 'UTF-8' ) < 20 ) {
+		$bits |= $rules['desc_brief'][0];
 	}
 	if ( $post && owns_output( 'title', (int) $post->ID ) ) {
 		$parts = preg_split( '/\s*[|｜–—]\s*|\s+-\s+/u', seo_title_key( $title ), -1, PREG_SPLIT_NO_EMPTY );

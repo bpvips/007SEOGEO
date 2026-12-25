@@ -224,7 +224,7 @@ function relation_suggestions( int $id, array $incoming ) {
 }
 
 function relation_labels(): array {
-	return array( 'orphan' => '未发现正文入链', 'linked' => '近期已见入口', 'historical' => '仅有历史入口', 'unseen' => '待查公开入口', 'near' => '近似正文', 'near_pending' => '近似候选待复核' );
+	return array( 'orphan' => '保存正文未见入链', 'linked' => '近期已见入口', 'historical' => '仅有历史入口', 'unseen' => '待查公开入口', 'near' => '近似正文', 'near_pending' => '近似候选待复核' );
 }
 
 function relation_ready( array $state ): bool {

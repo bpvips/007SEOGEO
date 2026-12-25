@@ -49,15 +49,20 @@ function setup_frontend_request() {
 			return customize_title_parts( $id, $parts );
 		} );
 	}
+	// The theme and catalog both honor this field-specific filter. Keep their fallback
+	// when no local value will be printed. Do not disable their other SEO hooks.
+	$description = owns_output( 'description', $id ) ? trim( (string) resolve_description( $id ) ) : '';
+	if ( '' !== $description ) {
+		add_filter( 'llq_theme_description_meta_tag', '__return_false', 99 );
+	}
 	// 仅在接管页头的页面上替换 WordPress 的规范网址标签。
 	if ( owns_output( 'canonical', $id ) ) { remove_action( 'wp_head', 'rel_canonical' ); }
-	add_action( 'wp_head', static function () use ( $id ) {
-		$description = resolve_description( $id );
+	add_action( 'wp_head', static function () use ( $id, $description ) {
 		$keywords = text_override( $id, 'keywords' );
 		if ( '' !== $keywords && owns_output( 'keywords', $id ) ) {
 			echo '<meta name="keywords" content="', esc_attr( $keywords ), '">', "\n";
 		}
-		if ( '' !== $description && owns_output( 'description', $id ) ) {
+		if ( '' !== $description ) {
 			echo '<meta name="description" data-llq-output="description" content="', esc_attr( $description ), '">', "\n";
 		}
 		$url = resolve_canonical( $id, true );

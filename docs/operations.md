@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.9.8.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.9.9. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## Find the right record
 
@@ -58,3 +58,7 @@ If undo skips fields, check for later edits, locks, permissions or changes to pu
 ## Report a reproducible problem
 
 Include the plugin, WordPress and PHP versions, theme, editor, other SEO plugins, cache configuration, role, page type, steps, expected and observed outcomes, time and timezone. Share only a short redacted excerpt. Keep databases, credentials, cookies, nonces and customer content out of public reports. Use [GitHub Issues](https://github.com/bpvips/007SEOGEO/issues) for ordinary bugs and contact maintainers privately about sensitive security findings.
+
+### Unresolved public findings
+
+Per-site user metadata retains the administrator’s unresolved content IDs, timestamps and issue categories until verified resolution or an opt-in uninstall purge. Recent status summaries are cached for an hour for up to 2,000 pages. Cache expiry, redirects, fetch errors and uncertain freshness cannot establish resolution.

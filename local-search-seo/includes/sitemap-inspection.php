@@ -243,8 +243,12 @@ function sitemap_cross_occurrences( array $inventory ): array {
 function sitemap_inspection_submit(): void {
 	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '没有检测权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_sitemap' );
-	list( $sources, , $inventory ) = sitemap_sample_bundle();
-	set_transient( 'llq_sitemap_' . get_current_user_id(), array( 'time' => time(), 'sources' => $sources, 'cross' => sitemap_cross_occurrences( $inventory ) ), HOUR_IN_SECONDS );
+	$preferred = array();
+	foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $tax ) {
+		if ( ! $tax->_builtin && ! $tax->hierarchical ) { $preferred[] = 'taxonomies-' . $tax->name; }
+	}
+	list( $sources, , $inventory ) = sitemap_sample_bundle( array_slice( $preferred, 0, 2 ) );
+	set_transient( 'llq_sitemap_' . get_current_user_id(), array( 'time' => time(), 'sources' => $sources, 'pages' => map_probe_pages( $inventory ), 'scope' => get_option( 'llq_map_exclusions', array() ), 'cross' => sitemap_cross_occurrences( $inventory ) ), HOUR_IN_SECONDS );
 	wp_safe_redirect( admin_url( 'admin.php?page=local-search-seo-settings#llq-sitemap-status' ), 303 );
 	exit;
 }
@@ -373,7 +377,7 @@ function render_sitemap_inspection(): void {
 	if ( $previous ) {
 		$config = array_filter( $previous, 'is_string', ARRAY_FILTER_USE_KEY );
 		foreach ( $config as $key => $entry ) { unset( $config[$key]['result'] ); }
-		$stale = $config !== $sources;
+		$stale = $config !== $sources || ( $report['scope'] ?? array() ) !== get_option( 'llq_map_exclusions', array() );
 		if ( ! $stale ) { $sources = $previous; }
 	}
 	list( $primary, $groups ) = sitemap_overview( $sources );
@@ -389,6 +393,14 @@ function render_sitemap_inspection(): void {
 				<button class="button button-primary" type="submit"><?php echo $previous ? '重新检测' : '检测站点地图'; ?></button>
 			</form>
 		</div>
+		<?php if ( ! $stale && ! empty( $report['pages'] ) ) : ?>
+			<details open><summary>实际页面抽查 · 最多 3 个本站网址</summary>
+			<?php foreach ( $report['pages'] as $url => $probe ) : ?>
+				<p><strong><?php echo esc_html( $probe['code'] ? 'HTTP ' . $probe['code'] : '未验证' ); ?></strong>
+				<?php echo esc_html( $url . ' · ' . implode( ' · ', $probe['notes'] ) ); ?><br>
+				<small>来源 <?php echo esc_html( $probe['source'] ); ?></small></p>
+			<?php endforeach; ?></details>
+		<?php endif; ?>
 		<?php if ( $joint > (int) ( $report['time'] ?? 0 ) ) : ?>
 			<p class="description"><?php echo esc_html( wp_date( 'm-d H:i', $joint ) ); ?> 的<a href="<?php echo esc_url( inspection_url() ); ?>">单页联合抽样</a>仅核对所选地址。此处为独立的地图检测记录。</p>
 		<?php endif; ?>

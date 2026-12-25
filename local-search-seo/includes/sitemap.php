@@ -4,6 +4,24 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 function register_sitemap(): void {
+	add_filter( 'wp_sitemaps_post_types', static function ( $types ) {
+		return array_diff_key( $types, array_flip( get_option( 'llq_map_exclusions', array() )['types'] ?? array() ) );
+	} );
+	add_filter( 'wp_sitemaps_taxonomies', static function ( $taxonomies ) {
+		return array_diff_key( $taxonomies, array_flip( get_option( 'llq_map_exclusions', array() )['taxonomies'] ?? array() ) );
+	} );
+	add_filter( 'wp_sitemaps_taxonomies_query_args', static function ( $args, $taxonomy ) {
+		$rules = get_option( 'llq_map_exclusions', array() );
+		$ids = $rules['terms'][$taxonomy] ?? array();
+		if ( in_array( $taxonomy, $rules['taxonomies'] ?? array(), true ) ) { $args['include'] = array( 0 ); return $args; }
+		if ( ! $ids ) { return $args; }
+		if ( ! empty( $args['include'] ) ) {
+			$args['include'] = array_values( array_diff( wp_parse_id_list( $args['include'] ), $ids ) ) ?: array( 0 );
+		} else {
+			$args['exclude'] = array_merge( wp_parse_id_list( $args['exclude'] ?? array() ), $ids );
+		}
+		return $args;
+	}, 20, 2 );
 	add_filter( 'wp_sitemaps_posts_query_args', __NAMESPACE__ . '\\sitemap_query_args', 10, 2 );
 }
 
@@ -53,7 +71,12 @@ function sitemap_metadata_exclusions( string $post_type, array $clause, callable
 /** WordPress 使用同一组条件计算地图页数并读取每页内容。 */
 function sitemap_query_args( array $args, string $post_type ): array {
 	$args['has_password'] = false;
-	$excluded = sitemap_alternate_ids( $post_type );
+	$rules = get_option( 'llq_map_exclusions', array() );
+	if ( in_array( $post_type, $rules['types'] ?? array(), true ) ) {
+		$args['post__in'] = array( 0 );
+		return $args;
+	}
+	$excluded = array_merge( sitemap_alternate_ids( $post_type ), $rules['posts'] ?? array() );
 	if ( ! output_seo_provider() && ! output_is_manually_delegated( 'robots', (array) get_option( 'llq_output_settings' ) ) ) {
 		$noindex = sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'noindex' ), 'value' => '1' ), static function ( $post ) {
 			return has_local_noindex( $post->ID );

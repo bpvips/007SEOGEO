@@ -4,6 +4,26 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.9.9](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9) · 2026-12-25
+
+升级前请备份数据库及插件文件。1.9.8.1 用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
+
+- 修复凌凌漆主题和构造器产品页重复输出描述的问题。仅在本站负责且有可输出的描述时抑制已知的重复输出。未知来源仍需核实。
+- 将基础设置、公开输出和内容建议分开显示。管理员完成全站检查后抽查最多 3 个本站页面，包含页头、可见 H1 和图片 Alt 检查。检查不会自动更改输出分工。
+- 公开问题详情过期后保留待复检标记，直到同一标准地址的有效复检确认已解决。搜索描述较短时给出编辑建议。
+- 识别公开 HTML 中的目录、列表和相关推荐链接。增加商品公开属性变量。
+- 核心地图支持独立排除类型、分类法和单个内容。检测地图时抽查实际网址，提示 404、跳转或禁止索引信号。
+
+Back up the database and plugin files. After updating, clear page caches and run the site audit again. Existing manual output assignments are preserved.
+
+- Coordinate description output with compatible LingLingQi themes and builder catalog pages. Keep fallback descriptions when the plugin has no value.
+- Separate saved checks, public evidence and editorial advice. A completed admin audit samples up to three local pages. Unresolved findings stay pending when detailed evidence expires.
+- Recognize rendered lists and recommendations, support public product attributes in templates, and flag short descriptions as suggestions.
+- Exclude selected objects or subtypes from WordPress core sitemaps independently of noindex. Sample rendered URLs for HTTP, redirects and indexing restrictions.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.9.8.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8.1) · 2026-12-25
 
 修正 WordPress「立即更新」和批量升级路径对安装包的校验。两个入口均要求匹配官方发行附件的 SHA-256 和插件目录、版本及兼容要求。插件不会擅自开启自动安装。

@@ -11,6 +11,7 @@ require_once __DIR__ . '/review-progress.php';
 require_once __DIR__ . '/public-content.php';
 require_once __DIR__ . '/public-links.php';
 require_once __DIR__ . '/sitemap-inspection.php';
+require_once __DIR__ . '/map-controls.php';
 require_once __DIR__ . '/geo-detection.php';
 require_once __DIR__ . '/geo-brand.php';
 require_once __DIR__ . '/inspection-workbench.php';

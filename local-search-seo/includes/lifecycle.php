@@ -78,6 +78,8 @@ function lifecycle_uninstall_site(): void {
 		}
 	};
 	// A just-deactivated plugin can still have its audit hooks loaded in this request.
+	delete_metadata( 'user', 0, '_llq_public_pending_' . get_current_blog_id(), '', true );
+	delete_option( 'llq_map_exclusions' );
 	delete_option( 'local_search_seo_audit_schema' );
 	$check();
 	foreach ( array( 'local_search_seo_audit_state', 'local_search_seo_audit_rows', 'local_search_seo_links',

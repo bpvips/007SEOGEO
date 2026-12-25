@@ -147,6 +147,17 @@ function setup_term_output(): void {
 	$values = seo_term_defaults( $term, $values );
 	$canonical = canonical_input( (string) ( $values['canonical'] ?? '' ) );
 	if ( '' !== $canonical && term_owns_output( 'canonical', $term->taxonomy ) ) {
+		// This known theme prints canonical and description together. Preserve its description.
+		if ( ( is_category() || is_tag() ) && has_action( 'wp_head', 'llq_theme_archive_meta_tags' )
+			&& function_exists( 'llq_theme_native_seo_enabled' ) && llq_theme_native_seo_enabled() ) {
+			remove_action( 'wp_head', 'llq_theme_archive_meta_tags' );
+			add_action( 'wp_head', static function () use ( $term ) {
+				if ( ! apply_filters( 'llq_theme_description_meta_tag', true ) ) { return; }
+				$text = trim( wp_strip_all_tags( $term->description, true ) );
+				if ( '' === $text ) { $text = sprintf( __( 'Browse posts in %1$s on %2$s.', 'linglingqi-theme' ), $term->name, get_bloginfo( 'name' ) ); }
+				echo '<meta name="description" content="' . esc_attr( $text ) . '">' . "\n";
+			} );
+		}
 		add_action( 'wp_head', static function () use ( $canonical ) {
 			echo '<link rel="canonical" data-llq-output="canonical" href="' . esc_url( $canonical ) . '">' . "\n";
 		} );
@@ -158,7 +169,8 @@ function setup_term_output(): void {
 			return $parts;
 		} );
 	}
-	if ( isset( $values['description'] ) && term_owns_output( 'description', $term->taxonomy ) ) {
+	if ( ! empty( $values['description'] ) && term_owns_output( 'description', $term->taxonomy ) ) {
+		add_filter( 'llq_theme_description_meta_tag', '__return_false', 99 );
 		add_action( 'wp_head', static function () use ( $values ) {
 			echo '<meta name="description" data-llq-output="description" content="' . esc_attr( $values['description'] ) . '">' . "\n";
 		} );

@@ -32,12 +32,16 @@ function add_query_arg(array $args, string $url) {
 function home_url($path) { return 'https://example.test' . $path; }
 function get_permalink($id) { return home_url('/page-' . $id . '/'); }
 function get_current_user_id() { return 1; }
+function get_current_blog_id() { return 1; }
+function get_user_meta($uid,$key,$single) {return $GLOBALS['evidence'][$uid][$key]??[];}
+function update_user_meta($uid,$key,$value) {$GLOBALS['evidence'][$uid][$key]=$value;}
 function get_post_types() { return ['post'=>'post','page'=>'page']; }
 function is_post_type_viewable($type) { return true; }
 function get_posts($args) { return []; }
 function wp_create_nonce($action) { return 'probe'; }
 function get_transient($key) {
     if (array_key_exists($key, $GLOBALS['samples'] ?? [])) { return $GLOBALS['samples'][$key]; }
+    if (strpos($key, 'llq_inspection_status_')===0) return false;
     $stored = $GLOBALS['report'];
     return is_array($stored) && isset($stored['expires']) && $stored['expires'] < time() ? false : $stored;
 }
@@ -1293,6 +1297,53 @@ $contracts = [
           && LocalSearchSEO\inspection_field_conclusion('title','Painting',$obs,$item,[])['state']==='一致'
           && LocalSearchSEO\inspection_field_conclusion('title','Writing',$obs,$item,[])['state']==='待核对'
           && LocalSearchSEO\inspection_field_conclusion('description','',[],$item,[])['state']==='未发现';
+    },
+    'public_conflicts_survive_cache_and_only_verified_fix_clears' => static function () {
+        $rows=$samples=[];
+        $GLOBALS['evidence']=[];
+        $GLOBALS['samples']=[];
+        $GLOBALS['settings']=[];
+        for ($id=101;$id<=150;++$id) {
+            $rows[$id]=['id'=>$id,'issues'=>[]];
+            $samples[]=['id'=>$id,'time'=>time(),'observed_html'=>true,'status'=>'未验证','errors'=>['重复 description'],
+                'requested_url'=>get_permalink($id),'chain'=>[get_permalink($id)],'input_signature'=>'fixture'];
+        }
+        foreach (array_chunk($samples,3) as $batch) LocalSearchSEO\remember_public_audit($batch);
+        $state=['pending'=>0,'stale'=>false];
+        $fresh=LocalSearchSEO\audit_screen_rows($rows,[],$state);
+        if (array_count_values(array_column($fresh,'status'))!==['review'=>50]) return false;
+        $GLOBALS['samples']=[];
+        $stale=LocalSearchSEO\audit_screen_rows($rows,[],$state);
+        if (array_count_values(array_column($stale,'status'))!==['unknown'=>50]) return false;
+        foreach ($samples as &$sample) $sample['errors']=[];
+        unset($sample);
+        LocalSearchSEO\remember_public_audit($samples);
+        if (count(LocalSearchSEO\audit_pending_public())!==50) return false;
+        foreach ($samples as &$sample) $sample['status']='已验证';
+        unset($sample);
+        $samples[0]['chain'][]=get_permalink(103);
+        LocalSearchSEO\remember_public_audit($samples);
+        return array_keys(LocalSearchSEO\audit_pending_public())===[101];
+    },
+    'map_samples_preserve_source_and_distinguish_noindex_redirect_404' => static function () {
+        $urls=[get_permalink(201),get_permalink(202),get_permalink(203)];
+        $GLOBALS['http_fixture']=[
+            $urls[0]=>['status'=>404,'headers'=>[],'body'=>''],
+            $urls[1]=>['status'=>301,'headers'=>['location'=>$urls[2]],'body'=>''],
+            $urls[2]=>['status'=>200,'headers'=>['content-type'=>'text/html','cache-control'=>'no-store'],
+              'body'=>'<html><head><meta name="robots" content="noindex"></head><body>Fixture</body></html>'],
+        ];
+        $inventory=[];
+        foreach ($urls as $i=>$url) $inventory['map'.$i]=['kind'=>'urlset','locations'=>[$url=>[]]];
+        $out=LocalSearchSEO\map_probe_pages($inventory);
+        return $out[$urls[0]]['code']===404 && $out[$urls[0]]['source']==='map0'
+            && contains('跳转至',implode(' ',$out[$urls[1]]['notes']))
+            && contains('禁止索引',implode(' ',$out[$urls[2]]['notes']));
+    },
+    'public_related_cards_are_not_stored_body_links' => static function () {
+        $dom=new DOMDocument();
+        @$dom->loadHTML('<html><body><section class="related products"><a href="/related/">Related</a></section></body></html>');
+        return '相关推荐'===LocalSearchSEO\public_anchor_region($dom->getElementsByTagName('a')->item(0),false);
     },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');
