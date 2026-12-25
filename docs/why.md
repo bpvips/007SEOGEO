@@ -1,0 +1,71 @@
+# 适用场景与优势 · Why 007SEOGEO
+
+[中文使用指南](guide.zh-CN.md) · [English guide](guide.md) · [更新记录 / Changelog](../CHANGELOG.md)
+
+## 先判断是否适合你的站点
+
+如果你经常遇到「后台明明保存了，为什么访客看到的内容没变」，可以先用一张公开页面试用 007SEOGEO。检查表单里填了什么、谁在输出、网页实际返回了什么，再决定要改哪个地方。
+
+| 你的工作 | 最有用的能力 | 使用边界 |
+| --- | --- | --- |
+| 企业官网或服务站 | 把机构、服务地区、适用对象与公开出处放在同一页核验 | 平台上的品牌曝光、引用与推荐仍需外部证据 |
+| 外贸询盘站 | 核对商品型号、规格、图片及结构化字段，识别互相矛盾的资料 | 没有公开售价时可以保留询盘方式，不应编造报价和库存 |
+| WooCommerce 商城 | 从已有商品资料取值，检查站点实际输出和重复实体 | 商城或其他插件已负责商品输出时，先确认归属，避免重复 |
+| 内容站或知识库 | 发布前检查标题层级、重复段落和内链，复核作者、日期和出处 | 编辑建议不等于排名规则，常青内容不必定期改日期 |
+| 开发者或代运营团队 | 区分负责方，比较不同页面，按字段恢复修改，提供只读进度摘要 | 个人趋势会过期，不能当作永久团队审计日志 |
+
+## 四个可以自己验证的特点
+
+### 1. 找得到应该修改的位置
+
+例如后台填入「夜间观星指南」，公开页面却显示「活动首页」。先看最终网址是否跳到了首页，再看标题由谁输出。若主题接管，去主题核对。若仍是旧副本，先核对缓存。若存在两份标题，逐一确认各自来源。
+
+**试一试**　在暂存站用同一编号复检两次，比较预览、真实标题、数量、时间与响应头。普通复检不应改变输出分工。
+
+### 2. 有修改前后的对照
+
+批量操作显示原值、拟写入值与预计结果。撤回时会重新核对适用的字段和内容状态。
+
+**试一试**　在测试站给两篇文章补一个空白字段，再人工修改其中一篇。撤回该批次，检查人工修改是否保留，另一个字段是否恢复。
+
+### 3. SEO 和 GEO 可以分别判断
+
+页面可以有正确的标题和规范网址，同时仍然缺少适用条件或可定位的来源。SEO 检查关注网页如何被读取，GEO 核验关注读者能否理解并核对其中的陈述。
+
+**试一试**　打开一份产品说明，把同一型号在参数表和正文中的数值、单位及条件逐项对照。遇到差异时，先向资料负责人核实，避免自动选取任一值。
+
+### 4. 核心流程在本站完成
+
+启动检查不需要购买模型额度。站内读取与编辑分析使用本地资料。公开复检会访问站点的公开地址，因此仍依赖主机网络，流量也可能经过站点自己的代理或 CDN。
+
+**试一试**　先在没有任何 AI 服务配置的站点运行基础检查，再到可公开访问的测试站运行匿名复检。两者使用的证据不同。
+
+## 哪些需求需要配合其他工具
+
+- 想知道搜索平台是否已收录、展示多少次或有哪些搜索词带来点击，需要查看平台提供的数据。
+- 想证明外部 AI 助手引用了特定页面，需要保留可复核的回答、来源链接和时间。1.9.7 不生成引用率或推荐率。
+- 想看到登录会员的内容、脚本最终渲染效果或各个地区 CDN 的结果，需要在相应浏览器和环境中补测。
+- 想管理整站备份、订单和客户资料，请继续使用相应系统。插件内的字段恢复只覆盖指定范围。
+
+## English · Is it a good fit?
+
+A common failure is easy to reproduce. The editor shows *Night sky guide*, yet the public page says *Events home*. First inspect the final URL, then the owner of the title, then the actual tag count and cache evidence. Each outcome points to a different fix.
+
+| Site | Advantage | Important limit |
+| --- | --- | --- |
+| Business or service site | Check identity, service area, intended audience and public evidence together | Published facts cannot establish external brand visibility |
+| Inquiry-based catalog | Compare model, specification, images and structured data without requiring a public price | Do not invent an offer or stock to satisfy a checklist |
+| WooCommerce store | Reuse product data and review duplicate output | Respect the existing provider of the product entity |
+| Publisher or knowledge base | Review headings, repetition, links, authorship and dates | Editorial hints are not ranking predictions |
+| Agency or development team | Compare ownership, preview changes, restore selected fields and share progress | Personal reports are temporary |
+
+### A short evaluation on staging
+
+1. **Check ownership.** Recheck the same ID twice. Compare preview, measured title, counts, time and headers. Ordinary checks should leave the configured owner unchanged.
+2. **Check recovery.** Fill an empty field on two pages, then edit one manually. Undo the batch. Verify the manual edit survives and the untouched page returns to its earlier state.
+3. **Check an actual claim.** Compare a model number and measurement in the body and the table. Verify the unit and conditions before acting on a discrepancy. A page can pass a metadata check and still need evidence.
+4. **Check local operation.** Run a saved-content audit without an AI account. Run anonymous inspection separately on a publicly reachable site. Those requests can traverse your own host, reverse proxy or CDN.
+
+For search impressions, clicks, rankings or a verified AI citation, use evidence from the relevant service. For membership pages, client-side rendering or region-specific responses, test with the relevant browser and location. Keep a separate full-site backup.
+
+[运行记录与排障](operations.zh-CN.md) · [Records and troubleshooting](operations.md)

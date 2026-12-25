@@ -1,8 +1,24 @@
 # 007SEOGEO · 凌凌漆 SEO + GEO
 
-[English](README.md) · [下载 1.9.7 安装包](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [更新记录](https://github.com/2405474279/007SEOGEO/releases)
+[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.7 安装包](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [更新记录](https://github.com/2405474279/007SEOGEO/releases)
 
 用于 WordPress 的站内优化插件。后台提供优化总览、SEO 优化、GEO 优化和系统设置。当前 1.x 版本重点完善 SEO。核心功能使用本站数据，不需要填写 AI API 密钥。
+
+## 它能帮你解决什么问题
+
+改完首页标题，访客看到的还是旧标题。先别反复保存。打开「公开页面复检」，输入 `0`，把**后台预览、字段负责方和匿名网页实测值**放在一起看。主题负责输出时，应去主题中核对。页面可能来自缓存时，应先确认响应时效。
+
+![WordPress 编辑器中的 Google 桌面预览，使用自然课堂测试页](docs/images/search-preview.png)
+
+*上图为测试站编辑预览。公开页面是否生效，以复检证据为准。*
+
+| 你现在要做的事 | 文档 |
+| --- | --- |
+| 第一次检查网站，或给一篇文章、商品做优化 | [新手与使用指南](docs/guide.zh-CN.md) |
+| 判断企业官网、内容站和商城是否适合使用 | [产品优势、使用场景与边界](docs/why.md) |
+| 看本次变化，更新旧站或回退 | [版本日志](CHANGELOG.md) · [升级与回退](docs/updates.md) |
+| 查历史修改、404 记录、缓存和检测异常 | [运行记录与排障](docs/operations.zh-CN.md) |
+| 参与开发、扩展或报错 | [开发者指南](docs/development.md) · [贡献指南](CONTRIBUTING.md) |
 
 ## 安装
 

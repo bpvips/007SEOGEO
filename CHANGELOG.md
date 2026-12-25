@@ -1,0 +1,51 @@
+# 007SEOGEO 版本日志 · Changelog
+
+[使用指南](docs/guide.zh-CN.md) · [User guide](docs/guide.md) · [升级与回退 / Upgrade and rollback](docs/updates.md) · [Releases](https://github.com/2405474279/007SEOGEO/releases)
+
+按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
+
+## Unreleased · 尚未发布
+
+- 补充中英文指南、产品优势和适用范围、升级回退、记录保留与开发说明。插件运行文件及已发布安装包不变。
+- Expanded bilingual guides, use cases, upgrade and rollback steps, retention details and developer documentation. No runtime changes or replacement of the published ZIP.
+
+## [1.9.7](https://github.com/2405474279/007SEOGEO/releases/tag/v1.9.7) · 2026-12-25
+
+首个以 **007SEOGEO** 名义公开的 GitHub 发行版。WordPress 插件目录和 Text Domain 保留 `local-search-seo`。
+First GitHub release under **007SEOGEO**. The WordPress plugin directory and text domain remain `local-search-seo`.
+
+| 领域 | 中文 | English |
+| --- | --- | --- |
+| 搜索预览 | 在编辑器、首页及分类界面切换 Google / 百度与桌面 / 手机示意，查看截断提示和完整内容 | Preview Google and Baidu snippets on desktop or mobile, inspect possible truncation and expand the full text |
+| 修改历史 | 比较基础 SEO 字段的修改人、修改前后值与当前值，选择字段生成恢复预览 | Compare previous and current editor values, see who changed them and preview a selective restore |
+| 内容与内链 | 从已保存正文查找可链接的页面、原句和候选锚文本 | Review relevant destinations, source sentences and candidate anchor text in saved content |
+| 结构化数据 | 按内容类型及直接所属分类设置图谱模板，支持排除编号和范围预览 | Preview conditional Schema rules by content type and assigned term with per-ID exclusions |
+| 公开检查 | 按段检查大站，汇总可选资料、分享缺项和抓取线索 | Review large inventories in segments and group optional data, sharing and crawl findings |
+| 站点与团队 | 支持公开验证标签核对和按角色查看只读进度 | Check homepage verification tags and grant selected roles access to a read-only progress summary |
+| 批量维护 | 支持 UTF-8 CSV 分批预览和确认。增加分类、删除和父页改址提醒 | Preview and apply UTF-8 CSV changes in batches. Review old paths after term changes, deletions or parent moves |
+| 修复 | 在脚本延迟时，GEO 与批量撤回仍须单独确认。修正 PHP 7.4 中文 CSV 和文件末尾处理 | Keep a separate confirmation step for Q&A and bulk undo when scripts load slowly. Handle UTF-8 CSV and end-of-file behavior on PHP 7.4 |
+
+**升级注意**　重新打开编辑器并生成新预览。检查既有输出分工与公开响应。每段报告仅覆盖当前范围，进入下一段会替换前一份个人报告。
+**After upgrading** reopen the editor, regenerate previews and review field ownership against public HTML. Moving to the next segment replaces the previous personal report.
+
+**发布状态**　自托管、手动更新。仍有 WordPress.org 目录检查项。
+**Distribution** is self-hosted with manual updates. See [verification scope and limitations](docs/development.md).
+
+## 早期里程碑 · Earlier milestones
+
+以下为随插件保存的历史摘要，依据[插件内更新记录](local-search-seo/readme.txt)整理。此前版本未在本仓库逐一打标签。These summaries describe earlier development. They do not imply corresponding GitHub downloads or tags.
+
+| 版本 | 中文 | English |
+| --- | --- | --- |
+| 1.9.6.1 | 完善让权提示、多页分享核对及大站趋势性能 | Improved ownership feedback, grouped sharing checks and large-site reporting |
+| 1.9.6 | 本地目标词候选、商品字段试读、渲染回执与个人任务趋势 | Added local focus phrase candidates, field sampling, render receipts and personal trends |
+| 1.9.5 | 高级索引策略、商品系列、302/307/410 和本站 JSON 备份恢复 | Added index controls, product groups, more URL responses and same-site JSON transfer |
+| 1.9.4 | 增加相关词、读者意图和内容更新核对 | Added related phrases, reader intent and content age review |
+| 1.9.3 | Open Graph 与 X Card 分开管理，图片地图可选 | Added independent sharing controls and optional image sitemaps |
+| 1.9.0–1.9.2 | 扩充结构化资料、图片核对、改址提醒及缓存状态 | Expanded structured data, image checks, URL change reminders and cache diagnostics |
+| 1.8.0 | 原生和兼容构造器的发布前检查 | Added pre-publication checks for native and supported builder editors |
+| 1.7.0 | 检查站内链接、入口路径、跳转及失效响应 | Added internal link, navigation path, redirect and broken-link checks |
+| 1.6.0 | 引入多页面匿名采样和跨页重名对照 | Added public sampling and cross-page duplicate comparisons |
+| 1.5.x | 增加模板、旧插件迁移、链接修改预览及证据修复 | Added templates, migration and link previews, then refined evidence handling |
+| 1.4.0 | 原生编辑器检查草稿与正文结构 | Added draft and content structure checks in the native editor |
+| 1.0–1.3 | 四模块导航、通用内容类型、品牌资料、快速配置及分开的 SEO / GEO 状态 | Established the four modules, content types, brand facts, quick setup and separate SEO and GEO indicators |

@@ -2,9 +2,25 @@
 
 **Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
 
-[中文说明](README.zh-CN.md) · [Download the WordPress plugin](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [Release notes](https://github.com/2405474279/007SEOGEO/releases) · [GPL v3](LICENSE)
+[中文说明](README.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/2405474279/007SEOGEO/releases/download/v1.9.7/007SEOGEO-1.9.7.zip) · [Release notes](https://github.com/2405474279/007SEOGEO/releases) · [GPL v3](LICENSE)
 
 The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
+
+## Why use 007SEOGEO?
+
+You changed a page title, but visitors still see the old one. Before editing again, compare the **saved preview**, the **component responsible for the field**, and the **HTML returned to an anonymous request**. If a theme owns the title or the response might be cached, the next step is different.
+
+![Google desktop preview in the WordPress editor, using a sample nature school page](docs/images/search-preview.png)
+
+*Editor preview on a test site. Use a public recheck to see what visitors receive.*
+
+| I want to… | Start here |
+| --- | --- |
+| Check a site without changing its settings | [First audit and user guide](docs/guide.md) |
+| Decide if the plugin fits my site | [Strengths, trade-offs and examples](docs/why.md) |
+| See what changed or upgrade safely | [Changelog](CHANGELOG.md) · [Upgrade and rollback](docs/updates.md) |
+| Investigate a stale result or find an earlier change | [Reports, logs and troubleshooting](docs/operations.md) |
+| Build or integrate the plugin | [Developer guide](docs/development.md) · [Contributing](CONTRIBUTING.md) |
 
 ## Install
 
@@ -45,7 +61,7 @@ php tests/seo197-boundary.php
 python tests/build-release.py 007SEOGEO-1.9.7.zip
 ```
 
-The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.
+[GitHub Actions](https://github.com/2405474279/007SEOGEO/actions/workflows/plugin-checks.yml) runs the syntax and offline checks on PHP 7.4 and 8.3. The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.
 
 ## Attribution
 

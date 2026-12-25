@@ -6,7 +6,11 @@ Keep changes focused. Preserve compatibility with existing WordPress data, field
 
 Run the [verification commands](README.md#verify-and-build) before opening a pull request. For front-end changes, compare anonymous HTML or sitemap XML before and after the change.
 
+Before reporting an issue, see the [diagnostic checklist](docs/operations.md) and the [developer guide](docs/development.md). For a user-visible change, update both user guides and add a concise entry under **Unreleased** in the [changelog](CHANGELOG.md). Describe any new default, stored data, external request or recovery step.
+
 ## 中文贡献指南
+
+提交前先查阅[运行记录与排障](docs/operations.zh-CN.md)及[开发者指南](docs/development.md)。面向站长的功能变更请同步更新中英文使用指南，并在[版本日志](CHANGELOG.md)的「尚未发布」下说明默认行为、数据影响和恢复方式。
 
 ## 复现和修改
 
@@ -19,7 +23,7 @@ Run the [verification commands](README.md#verify-and-build) before opening a pul
 
 项目根目录需有 PHP、Node.js 和 Python 3。先运行 `python tests/verify.py` 和 `php tests/seo197-boundary.php`。脚本检查插件头、版本、上游署名、PHP 与 JS 语法及复检和站点地图探针。PHP 桩测试只能证明相应逻辑，不代替 WordPress 实测。
 
-运行 `python tests/build-release.py local-search-seo-test.zip` 生成独立安装包。目标文件必须尚不存在。源码目录下只放运行文件。将 ZIP 安装到一次性 WordPress 站点，分别用管理员和低权限帐号验证操作，再匿名获取 HTML 和 Sitemap XML。检查日志、重复标签、旧配置保留、过期预览、人工改动保护及撤回。禁止用真实站点执行写入和压力测试。
+另运行 `php tests/seo197-boundary.php` 验证 CSV 边界。运行 `python tests/build-release.py local-search-seo-test.zip` 生成独立安装包。目标文件必须尚不存在。源码目录下只放运行文件。将 ZIP 安装到一次性 WordPress 站点，分别用管理员和低权限帐号验证操作，再匿名获取 HTML 和 Sitemap XML。检查日志、重复标签、旧配置保留、过期预览、人工改动保护及撤回。禁止用真实站点执行写入和压力测试。
 
 ## 集成与发布
 

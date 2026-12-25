@@ -1,0 +1,90 @@
+# 开发与集成 · Developer guide
+
+[Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
+
+本页对应 1.9.7。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.9.7. Hooks are implementation references for this version. Review the relevant source when upgrading.
+
+## Build locally · 本地验证
+
+Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the repository root.
+
+```sh
+python tests/verify.py
+php tests/seo197-boundary.php
+python tests/build-release.py 007SEOGEO-1.9.7.zip
+```
+
+- [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
+- [seo197-boundary.php](../tests/seo197-boundary.php) exercises the CSV reader without WordPress, including UTF-8, quoting, final line endings and row limits.
+- [build-release.py](../tests/build-release.py) packages only the allowed runtime files under `local-search-seo/`. It refuses to overwrite an existing archive and compares the extracted entries with the source.
+- [Plugin checks](../.github/workflows/plugin-checks.yml) runs in GitHub Actions. It does not deploy to WordPress or submit a plugin to WordPress.org.
+
+构建脚本需要新的输出路径。发布附件只能包含插件目录。版本号在入口文件头、版本常量和插件说明的 Stable tag 中保持一致。若只改仓库文档，请保留已发布的标签和安装包。
+
+## Where to make a change · 代码地图
+
+| Area | Sources | Review focus |
+| --- | --- | --- |
+| Bootstrap and lifecycle | [Entry](../local-search-seo/local-search-seo.php) · [Lifecycle](../local-search-seo/includes/lifecycle.php) · [Uninstall](../local-search-seo/uninstall.php) | Activation, cleanup choices and per-site boundaries |
+| Ownership and rendering | [Routing](../local-search-seo/includes/output.php) · [Frontend](../local-search-seo/includes/frontend.php) · [Metadata](../local-search-seo/includes/metadata.php) | Saved value, effective owner and generated output |
+| Public observations | [Inspection](../local-search-seo/includes/inspection.php) · [HTTP transport](../local-search-seo/includes/sitemap-inspection.php) · [Status](../local-search-seo/includes/sample-state.php) | Anonymous same-site requests, redirects, response size and freshness |
+| Checks and inventories | [Audit](../local-search-seo/includes/audit.php) · [Coverage](../local-search-seo/includes/coverage.php) · [Links](../local-search-seo/includes/site-links.php) | Scope, pagination, cache expiry and partial results |
+| Editor and previews | [Editor checks](../local-search-seo/includes/editor-check.php) · [Search preview](../local-search-seo/includes/search-preview.php) · [Builder](../local-search-seo/includes/builder-editor.php) | Unsaved input, focus, accessibility and fallback values |
+| Structured data | [Schema](../local-search-seo/includes/schema.php) · [Rules](../local-search-seo/includes/schema-rules.php) · [Products](../local-search-seo/includes/modules/product-sources.php) | Evidence, stable IDs and duplicate prevention |
+| GEO and Q&A | [Entities](../local-search-seo/includes/core/entities.php) · [Checks](../local-search-seo/includes/geo-detection.php) · [Publishing](../local-search-seo/includes/geo-compose.php) | Draft ownership, publication rights and manual edits |
+| Writes and recovery | [Confirmation](../local-search-seo/includes/confirm.php) · [Batches](../local-search-seo/includes/bulk.php) · [History](../local-search-seo/includes/seo-history.php) · [CSV](../local-search-seo/includes/seo-csv.php) | Capabilities, nonce, current values, confirmation, rollback |
+
+## Hooks · 扩展点
+
+Use an integration plugin or a staging-only snippet for experiments. Preserve existing values when your integration does not apply. Output filters run during rendering and should not make remote requests.
+
+| Hook | Arguments in order | Contract |
+| --- | --- | --- |
+| [`llq_seo_output_owner`](../local-search-seo/includes/output.php) | owner, field, content ID | Return the existing owner or delegate a supported field. Manual and detected ownership can take precedence. |
+| [`llq_seo_term_owner`](../local-search-seo/includes/modules/taxonomies.php) | owner, field, taxonomy | Controls term ownership separately from post IDs. |
+| [`llq_seo_public_metadata`](../local-search-seo/includes/frontend.php) | content ID | Action during public output. Avoid duplicating tags already provided. |
+| [`llq_seo_schema_graph`](../local-search-seo/includes/schema.php) | graph, content ID, canonical URL | Return graph nodes. Keep existing references intact. The plugin subsequently checks for duplicate entities. |
+| [`llq_seo_product_data`](../local-search-seo/includes/modules/product-sources.php) | native data, content ID, post | Return product data backed by a real source. Respect a component that owns Product Schema. |
+| [`llq_seo_entity_types`](../local-search-seo/includes/core/entities.php) | additional types | Add labels and optional fact fields without replacing a built-in type. |
+| [`llq_seo_content_kind`](../local-search-seo/includes/core/entities.php) | inferred kind, content ID, post type | Return a registered kind. Explicit page choices take precedence. |
+| [`llq_seo_entity_facts`](../local-search-seo/includes/core/entities.php) | fact rows, content ID | Return rows for the plugin to clean and validate. |
+| [`llq_seo_public_checks`](../local-search-seo/includes/public-content.php) | additional checks, XPath, URL, context | Append rows containing `label`, `detail` and a supported `status`. |
+| [`llq_seo_geo_findings`](../local-search-seo/includes/geo-detection.php) | additional findings, context, body, public flag | Append findings with a label, evidence and a supported status. Keep public observations separate from drafts. |
+
+### Example · 仅在一个内容类型上让出描述
+
+Suppose an existing catalog integration already prints the description on the public `catalog_item` post type. Verify that it does so before using this example. Replace the slug with your own. The filter does not generate a description.
+
+```php
+<?php
+add_filter(
+    'llq_seo_output_owner',
+    static function ( $owner, $field, $id ) {
+        if ( 'local' !== $owner || 'description' !== $field || ! $id ) {
+            return $owner;
+        }
+        return 'catalog_item' === get_post_type( $id ) ? 'external' : $owner;
+    },
+    10,
+    3
+);
+```
+
+在隔离站先确认另一个组件确实会输出描述，再启用示例。分别复检一篇目标类型和一篇普通文章。目标页应只保留预期的描述，普通文章的负责方不变。若目标页变为零项，移除示例并核对其他组件。该过滤器不会创建新标签，也不会覆盖已识别的其他负责方。
+
+## What to test before release · 发布前检查
+
+1. Install the built ZIP on a disposable site and upgrade a copy of an earlier installation. Check settings, metadata, existing batches and redirects before and after.
+2. Test admin and lower-privilege users. Submit stale and expired previews. Ensure a second editor's changes survive undo.
+3. Test a normal browser load, delayed scripts and JavaScript disabled. The first undo submission must leave both the published Q&A region and batch values unchanged until explicit confirmation.
+4. Check anonymous HTML and actual sitemap XML. Cover a static homepage, posts homepage, article, page, public custom post type, taxonomy, pagination, noindex and password protection. Include one known external SEO provider at a time.
+5. Exercise the block and classic editors and supported builders. Check that changing a preview cannot publish the canvas or content.
+6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
+
+1.9.7 的自托管包保留 Update URI 头，本站请求使用 WordPress HTTP API 并通过 cURL 传输钩子固定连接地址。这两处仍有目录审核提示。维护者应在单独评估更新渠道与请求安全后处理。公开仓库不包含客户站点资料、内部测试环境、个人报告或凭据。
+
+## Licensing · 许可与署名
+
+The project is distributed under [GPL v3](../LICENSE). Preserve [upstream credits](../local-search-seo/readme.txt), including the notices in [frontend.php](../local-search-seo/includes/frontend.php) and [excerpt.php](../local-search-seo/includes/excerpt.php). Include the source and licensing details for any third-party material you add.

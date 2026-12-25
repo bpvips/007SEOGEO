@@ -1,0 +1,60 @@
+# Reports, privacy and troubleshooting
+
+[Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
+
+These instructions cover 1.9.7. The changelog describes product releases. The records below help you investigate a specific site or edit.
+
+## Find the right record
+
+| Question | WordPress screen | Scope and retention |
+| --- | --- | --- |
+| What did the visitor receive? | SEO 优化 → 公开页面复检 | The current administrator's latest sample group, cached for one hour. Rechecking updates it. |
+| Which URLs were sampled? | 网站检查 → 公开网址检查 | One hour from the start of the run. Pausing does not reset the clock. Restarting or moving to another segment replaces the report. |
+| Which sitemap responded? | 系统设置 → 站点地图 | A separate one-hour diagnostic record. Check both the index and the sampled child maps. |
+| Did priority issues change? | 网站检查 → 我的任务与趋势 | Up to 12 comparable snapshots and 200 marked pages per administrator. The cache lasts up to 30 days. Reports over 30,000 items do not create new trends. |
+| Who edited a page's SEO fields? | SEO 修改历史与恢复 in the native editor | Administrators can inspect eligible public content. Up to 12 editor changes, each at most 64 KiB. No retroactive history. |
+| Was a bulk change applied? | 批量修改 → 搜索信息与批次历史 | Applied batches and outcomes are stored in the database. An unconfirmed preview lasts up to 30 minutes. |
+| Which paths returned 404? | 网址维护 → 404 记录 | Opt-in path totals and last occurrence. Cleanup targets paths not seen for more than 30 days. Old-path reminders use separate temporary records. |
+| Where is a Q&A draft? | GEO 优化 → select a page | Drafts are per user. Publication records belong to the content. Published answers form part of the page body. |
+
+WordPress transients can disappear early. Capture necessary redacted evidence before clearing caches or starting another segment. These reports are not a permanent audit trail or a full backup.
+
+## I saved a new title but the public page still has the old one
+
+1. Verify the page ID and the final URL. For a static front page, an editor override may take precedence over the fallback in homepage settings.
+2. Open **系统设置 → 公开输出**. Check the owner of that field. Title, description, canonical, robots and Schema can have different owners.
+3. Recheck the standard URL. Record the final address, tag count, values, source and time. Resolve an unexpected redirect before comparing fields.
+4. If the source is uncertain, reproduce on staging. Keep the page and theme fixed and change one component at a time. Do not turn off several production components just to identify a source.
+5. If an assigned component produces no output, look for an eligible recovery action. Read the page or site scope, select only the necessary fields and recheck afterwards.
+
+## Interpret common results
+
+| Symptom | What to check |
+| --- | --- |
+| HTML received, freshness unverified | Review `Age`, `Cache-Control`, `X-Cache` and `CF-Cache-Status`. A cache hit or missing origin signal limits what can be concluded. There is no need to disable site-wide caching to change the label. |
+| Request failed or reached a login page | Use a signed-out window. Check passwords, maintenance mode, redirects, certificates and the server's ability to reach its own site. Keep access controls in place. |
+| Public connection unavailable | Public probes need a public IPv4 address, a standard port and supported cURL features. A private, localhost, IPv6-only or nonstandard-port environment can prevent verification. Ask the host to check connectivity without disabling TLS checks. |
+| A large page fails inspection | The HTML limit is 1 MiB. A chain is capped at four requests, each up to four seconds, with a shared 12-second budget for ordinary rechecks. Try a single page and inspect response size. |
+| The editor cannot check the current draft | The editor has a 512 KiB body limit. Save and run a site check, then inspect the public output separately. |
+| No sharing candidate | Review ownership, existing tags, an eligible image and one self-referencing canonical. A proxy can also remove the verification header or receipt. Do not force duplicate tags. |
+| Sharing verification passed while normal freshness is unknown | The render receipt applies to the specific verification request. Other visitors or CDN locations may still receive an earlier response. |
+| The core sitemap is off | Check site visibility, permalinks and third-party maps. One unavailable alias does not invalidate a working main index. |
+| No body links point to this page | Check menus, directories and lists too. Unsampled pages and client-side rendering can limit the evidence. |
+| Sources unverified | Check the cited passage and the statement it is supposed to support. Finding a URL does not validate every claim. |
+
+## Changes, recovery and privacy
+
+**403.** Check capabilities, renew the login and reopen the form. **409 or expired preview.** Recheck current values, field ownership and batch history before generating a fresh preview. If another editor changed the page, compare their work before proceeding.
+
+If scripts are slow, sensitive actions can open a separate confirmation page. When it says the action has not run, you can cancel. A one-use confirmation expires after five minutes. Sharing group and Schema rule previews last up to ten minutes.
+
+If undo skips fields, check for later edits, locks, permissions or changes to publication status. If a Q&A region has changed, compare WordPress revisions and preserve manual edits.
+
+- Editor analysis sends current input to the site's own backend. Public checks make anonymous requests to your site. Your host, proxy or CDN may log those requests.
+- The plugin uses options, post and user metadata, transients and tables for scans, links, batches, redirects and 404 records. Reports and exports can reveal real paths and editorial information.
+- The optional 404 table stores a path, its hash, a count and a last-seen timestamp. The plugin removes the query string before recording the path. The path itself may still contain sensitive information. Your server's access logs are separate.
+- Deactivation retains data. Uninstall retains data by default. Opt into cleanup under **系统设置 → 卸载策略** before deletion only if you intend to remove site-specific plugin data. Published body content stays in place. Check each site separately on multisite.
+
+## Report a reproducible problem
+
+Include the plugin, WordPress and PHP versions, theme, editor, other SEO plugins, cache configuration, role, page type, steps, expected and observed outcomes, time and timezone. Share only a short redacted excerpt. Keep databases, credentials, cookies, nonces and customer content out of public reports. Use [GitHub Issues](https://github.com/2405474279/007SEOGEO/issues) for ordinary bugs and contact maintainers privately about sensitive security findings.
