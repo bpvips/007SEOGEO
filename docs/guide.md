@@ -2,11 +2,15 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.9.9. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers 1.9.9.1. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
-## Reading the 1.9.9 audit
+## Reading the 1.9.9.1 audit
+
+A successful read can still have uncertain cache freshness. Review the tags and recheck after refreshing the cache. If another component emits a short description, edit its excerpt or template without switching ownership.
+
+For an obsolete sitemap entry, paste the same-site URL or root-relative path. If no object matches, the plugin filters the exact query-free path from core post and taxonomy sitemaps. Remove the rule to restore eligibility. This does not change the HTTP response.
 
 A local pass only covers stored content. Check the public status separately. A completed admin scan samples up to three same-site pages. Use public URL coverage for a broader sample. Links injected by client-side scripts need a browser check. Descriptions under 20 non-whitespace characters may trigger editorial advice.
 

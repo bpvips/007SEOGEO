@@ -1345,6 +1345,22 @@ $contracts = [
         @$dom->loadHTML('<html><body><section class="related products"><a href="/related/">Related</a></section></body></html>');
         return '相关推荐'===LocalSearchSEO\public_anchor_region($dom->getElementsByTagName('a')->item(0),false);
     },
+    'cache_missing_headers_do_not_prove_failure_or_freshness' => static function() {
+        return LocalSearchSEO\inspection_cache_state([])==='unknown'
+            && LocalSearchSEO\inspection_cache_state(['age'=>['0'],'cache-control'=>['no-cache']])==='unknown'
+            && LocalSearchSEO\inspection_cache_state(['x-litespeed-cache'=>['miss']])==='fresh'
+            && LocalSearchSEO\inspection_cache_state(['x-cache'=>['HIT'],'cf-cache-status'=>['MISS']])==='cached'
+            && LocalSearchSEO\inspection_cache_state(['age'=>['0','55'],'x-cache'=>['MISS']])==='cached'
+            && LocalSearchSEO\inspection_cache_state(['age'=>['invalid'],'x-cache'=>['MISS']])==='unknown'
+            && LocalSearchSEO\inspection_cache_state(['cache-control'=>['no-store'],'x-proxy-cache'=>['STALE']])==='cached';
+    },
+    'external_description_uses_actual_single_value' => static function(){
+        $short=[['value'=>'产品参数介绍']];
+        return contains('原组件',LocalSearchSEO\public_description_advice($short,'external'))
+            && ''===LocalSearchSEO\public_description_advice(array_merge($short,$short),'external')
+            && ''===LocalSearchSEO\public_description_advice([['value'=>str_repeat('A',20)]],'external')
+            && ''===LocalSearchSEO\public_description_advice([],'external');
+    },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');
         define('RANK_MATH_VERSION', '1.0.283');

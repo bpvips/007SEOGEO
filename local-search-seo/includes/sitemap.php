@@ -3,7 +3,90 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+// Unresolvable exclusions are exact path rules. Never fetch them or guess a term from its slug.
+function map_literal_allowed( string $url ): bool {
+	if ( strlen( $url ) > 2048 || ! inspection_scope( $url ) || ! coverage_safe_url( $url ) ) { return false; }
+	$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	return '' !== trim( $path, '/' ) && ! same_url( $url, home_url( '/' ) ) &&
+		! preg_match( '~(?:^|/)\.{1,2}(?:/|$)|//~', $path ) &&
+		! preg_match( '~[?#]~', $url );
+}
+
+function map_literal_filter( $entries, $subtype, $page ) {
+	static $reading = false;
+	if ( $reading || ! $subtype ) { return $entries; }
+	$urls = get_option( 'llq_map_exclusions', array() )['urls'] ?? array();
+	if ( ! $urls ) { return $entries; }
+	$group = 'wp_sitemaps_posts_pre_url_list' === current_filter() ? 'posts' : 'taxonomies';
+	$provider = wp_sitemaps_get_server()->registry->get_provider( $group );
+	$core = 'posts' === $group ? 'WP_Sitemaps_Posts' : 'WP_Sitemaps_Taxonomies';
+	if ( ! $provider || get_class( $provider ) !== $core ) { return $entries; }
+	if ( null === $entries ) {
+		$reading = true;
+		try {
+			$entries = $provider->get_url_list( $page, $subtype );
+		} finally {
+			$reading = false;
+		}
+	}
+	if ( ! is_array( $entries ) ) { return $entries; }
+	$paths = array();
+	foreach ( $urls as $url ) {
+		if ( is_string( $url ) ) { $paths[ untrailingslashit( $url ) ] = true; }
+	}
+	return array_values( array_filter( $entries, static function ( $row ) use ( $paths ) {
+		return ! isset( $paths[ untrailingslashit( (string) ( $row['loc'] ?? '' ) ) ] );
+	} ) );
+}
+
+// Core counts rows before entry filters run. Do not advertise an empty trailing page.
+// Probe at most N+1 items per subtype for N literal exclusions, keeping core's offset.
+function map_literal_pages( $total, $subtype ) {
+	static $counting = false;
+	if ( $counting || null !== $total || ! $subtype ) { return $total; }
+	$rules = get_option( 'llq_map_exclusions', array() )['urls'] ?? array();
+	if ( ! $rules ) { return $total; }
+	$posts = 'wp_sitemaps_posts_pre_max_num_pages' === current_filter();
+	$group = $posts ? 'posts' : 'taxonomies';
+	$provider = wp_sitemaps_get_server()->registry->get_provider( $group );
+	if ( ! $provider || get_class( $provider ) !== ( $posts ? 'WP_Sitemaps_Posts' : 'WP_Sitemaps_Taxonomies' ) ) { return $total; }
+	$counting = true;
+	try {
+		$pages = $provider->get_max_num_pages( $subtype );
+		$hook = 'wp_sitemaps_' . $group . '_query_args';
+		$remaining = count( $rules );
+		while ( $pages > 0 && $remaining > 0 ) {
+			$limit = static function ( $args, $type ) use ( $posts, $subtype, $pages, $remaining ) {
+				if ( $type !== $subtype ) { return $args; }
+				$key = $posts ? 'posts_per_page' : 'number';
+				$size = (int) ( $args[$key] ?? 0 );
+				if ( $size > $remaining ) {
+					if ( $posts ) { $args['offset'] = $args['offset'] ?? ( $pages - 1 ) * $size; }
+					$args[$key] = $remaining + 1;
+				}
+				return $args;
+			};
+			add_filter( $hook, $limit, PHP_INT_MAX, 2 );
+			try {
+				$entries = $provider->get_url_list( $pages, $subtype );
+			} finally {
+				remove_filter( $hook, $limit, PHP_INT_MAX );
+			}
+			if ( $entries ) { break; }
+			--$pages;
+			--$remaining;
+		}
+		return $pages;
+	} finally {
+		$counting = false;
+	}
+}
+
 function register_sitemap(): void {
+	add_filter( 'wp_sitemaps_posts_pre_max_num_pages', __NAMESPACE__ . '\map_literal_pages', PHP_INT_MAX, 2 );
+	add_filter( 'wp_sitemaps_taxonomies_pre_max_num_pages', __NAMESPACE__ . '\map_literal_pages', PHP_INT_MAX, 2 );
+	add_filter( 'wp_sitemaps_posts_pre_url_list', __NAMESPACE__ . '\map_literal_filter', PHP_INT_MAX, 3 );
+	add_filter( 'wp_sitemaps_taxonomies_pre_url_list', __NAMESPACE__ . '\map_literal_filter', PHP_INT_MAX, 3 );
 	add_filter( 'wp_sitemaps_post_types', static function ( $types ) {
 		return array_diff_key( $types, array_flip( get_option( 'llq_map_exclusions', array() )['types'] ?? array() ) );
 	} );

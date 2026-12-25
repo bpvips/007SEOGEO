@@ -49,8 +49,16 @@ function audit_record_public( array $report ): void {
 		} elseif ( $verified ) {
 			unset( $pending[$id] );
 		}
+		$brief = '';
+		foreach ( $item['content_checks'] ?? array() as $check ) {
+			if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $brief = $check['detail']; }
+		}
+		$read = count( $item['chain'] ?? array() ) > 1 ? '发生跳转' : '未能读取';
+		if ( $parsed ) {
+			$read = 'cached' === ( $item['cache_state'] ?? '' ) ? '已读取 · 缓存副本' : '已读取 · 未说明是否回源';
+		}
 		unset( $recent[$id] );
-		$recent[$id] = array( $item['time'], $verified ? '已实测' : ( $parsed ? '缓存时效未确认' : ( count( $item['chain'] ?? array() ) > 1 ? '发生跳转' : '未能读取' ) ) );
+		$recent[$id] = array( $item['time'], $verified ? '已实测' : $read, $brief );
 	}
 	if ( $before !== $pending ) { update_user_meta( $user, audit_pending_key(), $pending ); }
 	set_transient( 'llq_inspection_status_' . $user, array_slice( $recent, -2000, null, true ), HOUR_IN_SECONDS );
@@ -66,8 +74,13 @@ function audit_merge_public( array &$rows ): void {
 		$fresh = ( $seen[0] ?? 0 ) > time() - HOUR_IN_SECONDS && ( $seen[0] ?? 0 ) >= ( $row['checked'] ?? 0 ) && empty( $sample['needs_recheck'] ) && '待重查' !== $row['basic'];
 		$row['public_time'] = $seen[0] ?? $pending[$id][0] ?? 0;
 		$row['public_label'] = $fresh ? $seen[1] : ( $seen || $sample ? '待复检' : '未抽查' );
+		if ( $fresh && ! empty( $seen[2] ) && ! in_array( 'desc_brief', $row['issues'] ?? array(), true ) ) {
+			$row['quality'] = '公开描述较短';
+			$row['note'] = trim( ( $row['note'] ?? '' ) . ' ' . $seen[2] );
+			if ( 'passed' === $row['status'] ) { $row['status'] = 'advice'; }
+		}
 		if ( ! isset( $pending[$id] ) ) {
-			if ( ! $sample && $fresh && '已实测' !== $seen[1] && in_array( $row['status'], array( 'passed', 'advice' ), true ) ) {
+			if ( ! $sample && $fresh && in_array( $seen[1], array( '未能读取', '发生跳转' ), true ) && in_array( $row['status'], array( 'passed', 'advice' ), true ) ) {
 				$row['status'] = 'unknown';
 				$row['note'] = $seen[1] . '，请重新复检。';
 			}

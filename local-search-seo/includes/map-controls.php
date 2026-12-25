@@ -18,6 +18,25 @@ function map_exclusion_object( string $line ): array {
 		$ctx = inspection_context_for_url( $line );
 		$term = ! empty( $ctx['taxonomy'] );
 		$id = (int) ( $term ? $ctx['object_id'] : ( $ctx['content_id'] ?? 0 ) );
+		if ( ! $id && map_literal_allowed( $line ) ) {
+			// A broken rewrite need not make a real term inaccessible to the settings form.
+			// A slug alone is never sufficient: require exactly one matching public permalink.
+			$slug = rawurldecode( basename( untrailingslashit( (string) wp_parse_url( $line, PHP_URL_PATH ) ) ) );
+			$candidates = get_terms( array(
+				'taxonomy' => array_keys( map_exclusion_choices()['taxonomies'] ),
+				'slug' => $slug, 'hide_empty' => false, 'number' => 51,
+			) );
+			$matched = array();
+			if ( is_array( $candidates ) && count( $candidates ) <= 50 ) {
+				foreach ( $candidates as $candidate ) {
+					$permalink = get_term_link( $candidate );
+					if ( is_string( $permalink ) && same_url( $permalink, $line ) ) {
+						$matched[] = array( $candidate->taxonomy, (int) $candidate->term_id );
+					}
+				}
+			}
+			return 1 === count( $matched ) ? $matched[0] : array();
+		}
 		if ( ! $id ) { return array(); }
 		$url = $term ? get_term_link( $id ) : get_permalink( $id );
 		if ( ! is_string( $url ) || ! same_url( $url, $line ) ) { return array(); }
@@ -50,8 +69,17 @@ function save_map_exclusions(): void {
 	if ( ! is_array( $lines ) || count( $lines ) > 100 ) { wp_die( '最多填写 100 行。', '', array( 'back_link' => true ) ); }
 	foreach ( $lines as $index => $line ) {
 		if ( '' === trim( $line ) ) { continue; }
-		$obj = map_exclusion_object( trim( $line ) );
-		if ( ! $obj ) { wp_die( esc_html( sprintf( '第 %d 行无法匹配本站公开内容或分类，未保存。', $index + 1 ) ), '', array( 'response' => 400, 'back_link' => true ) ); }
+		$line = trim( $line );
+		if ( 0 === strpos( $line, '/' ) && 0 !== strpos( $line, '//' ) ) {
+			$home = wp_parse_url( home_url( '/' ) );
+			$line = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' ) . $line;
+		}
+		$obj = map_exclusion_object( $line );
+		if ( ! $obj && map_literal_allowed( $line ) ) {
+			$rules['urls'][] = $line;
+			continue;
+		}
+		if ( ! $obj ) { wp_die( esc_html( sprintf( '第 %d 行无效，请填写本站公开网址、无参数的本站路径或有效编号。未保存。', $index + 1 ) ), '', array( 'response' => 400, 'back_link' => true ) ); }
 		list( $tax, $id ) = $obj;
 		if ( $tax ) { $rules['terms'][$tax][] = $id; }
 		else { $rules['posts'][] = $id; }
@@ -65,7 +93,7 @@ function save_map_exclusions(): void {
 
 function render_map_exclusions(): void {
 	$rules = get_option( 'llq_map_exclusions', array() );
-	$lines = array();
+	$lines = $rules['urls'] ?? array();
 	foreach ( $rules['posts'] ?? array() as $id ) { $lines[] = 'post:' . $id; }
 	foreach ( $rules['terms'] ?? array() as $ids ) {
 		foreach ( $ids as $id ) { $lines[] = 'term:' . $id; }
@@ -84,9 +112,9 @@ function render_map_exclusions(): void {
 				<label><input type="checkbox" name="<?php echo esc_attr( $key ); ?>[]" value="<?php echo esc_attr( $slug ); ?>" <?php checked( in_array( $slug, $rules[$key] ?? array(), true ) ); ?>> <?php echo esc_html( $obj->labels->name . ' (' . $slug . ')' ); ?></label>
 			<?php endforeach; ?></fieldset>
 		<?php endforeach; ?>
-		<p><label>单独排除 · 每行一个本站永久链接或编号，最多 100 行
+		<p><label>单独排除 · 每行一个本站网址、根路径或编号，最多 100 行
 		<textarea class="large-text" rows="4" name="objects"><?php echo esc_textarea( implode( "\n", $lines ) ); ?></textarea></label></p>
-		<p>保存后按编号跟踪。文章、页面、商品用 post:编号，分类、标签用 term:编号。清空并取消勾选即可恢复。</p>
+		<p>能识别的内容按编号跟踪，失效网址按本站路径匹配，不影响重定向和索引。未找到对应条目时只保留规则；第三方地图请在原组件处理。文章、页面、商品用 post:编号，分类、标签用 term:编号。清空并取消勾选即可恢复。</p>
 		<label><input type="checkbox" name="confirm" value="1" required>确认使用上述排除范围</label>
 		<?php submit_button( '保存地图范围', 'secondary' ); ?>
 	</form></details>

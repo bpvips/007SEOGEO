@@ -119,6 +119,7 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 			<?php echo wp_kses_post( workspace_status( coverage_priority_labels()[$level] ) ); ?>
 			<?php if ( 'uncertain' === $read ) : ?><small>已读取 · 时效未验证</small>
 			<?php elseif ( in_array( $read, array( 'failed', 'skipped' ), true ) ) : ?><p><?php echo esc_html( $row['note'] ?: public_read_label( $read ) ); ?></p><?php endif; ?>
+			<?php if ( ! empty( $row['description_advice'] ) ) : ?><p><?php echo esc_html( $row['description_advice'] ); ?></p><?php endif; ?>
 			<?php if ( $tip ) : ?><p><?php echo esc_html( $tip ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['noindex'] ) ) : ?><p>公开响应含 noindex，未计入重复组。</p><?php endif; ?>
 			<?php foreach ( $row['errors'] ?? array() as $issue ) : ?><p><?php echo esc_html( $issue ); ?></p><?php endforeach; ?>

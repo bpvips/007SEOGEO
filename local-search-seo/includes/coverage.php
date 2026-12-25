@@ -164,6 +164,10 @@ function coverage_sample( array $entry, float $deadline ): array {
 	// Keep only the transient sample here, not a second copy in coverage blocks.
 	$row['public_links'] = public_link_sample( $document, $final, $context, $row['fresh'] );
 	$row['public_checks'] = public_content_report( $document, $fields, $final, $context )['checks'];
+	$row['cache_state'] = $fetch['cache_state'] ?? 'unknown';
+	foreach ( $row['public_checks'] as $check ) {
+		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }
+	}
 	$row['anchors'] = site_link_sample( $document, $final, $context );
 	$row['review'] = coverage_review( $document, $fields, $context );
 	$row['crawl'] = crawl_observations( $document, $fields, $final, $row['chain'] );
@@ -252,7 +256,7 @@ function coverage_step( string $command, string $run, int $cursor ) {
 					'id' => (int) $entry[1], 'time' => $row['time'], 'requested_url' => $row['url'],
 					'chain' => $row['chain'] ?? array(), 'observed_html' => isset( $row['title'] ),
 					'status' => $row['fresh'] ? '已验证' : '未验证', 'errors' => $row['errors'] ?? array(),
-					'content_checks' => $row['public_checks'] ?? array(),
+					'content_checks' => $row['public_checks'] ?? array(), 'cache_state' => $row['cache_state'] ?? 'unknown',
 				);
 			}
 			unset( $row['public_links'], $row['public_checks'] );

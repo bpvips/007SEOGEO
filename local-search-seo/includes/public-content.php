@@ -10,11 +10,26 @@ function public_check( string $status, string $label, string $detail ): array {
 	return compact( 'status', 'label', 'detail' );
 }
 
+function public_description_advice( array $descriptions, string $owner ): string {
+	if ( 1 !== count( $descriptions ) ) { return ''; }
+	$value = (string) ( $descriptions[0]['value'] ?? '' );
+	if ( ! brief_description( $value ) ) { return ''; }
+	$advice = sprintf( '本次读取的描述只有 %d 个非空白字符。可补充用途、适用对象或关键规格，已说清可保留。', description_length( $value ) );
+	if ( 'external' === $owner ) { $advice .= ' 请在原组件的描述、摘要或模板中调整，保留当前分工。'; }
+	elseif ( in_array( $owner, array( 'Yoast SEO', 'Rank Math' ), true ) ) { $advice .= ' 请先核对 ' . $owner . ' 的描述设置。'; }
+	elseif ( 'local' !== $owner ) { $advice .= ' 请先核实描述来源。'; }
+	return $advice;
+}
+
 function public_content_report( \DOMXPath $xpath, array $fields, string $url, array $context ): array {
 	$checks = $targets = array();
 	$root = geo_public_body( $xpath ) ?? $xpath->query( '//body' )->item( 0 );
 	$area = 'not(ancestor-or-self::*[@hidden or @aria-hidden="true" or self::template or self::noscript])';
 	$checks[] = public_heading_check( $xpath );
+	$description_advice = public_description_advice( $fields['description'] ?? array(), isset( $context['content_id'] ) ? output_owner( 'description', (int) $context['content_id'] ) : 'unknown' );
+	if ( '' !== $description_advice ) {
+		$checks[] = public_check( '提示', '公开描述较简短', $description_advice ) + array( 'rule' => 'public_brief' );
+	}
 	$images = public_image_report( $xpath );
 	$checks[] = public_check( $images['missing'] || $images['filename'] ? '待核对' : '提示', '公开图片',
 		public_image_summary( $images ) . '装饰图可保留空 Alt。' . implode( '；', $images['examples'] ) );

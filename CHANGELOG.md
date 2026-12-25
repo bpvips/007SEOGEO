@@ -4,6 +4,21 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.9.9.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.1) · 2026-12-26
+
+- 公开检查区分页面读取结果与缓存时效。已收到 HTML 但缺少回源证据时仍可核对标签，暂不自动消除已有问题。
+- 核心站点地图支持按本站失效网址或根路径排除。能匹配现有内容时仍优先按编号跟踪。移除对应规则即可恢复，不影响页面收录设置。
+- 公开页面只有一条非空短描述时，即使由其他组件负责，也会给出编辑建议。保留现有输出分工。
+
+升级前请备份插件和数据库。1.9.9 用户可在「插件 → 已安装插件」检查更新。升级后重新检查网站及站点地图。
+
+- Distinguish a successful page read from evidence of cache freshness. An uncertain sample cannot close an outstanding finding.
+- Exclude unresolved same-site paths from WordPress core post and taxonomy sitemaps without changing indexing directives.
+- Flag short descriptions observed in public HTML, including those managed by another component. Existing ownership settings remain unchanged.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.9.9](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9) · 2026-12-25
 
 升级前请备份数据库及插件文件。1.9.8.1 用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。

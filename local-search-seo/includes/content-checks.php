@@ -116,6 +116,15 @@ function render_inspection_title_findings(): void {
 	}
 }
 
+function description_length( string $text ): int {
+	return mb_strlen( (string) preg_replace( '/[\s\p{Z}]+/u', '', $text ), 'UTF-8' );
+}
+
+function brief_description( string $text ): bool {
+	$length = description_length( $text );
+	return $length > 0 && $length < 20;
+}
+
 function content_findings( $post, string $title, string $description, ?string $focus = null ): int {
 	$rules = content_rules();
 	$bits = '' === seo_title_key( $title ) ? $rules['empty_title'][0] : 0;
@@ -124,7 +133,7 @@ function content_findings( $post, string $title, string $description, ?string $f
 		$bits |= $rules['desc_title'][0];
 	}
 	if ( $post && '' !== trim( $description ) && owns_output( 'description', (int) $post->ID )
-		&& ! ( $bits & $rules['desc_title'][0] ) && mb_strlen( preg_replace( '/\s+/u', '', $description ), 'UTF-8' ) < 20 ) {
+		&& ! ( $bits & $rules['desc_title'][0] ) && brief_description( $description ) ) {
 		$bits |= $rules['desc_brief'][0];
 	}
 	if ( $post && owns_output( 'title', (int) $post->ID ) ) {

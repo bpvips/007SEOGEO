@@ -33,6 +33,29 @@ function inspection_scope( string $url ): bool {
 	return true;
 }
 
+// Reading HTML and confirming freshness are distinct results. Any conflicting signal wins.
+function inspection_cache_state( array $headers ): string {
+	$origin = false;
+	$unknown_age = false;
+	foreach ( $headers['age'] ?? array() as $line ) {
+		foreach ( explode( ',', $line ) as $age ) {
+			if ( ! ctype_digit( trim( $age ) ) ) { $unknown_age = true; }
+			elseif ( (int) $age > 0 ) { return 'cached'; }
+		}
+	}
+	foreach ( array( 'x-cache', 'cf-cache-status', 'x-litespeed-cache', 'x-proxy-cache', 'x-fastcgi-cache', 'x-nginx-cache' ) as $key ) {
+		foreach ( $headers[$key] ?? array() as $line ) {
+			foreach ( explode( ',', strtolower( $line ) ) as $layer ) {
+				if ( preg_match( '/(?:^|[\s:_-])(?:hit|stale|expired|updating)(?:$|[\s:;_-])/', trim( $layer ) ) ) { return 'cached'; }
+				if ( preg_match( '/^(?:(?:tcp|proxy|cache)[_-])?(?:miss|bypass|dynamic|revalidated)(?:$|[ :;])/', trim( $layer ) ) ) { $origin = true; }
+			}
+		}
+	}
+	$policy = implode( ',', $headers['cache-control'] ?? array() );
+	if ( preg_match( '/(?:^|,)\s*no-store\s*(?:,|$)/i', $policy ) ) { $origin = true; }
+	return $origin && ! $unknown_age ? 'fresh' : 'unknown';
+}
+
 function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '' ): array {
 	$chain = $hops = array();
 	for ( $hop = 0; $hop < 4; ++$hop ) {
@@ -58,7 +81,7 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		}
 		$body = wp_remote_retrieve_body( $response );
 		$headers = array();
-		foreach ( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-robots-tag' ) as $header ) {
+		foreach ( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-litespeed-cache', 'x-proxy-cache', 'x-fastcgi-cache', 'x-nginx-cache', 'x-robots-tag' ) as $header ) {
 			$values = (array) wp_remote_retrieve_header( $response, $header );
 			$headers[$header] = array_values( array_filter( array_map( 'trim', array_filter( $values, 'is_string' ) ), 'strlen' ) );
 		}
@@ -67,15 +90,13 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 			|| preg_match( '/\bid=["\']loginform["\']|name=["\']post_password["\']/i', $body ) ) {
 			return array( 'status' => '未验证', 'note' => 'HTTP ' . $code . '，公开 HTML 不可用、超过大小限制或页面要求登录/密码。' ) + $trace;
 		}
-		$hint = strtolower( implode( ' ', array_merge( $headers['x-cache'], $headers['cf-cache-status'] ) ) );
-		$policy = implode( ' ', $headers['cache-control'] );
-		$fresh = ! preg_match( '/hit|stale|expired/', $hint ) && ! (int) ( $headers['age'][0] ?? 0 )
-			&& ( preg_match( '/miss|bypass|dynamic|revalidated/', $hint ) || preg_match( '/\bno-store\b/i', $policy ) );
-		$cached = preg_match( '/hit|stale|expired/', $hint ) || (int) ( $headers['age'][0] ?? 0 ) > 0;
+		$trace['cache_state'] = inspection_cache_state( $headers );
+		$fresh = 'fresh' === $trace['cache_state'];
+		$cached = 'cached' === $trace['cache_state'];
 		if ( $share_check && ! $hop && ! $cached && ! array_filter( $headers['age'], static function ( $age ) { return '0' !== $age; } ) ) {
 			$trace['share_cache_clear'] = true;
 		}
-		$note = $cached ? '响应带有缓存命中或旧副本信号。' : '缓存状态未确认。响应头没有明确的回源信号，请核对 Cache-Control、Age、X-Cache 或 CF-Cache-Status。';
+		$note = $cached ? '检测到缓存命中或副本年龄信号。可以核对当前标签；修改后请刷新该页缓存再复检。' : '服务器未说明是否回源。页面可以访问，无法据此确认最近的修改已经生效。无需关闭缓存。';
 		return array( 'status' => $fresh ? '已验证' : '未验证', 'note' => $fresh ? '取得公开 HTML，响应提供了回源或禁用存储的线索。' : '已读取公开 HTML。' . $note, 'body' => $body ) + $trace;
 	}
 	return array( 'status' => '未验证', 'note' => '已达到请求时限、跳转上限，或响应缺少跳转地址。', 'chain' => $chain, 'hops' => $hops );

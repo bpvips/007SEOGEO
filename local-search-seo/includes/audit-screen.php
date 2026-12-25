@@ -388,7 +388,7 @@ function render_audit_screen() {
 			</details>
 			<?php if ( $state['run'] || $state['snapshot'] || $rows ) { render_audit_progress( $state, $rows, $error ); } ?>
 			<?php if ( ! $error ) { render_audit_changes( $summary, count( $report ) ); } ?>
-			<p class="description">完成页数只表示站内检查进度。每轮完成后自动抽查最多 3 页，未抽查的页面不代表公开输出正确。更多页面请用<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
+			<p class="description">完成页数只表示站内检查进度。每轮完成后自动抽查最多 3 页，未抽查的页面不代表公开输出正确。“已读取”表示可以检查实际标签。没有回源证据时，暂不确认修改已生效。更多页面请用<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
 			<?php render_relation_tools( $mode, $groups, $records ); ?>
 			<?php if ( ! $ready && isset( relation_labels()[$mode] ) ) : ?><p>完成全站检查后可分析正文。</p><?php endif; ?>
 			<?php if ( $error ) : ?>

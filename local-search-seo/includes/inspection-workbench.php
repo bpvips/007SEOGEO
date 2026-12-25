@@ -369,7 +369,7 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 				$signals[] = $label . ' ' . count( $comparison[$key]['observed'] ?? array() );
 			}
 			echo '<p><strong>访客响应已读取</strong> · ' . esc_html( implode( '，', $signals ) ) . '。</p>';
-			echo '<p>可能是缓存副本。可核对标签，暂不能确认修改已生效。</p><details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
+			echo '<p>已读取页面，可以核对标签。暂不能据此确认最近修改已生效。</p><details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
 			$missing = array();
 			foreach ( array( 'title', 'description', 'canonical', 'schema', 'dateUpdate' ) as $field ) {
 				if ( ! empty( $comparison[$field]['expected'] ) && ! $comparison[$field]['observed'] ) { $missing[] = $comparison[$field]['label']; }
