@@ -1,6 +1,6 @@
 # 007SEOGEO · 凌凌漆 SEO + GEO
 
-[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.8 安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8/007SEOGEO-1.9.8.zip) · [更新记录](https://github.com/bpvips/007SEOGEO/releases)
+[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.8.1 安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8.1/007SEOGEO-1.9.8.1.zip) · [更新记录](https://github.com/bpvips/007SEOGEO/releases)
 
 用于 WordPress 的站内优化插件。后台提供优化总览、SEO 优化、GEO 优化和系统设置。当前 1.x 版本重点完善 SEO。核心功能使用本站数据，不需要填写 AI API 密钥。
 
@@ -24,10 +24,10 @@
 
 - 需要 WordPress 6.8 或以上和 PHP 7.4 或以上。公开 HTML 解析使用 DOM 和 mbstring，安全连接使用 cURL。站点需要能够访问自身的公开地址。建议在有备份的测试站验证。
 - 下载单独的插件安装 ZIP，在「插件 → 安装插件 → 上传插件」中启用。源码安装时将 [local-search-seo](local-search-seo) 整个目录放到 wp-content/plugins 下。不要把项目的测试、文档、安装包或临时文件放入插件目录。
-- 1.9.7 及更早版本请先手动上传一次新版安装包，选择替换现有插件并保持启用。从 1.9.8 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
+- 1.9.7 及更早版本需上传一次新版安装包，1.9.8 用户也建议先核对摘要并上传本版，选择替换现有插件并保持启用。从 1.9.8.1 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
 - 通过 GitHub Releases 分发，尚未通过 WordPress.org 目录检查。详见[更新来源和网络请求](docs/updates.md)。
 
-## 1.9.8 的常用入口
+## 1.9.8.1 的常用入口
 
 - 文章或页面的 SEO 面板、兼容构造器、分类编辑页和首页设置可切换 Google / 百度、桌面 / 手机预览。字数与截断提示只用于编辑。请使用公开复检核对真实输出。
 - 编辑器的「内链建议」按保存的正文对照本地内容。先保存未提交的编辑再预览插入。管理员可从单篇进入 SEO 修改历史，选择字段生成恢复预览。历史仅覆盖版本升级之后的基础元数据改动，保留最近 12 次，每次不超过 64 KiB。

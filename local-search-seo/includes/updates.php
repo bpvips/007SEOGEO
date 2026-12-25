@@ -182,7 +182,9 @@ function notice(): void {
 }
 
 function our_upgrade( $extra ): bool {
-	return FILE === ( $extra['plugin'] ?? '' ) && 'plugin' === ( $extra['type'] ?? '' ) && 'update' === ( $extra['action'] ?? '' );
+	// Plugin_Upgrader::bulk_upgrade() also serves the AJAX "Update now" button.
+	// Its per-plugin context omits type and action. Upload installs have no plugin key.
+	return FILE === ( $extra['plugin'] ?? '' ) && 'plugin' === ( $extra['type'] ?? 'plugin' ) && 'update' === ( $extra['action'] ?? 'update' );
 }
 
 function download( $reply, $package, $upgrader, $extra ) {

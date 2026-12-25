@@ -4,6 +4,19 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.9.8.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8.1) · 2026-12-25
+
+修正 WordPress「立即更新」和批量升级路径对安装包的校验。两个入口均要求匹配官方发行附件的 SHA-256 和插件目录、版本及兼容要求。插件不会擅自开启自动安装。
+
+- 1.9.7 及更早版本请备份后上传本版 ZIP，选择替换现有插件并保持启用。
+- 1.9.8 用户可从已安装插件检查更新。旧版在 AJAX 路径上未执行插件自身校验，建议手动核对本版摘要后上传一次。
+- 此后可在「插件 → 已安装插件」点击「检查更新」，出现新版后点「立即更新」。
+
+Fixes verification of the GitHub asset for WordPress AJAX and bulk plugin updates. For 1.9.7 or earlier, upload this ZIP once. For 1.9.8, we recommend verifying the digest manually before replacing the plugin because the old AJAX path skipped the plugin's digest check. Keep backups and leave the plugin active.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.9.8](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8) · 2026-12-25
 
 ### WordPress 后台在线更新

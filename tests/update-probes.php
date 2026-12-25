@@ -93,6 +93,10 @@ check_update_probe( is_string( $path ) && file_get_contents( $path ) === $bytes,
 unlink( $path );
 $bytes = 'edited';
 check_update_probe( 'llq_integrity' === U\download( false, $offer['package'], null, $extra )->code && ! file_exists( $temp ), 'altered bytes and cleanup' );
+$ajax = array( 'plugin' => U\FILE, 'temp_backup' => array( 'slug' => U\SLUG ) );
+check_update_probe( 'llq_integrity' === U\download( false, $offer['package'], null, $ajax )->code && ! file_exists( $temp ), 'AJAX bulk upgrade rejects changed digest' );
+check_update_probe( ! U\our_upgrade( array( 'type' => 'plugin', 'action' => 'install' ) ), 'manual upload' );
+check_update_probe( ! U\our_upgrade( array( 'action' => 'install' ) + $ajax ), 'explicit install action' );
 $cache[ U\CACHE ]['requires_php'] = '9.0';
 check_update_probe( 'llq_incompatible' === U\download( false, $offer['package'], null, $extra )->code, 'incompatible update' );
 $cache[ U\CACHE ]['version'] = '1.9.8';
@@ -103,6 +107,7 @@ $wp_filesystem = new class {
 };
 check_update_probe( 'local-search-seo/' === U\validate_source( 'local-search-seo/', '', null, $extra ), 'plugin root' );
 check_update_probe( is_wp_error( U\validate_source( '007SEOGEO-main/', '', null, $extra ) ), 'reject repository archive' );
+check_update_probe( is_wp_error( U\validate_source( '007SEOGEO-main/', '', null, $ajax ) ), 'AJAX rejects wrong root' );
 $status = 403;
 check_update_probe( ! U\latest( true ) && ! U\latest(), 'failed refresh and cooldown' );
 echo "Update probes: $passed passed\n";

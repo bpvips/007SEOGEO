@@ -2,13 +2,13 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.9.8 · Self-hosted WordPress release
+适用版本 1.9.8.1 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.9.8.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8/007SEOGEO-1.9.8.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.9.8.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8/007SEOGEO-1.9.8.zip.sha256) | 校验文件 · Checksum file |
-| [v1.9.8](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.9.8.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8.1/007SEOGEO-1.9.8.1.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.9.8.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.8.1/007SEOGEO-1.9.8.1.zip.sha256) | 校验文件 · Checksum file |
+| [v1.9.8.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8.1) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
@@ -21,7 +21,9 @@
 
 ### 后台在线更新
 
-1.9.7 及更早版本请先手动上传一次新版安装包，选择替换现有插件并保持启用。从 1.9.8 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
+1.9.8 的「立即更新」及批量更新可安装新版，但旧版在这两条路径上跳过了插件自身的 SHA-256 检查。1.9.8.1 已修正，建议首次覆盖前按本页步骤手动核对摘要。
+
+1.9.7 及更早版本需上传一次新版安装包，1.9.8 用户也建议先核对摘要并上传本版，选择替换现有插件并保持启用。从 1.9.8.1 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
 
 WordPress 定期检查时，插件也会查询 GitHub 最新正式版。插件不主动开启自动安装，已有的 WordPress 自动更新策略继续有效。普通检查结果缓存 6 小时，失败后缓存 10 分钟。「检查更新」会直接刷新。无权限、禁用文件修改、目录改名、插件停用或未在网络后台加载插件时，可能没有入口。
 
@@ -56,7 +58,7 @@ WordPress 定期检查时，插件也会查询 GitHub 最新正式版。插件�
 
 Record the homepage mode, active SEO components, field assignments, uninstall policy and working sitemap address. Capture the current public output of the homepage, an article, a page and a product or service. Finish active batches and preserve unsaved work. Rehearse on staging.
 
-**Online updates.** For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. From 1.9.8, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
+**Online updates.** For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
 During WordPress update checks, the plugin queries api.github.com for the latest stable release. Successful responses are cached for six hours and failures for ten minutes. The plugin link refreshes immediately. The plugin leaves automatic installation to WordPress policy. Downloads use GitHub and its asset servers. Requests expose the server IP and updater client name, with no site URL, content, settings or credentials added by the updater. If unavailable, check outbound HTTPS and rate limits. Stop on a checksum mismatch. The digest comes from GitHub and is not an independent signature.
 
@@ -75,7 +77,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.9.8.zip'
+$zip = '007SEOGEO-1.9.8.1.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -85,19 +87,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.9.8.zip.sha256
+sha256sum -c 007SEOGEO-1.9.8.1.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.9.8.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.9.8.1.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-0fbacf5dbaaedd534b8e5a693d8787e661966616d04bd1ca3d589be7a9bfc9ff
+75a9e93be8cc1afaae5fe3de1e1be26f67948f60a2dfa476e5954acaa49946f3
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.
