@@ -1,8 +1,8 @@
-# Local Search SEO 1.9.7
+# Local Search SEO 1.9.8
 # Distributed under GPL v3.
 msgid ""
 msgstr ""
-"Project-Id-Version: local-search-seo 1.9.7\n"
+"Project-Id-Version: local-search-seo 1.9.8\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "X-Domain: local-search-seo\n"
 

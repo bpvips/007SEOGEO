@@ -2,7 +2,7 @@
 Requires at least: 6.8
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.9.7
+Stable tag: 1.9.8
 License: GPL v3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -26,11 +26,18 @@ Site checks store local findings and link information in the site database. Admi
 请核对机构资料、商品身份、公开报价和出处与实际页面一致。启用图谱或调整输出负责人后，可从「公开页面复检」查看访客收到的 HTML。匿名复检支持使用 cURL 的本站公开 IPv4、80/443 端口和未压缩响应。遇到未验证的样本，请查看该项原因。GEO 的通过结果是对可定位证据的核验。
 
 = 更新与回退 =
+1.9.7 及更早版本需先上传一次新版安装包。启用 1.9.8 后，在「插件 → 已安装插件」点击「检查更新」，有新正式版时可使用 WordPress 的「立即更新」。多站点请在网络管理后台操作。插件不会自行开启自动安装。
+
+启用后，WordPress 定期检查插件更新或管理员手动检查时会访问 api.github.com 的 bpvips/007SEOGEO 最新正式版。安装时从 GitHub 及其下载服务器获取 ZIP 并核对 SHA-256。GitHub 会收到服务器 IP 和客户端信息。插件不附带网站地址、正文、SEO 配置或登录凭据。无法连接时可手动上传。隐私说明 https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
+
 升级前备份数据库和当前安装包。用 WordPress 的上传插件功能在同一目录覆盖安装，并检查首页、文章、商品和站点地图。首选在隔离站用相同方式覆盖回旧包，核查旧配置和数据；需要还原历史数据库状态时，使用对应的完整数据库备份，再核查升级后发生的编辑和交易。已写入正文的 GEO 内容可通过工具撤回或使用 WordPress 修订。
 
 停用保留数据。删除插件也默认保留数据。在「系统设置 → 卸载与数据保留」可以明确确认下次删除插件时清理本站的插件资料与维护记录。已发布的正文保留。多站点使用每站独立策略，历史无法归属站点的 GEO 草稿保留。
 
 == Changelog ==
+
+= 1.9.8 =
+* 接入 WordPress 原生更新列表、手动检查和正式版安装包校验。
 
 = 1.9.7 =
 * Preview Google and Baidu desktop and mobile snippets locally. A preview cannot predict the displayed search result.
@@ -104,7 +111,7 @@ v1.0.0 增加四模块导航、统一报告总览、独立 GEO 品牌档案与�
 固定提交：2eb2e8e962ea6f4b025dc29e1f164940cd4ff945
 源代码：https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags
 上游版权：Copyright (C) 2010–2025 Tran Ngoc Tuan Anh.
-本地版本 1.9.7。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
+本地版本 1.9.8。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
 
 includes/frontend.php 改编自 Context、Title、Description、CanonicalUrl。保留首页与单页分流、摘要输出和规范网址分页等处理，改用本站字段和 WordPress 的原生标题及 robots 输出。
 includes/excerpt.php 改编自 Helper 的文本清理与截取逻辑，直接处理已保存内容。移除了上游模板渲染和短代码执行。

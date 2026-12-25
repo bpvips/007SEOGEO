@@ -18,6 +18,8 @@ def verify():
     for name, value in {"Requires at least": "6.8", "Requires PHP": "7.4", "License": "GPL v3"}.items():
         if header.get(name) != value or release.get(name) != value:
             raise ValueError(f"Release header mismatch for {name}")
+    if header.get("Update URI") != "https://github.com/bpvips/007SEOGEO":
+        raise ValueError("The update header must match the official GitHub repository")
     if header.get("Text Domain") != PLUGIN.name or header.get("Version") != release.get("Stable tag"):
         raise ValueError("Plugin text domain or release version differs from the public package")
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?", header["Version"]):
@@ -39,6 +41,7 @@ def verify():
         subprocess.run(["node", "--check", str(path)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
+    subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
     print(f"Verified local-search-seo {header['Version']}")
 
 

@@ -2,7 +2,9 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.9.7. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers 1.9.8. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+
+For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. From 1.9.8, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
 | Menu | Purpose |
 | --- | --- |

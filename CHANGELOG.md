@@ -4,10 +4,22 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
-## Unreleased · 尚未发布
+## [1.9.8](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.8) · 2026-12-25
 
-- 补充中英文指南、产品优势和适用范围、升级回退、记录保留与开发说明。插件运行文件及已发布安装包不变。
-- Expanded bilingual guides, use cases, upgrade and rollback steps, retention details and developer documentation. No runtime changes or replacement of the published ZIP.
+### WordPress 后台在线更新
+
+- 1.9.7 及更早版本请先手动上传一次新版安装包，选择替换现有插件并保持启用。从 1.9.8 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
+- 更新只读取 bpvips/007SEOGEO 的最新正式版。新版本由 WordPress 提示，自动安装沿用站点现有策略。
+- GitHub 安装包须通过文件大小、SHA-256、插件目录、版本和兼容要求检查。连接失败时仍可手动上传。
+
+### WordPress plugin updates
+
+For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. From 1.9.8, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
+
+Updates use the stable GitHub release asset, verify its SHA-256 digest and check the extracted plugin before replacement. WordPress retains control of automatic updates.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
 
 ## [1.9.7](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.7) · 2026-12-25
 
