@@ -24,7 +24,7 @@ function site_links_sources( array $sources, array $nodes ): void {
 
 function site_links_page_row( array $page, array $nodes ): void {
 	$edit = coverage_edit_link( $page['object'] );
-	$depth = null === $page['depth'] ? '未找到首页路径' : ( $page['depth'] ? '首页出发 · 最少 ' . $page['depth'] . ' 次点击' : '首页' );
+	$depth = null === $page['depth'] ? '当前样本未见首页路径' : ( $page['depth'] ? '首页出发 · 最少 ' . $page['depth'] . ' 次点击' : '首页' );
 	?>
 	<article class="llq-coverage-row">
 		<div>
@@ -37,6 +37,9 @@ function site_links_page_row( array $page, array $nodes ): void {
 			<?php if ( $page['candidate'] ) { echo wp_kses_post( workspace_status( '待核对' ) ) . ' <strong>疑似孤立页</strong>'; } ?>
 			<p><?php echo esc_html( sprintf( '公开入链来自 %d 页 · 链向 %d 个网址', $page['in'], $page['out'] ) ); ?></p>
 			<small><?php echo esc_html( $depth . ( $page['noindex'] ? ' · noindex' : '' ) . ( $page['alternate'] ? ' · 另有规范地址' : '' ) ); ?></small>
+			<?php foreach ( $page['pagination']['notes'] ?? array() as $note ) : ?>
+				<small><?php echo esc_html( $note ); ?></small>
+			<?php endforeach; ?>
 			<?php if ( $page['depth'] >= 2 ) :
 				$trail = array();
 				$parent = $page['parent'];
@@ -70,6 +73,7 @@ function site_links_page_row( array $page, array $nodes ): void {
 
 function site_links_target_row( array $target, array $nodes ): void {
 	$code = $target['code'];
+	$scope = in_array( $code, array( 404, 410 ), true ) ? map_exclusion_label( $target['url'] ) : '';
 	$path = 404 === $code ? site_link_probe_path( $target['url'] ) : '';
 	?>
 	<article class="llq-coverage-row">
@@ -79,6 +83,9 @@ function site_links_target_row( array $target, array $nodes ): void {
 			<small><?php echo esc_html( $target['time'] ? wp_date( 'm-d H:i:s', $target['time'] ) : '未发起请求' ); ?></small>
 		</div>
 		<div>
+			<?php if ( '' !== $scope ) : ?>
+				<p><?php echo esc_html( $scope ); ?>。地图排除不移除页面上的链接，请编辑下列来源。</p>
+			<?php endif; ?>
 			<details <?php if ( '死链' === $target['status'] ) { echo 'open'; } ?>>
 				<summary><?php echo esc_html( sprintf( '来自 %d 页 · 查看链接位置', $target['count'] ) ); ?></summary>
 				<?php site_links_sources( $target['sources'], $nodes ); ?>
@@ -115,12 +122,14 @@ function render_site_links( array $state ): void {
 	$report = site_link_report( $state );
 	$nodes = $report['nodes'];
 	$stored = link_health_state( $state );
-	$can_assess = $report['ready'] && null !== $report['home'] && ! $report['limited'] && ! $report['missing'] && ! $state['notes'];
-	$tabs = array( 'pages' => '全部页面', 'orphan' => '疑似孤立', 'map' => '仅网站地图', 'menu' => '仅导航或列表', 'far' => '首页路径 ≥ 3 次', 'unseen' => '未见首页路径',
+	$paging = $report['paging'];
+	$can_assess = ! $paging['incomplete'] && $report['ready'] && null !== $report['home'] && ! $report['limited'] && ! $report['missing'] && ! $state['notes'];
+	$tabs = array( 'pages' => '全部页面', 'paging' => '目录分页', 'orphan' => '疑似孤立', 'map' => '仅网站地图', 'menu' => '仅导航或列表', 'far' => '首页路径 ≥ 3 次', 'unseen' => '未见首页路径',
 		'health' => '链接检查', 'broken' => '死链', 'redirect' => '跳转', 'unknown' => '未验证' );
 	$ids = array_fill_keys( array_keys( $tabs ), array() );
 	foreach ( $nodes as $i => $page ) {
 		$ids['pages'][] = $i;
+		if ( isset( $page['pagination'] ) ) { $ids['paging'][] = $i; }
 		if ( $page['candidate'] ) { $ids['orphan'][] = $i; }
 		if ( $page['map_only'] ) { $ids['map'][] = $i; }
 		if ( $page['in'] && ! array_diff( array_keys( $page['areas'] ), array( '导航', '列表' ) ) ) { $ids['menu'][] = $i; }
@@ -159,6 +168,15 @@ function render_site_links( array $state ): void {
 			if ( null !== $report['home'] ) { echo esc_html( sprintf( '有 %d 页未见首页路径。', count( $ids['unseen'] ) ) ); }
 			echo esc_html( $can_assess ? sprintf( '疑似孤立 %d 页。', count( $ids['orphan'] ) ) : '孤立页暂未判定。' ); ?>
 			菜单和目录也算入口。</p>
+		<?php if ( $paging['added'] ) : ?><p><?php echo esc_html( sprintf( '已合并 %d 个从首页实际链接到的目录分页。', $paging['added'] ) ); ?></p><?php endif; ?>
+		<?php if ( $paging['uncertain'] ) : ?><p><?php echo esc_html( sprintf( '其中 %d 页的缓存时效未确认。路径仅供核对，暂不判定孤立页。', $paging['uncertain'] ) ); ?></p><?php endif; ?>
+		<?php if ( $paging['gaps'] ) : ?>
+			<p role="status">分页尚未查全，暂不判定孤立页。请补查以下入口后刷新结果（最多显示五处）。</p>
+			<?php foreach ( $paging['gaps'] as $url => $reason ) : ?>
+				<p class="llq-coverage-url"><?php echo esc_html( $url . ' · ' . $reason ); ?></p>
+			<?php endforeach; ?>
+		<?php endif; ?>
+		<?php render_link_sampler( public_link_history( true ), ! empty( $paging['gaps'] ), site_links_url( $view ), (string) array_key_first( $paging['gaps'] ) ); ?>
 		<?php if ( ! $report['ready'] ) : ?>
 			<p>要筛出疑似孤立页，请先<a href="<?php echo esc_url( audit_screen_url() ); ?>">完成基础检查</a>，再回来核对已保存的正文入链。</p>
 		<?php endif; ?>
@@ -169,7 +187,7 @@ function render_site_links( array $state ): void {
 		<p>复用已采样的响应，补查其余本站目标。只将 HTTP 404、410 记作死链。</p>
 		<?php if ( $report['queue'] && ! $report['missing'] ) { render_link_health_form( $state, $stored, count( $report['queue'] ) ); } ?>
 		<details class="llq-coverage-help"><summary>范围与限制</summary>
-			<p>同一来源重复指向同一页面只计一次，最多展示 5 个来源。点击次数按本轮最短链接路径估算，不含未扫描的分页、脚本生成的入口。无入链仍需人工确认。noindex、另有规范地址或缺少有效基础索引的页面不列为孤立候选。</p>
+			<p>同一来源重复指向同一页面只计一次，最多展示 5 个来源。点击次数按本轮覆盖结果和近一小时的可用分页样本计算。仅合并能沿真实链接到达的分页，不凭页码推测入口。脚本生成的链接需人工核对。无入链仍需人工确认。noindex、另有规范地址或缺少有效基础索引的页面不列为孤立候选。</p>
 			<p>每页最多解析 1,500 个链接，保留最多 200 个不同目标及约 48 KB 摘要。整轮保留最多 8 MB 链接摘要，最多分析 40,000 条关系，链接检查列出前 500 个异常或未覆盖目标，按顺序补查前 100 个符合条件的地址。排除站外、敏感路径和额外查询参数，不跟随补查跳转。</p>
 			<p>报告随公开检查到期。修正链接后请<a href="<?php echo esc_url( coverage_url() ); ?>">重新采样</a>。补查不会写入 301 规则或修改文章。</p>
 		</details>

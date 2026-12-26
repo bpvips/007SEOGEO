@@ -3,6 +3,9 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/pagination.php';
+require_once __DIR__ . '/link-pagination.php';
+
 /** Resolve visible anchor URLs without fetching them. Strip fragments and tracking values before storage. */
 function site_link_address( string $href, string $base ): string {
 	$href = trim( explode( '#', $href, 2 )[0] );
@@ -19,7 +22,10 @@ function site_link_address( string $href, string $base ): string {
 		}
 		$url = $parts[0] . ( $keep ? '?' . implode( '&', $keep ) : '' );
 	}
-	return coverage_safe_url( $url ) ? $url : '';
+	if ( coverage_safe_url( $url ) ) { return $url; }
+	// Store a single numeric pager as graph evidence. Do not widen GET eligibility.
+	return isset( $parts[1] ) && public_source_url( $url ) && public_paging_parts( $url )
+		&& coverage_safe_url( $parts[0] ) ? $url : '';
 }
 
 /** One compact record per destination, including every observed landmark. No response bodies retained. */
@@ -106,12 +112,17 @@ function site_link_path_key( string $key ): string {
 
 function site_link_report( array $state ): array {
 	$rows = $aliases = $requests = $nodes = $adjacent = $targets = $queue = array();
+	$records = public_link_history();
+	$pagers = array();
 	$home = null;
 	$limited = $unverified = $edges = $missing = 0;
 	$reads = array( 'uncertain' => 0, 'failed' => 0, 'skipped' => 0, 'verified' => 0 );
 	foreach ( site_link_rows( $state ) as $id => $row ) {
-		$rows[$id] = array_intersect_key( $row, array_flip( array( 'url', 'final', 'object', 'label', 'home', 'noindex', 'alternate', 'time', 'fresh' ) ) );
+		$rows[$id] = array_intersect_key( $row, array_flip( array( 'url', 'final', 'object', 'label', 'home', 'noindex', 'alternate', 'time', 'fresh', 'cache_state' ) ) );
 		if ( isset( $row['title'] ) ) { $rows[$id]['title'] = mb_substr( $row['title']['value'], 0, 120 ) ?: $row['label']; }
+		if ( ! empty( $row['fresh'] ) ) {
+			$rows[$id]['copy'] = array_filter( array( 'title' => $row['title']['key'] ?? '', 'description' => $row['description']['key'] ?? '' ) );
+		}
 		++$reads[public_read_state( $row )];
 		if ( ! $row['fresh'] ) { ++$unverified; }
 		if ( $row['url'] ) { $requests[inspection_canonical_key( $row['url'], '' )] = array( $row['first_code'] ?? $row['code'], $row['time'] ); }
@@ -144,10 +155,17 @@ function site_link_report( array $state ): array {
 		if ( ! empty( $sample['limited'] ) ) { ++$limited; }
 		$seen = array();
 		$map = site_link_map_hint( $nodes[$id] );
+		$from = public_paging_parts( $row['final'] );
 		foreach ( $links as $url => $link ) {
 			if ( ++$edges > 40000 ) { ++$limited; break 2; }
 			$key = inspection_canonical_key( $url, '' );
-			$to = $finals[$key] ?? $aliases[audit_link_key( $url, $row['final'] )] ?? null;
+			$hash = audit_link_key( $url, $row['final'] );
+			$to = $finals[$key] ?? $aliases[$hash] ?? null;
+			if ( null === $to && public_forward_page( $from, $url ) ) {
+				site_paging_hint( $pagers, $id, $from, $url, $link['text'] );
+				// Missing pagers are sampled through the explicit, serial listing control.
+				if ( ! isset( $requests[$key] ) ) { ++$nodes[$id]['out']; continue; }
+			}
 			if ( $to === $id ) { continue; }
 			$evidence = array( 'source' => $id, 'text' => $link['text'], 'areas' => $link['areas'] );
 			if ( null !== $to ) {
@@ -178,6 +196,7 @@ function site_link_report( array $state ): array {
 			if ( count( $targets[$key]['sources'] ) < 5 ) { $targets[$key]['sources'][] = $evidence; }
 		}
 	}
+	$paging = site_merge_pagers( $home, $nodes, $adjacent, $aliases, $records, $pagers, $edges, $limited );
 	$parents = array();
 	$depths = null === $home ? array() : site_link_depths( $adjacent, $home, $parents );
 	$audit = audit_state();
@@ -202,10 +221,10 @@ function site_link_report( array $state ): array {
 		$node['indexed'] = $post && isset( $saved[$post] ) && $id !== $home && $post !== $posts_page;
 		$node['body_in'] = $node['indexed'] && ! isset( $orphans[$post] );
 		$node['candidate'] = null !== $home && $node['indexed'] && isset( $orphans[$post] ) && ! $node['in'] && $id !== $home
-			&& ! $node['noindex'] && ! $node['alternate'] && ! $missing && ! $state['notes'] && ! $limited;
+			&& ! $node['noindex'] && ! $node['alternate'] && ! $missing && ! $state['notes'] && ! $limited && ! $paging['incomplete'];
 	}
 	unset( $node );
-	return compact( 'nodes', 'targets', 'queue', 'limited', 'missing', 'unverified', 'reads', 'home', 'ready' );
+	return compact( 'nodes', 'targets', 'queue', 'limited', 'missing', 'unverified', 'reads', 'home', 'ready', 'paging' );
 }
 
 function link_health_state( array $state ): array {

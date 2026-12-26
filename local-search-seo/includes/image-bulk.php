@@ -3,15 +3,45 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Yield only editable body images, keeping all original occurrence numbers.
+ * Artwork inside controls is reviewed in its component, including when a stale
+ * bulk preview tries to address the thumbnail by its old ordinal.
+ */
+function image_bulk_nodes( \WP_HTML_Tag_Processor $tags ): \Generator {
+	$index = 0;
+	$container = '';
+	$depth = 0;
+	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+		$name = $tags->get_tag();
+		if ( $tags->is_tag_closer() ) {
+			if ( $container === $name && 0 === --$depth ) { $container = ''; }
+			continue;
+		}
+		if ( 'IMG' === $name ) { ++$index; }
+		if ( $container ) {
+			if ( $container === $name ) { ++$depth; }
+			continue;
+		}
+		if ( 'BUTTON' === $name || in_array( strtolower( (string) $tags->get_attribute( 'role' ) ), array( 'button', 'link', 'tab', 'option', 'menuitem' ), true )
+			|| ( 'A' === $name && ( $tags->get_attribute( 'aria-label' ) || $tags->get_attribute( 'aria-labelledby' ) || $tags->get_attribute( 'title' ) ) ) ) {
+			if ( ! in_array( $name, array( 'IMG', 'INPUT', 'BR', 'HR', 'AREA', 'LINK', 'SOURCE', 'WBR' ), true ) ) {
+				$container = $name;
+				$depth = 1;
+			}
+			continue;
+		}
+		if ( 'IMG' === $name && null === $tags->get_attribute( 'alt' ) ) { yield $index; }
+	}
+}
+
 /** Work on saved HTML occurrences. Keep explicit empty alt attributes and media metadata intact. */
 function image_bulk_list( string $html, bool $with_preview = false ): array {
 	$tags = new \WP_HTML_Tag_Processor( $html );
 	$images = array();
-	$index = 0;
-	while ( $tags->next_tag( 'img' ) ) {
-		++$index;
+	foreach ( image_bulk_nodes( $tags ) as $index ) {
 		$src = $tags->get_attribute( 'src' );
-		if ( null !== $tags->get_attribute( 'alt' ) || ! is_string( $src ) || '' === trim( $src ) ) { continue; }
+		if ( ! is_string( $src ) || '' === trim( $src ) ) { continue; }
 		$path = wp_parse_url( $src, PHP_URL_PATH );
 		$label = is_string( $path ) && ! preg_match( '/^data:/i', $src ) ? mb_substr( rawurldecode( basename( $path ) ), 0, 120 ) : '内嵌图片';
 		$images[$index] = $label;
@@ -27,12 +57,10 @@ function image_bulk_list( string $html, bool $with_preview = false ): array {
 /** Record only exact inserted byte ranges, so rollback restores even unusual whitespace. */
 function image_bulk_patch( string $html, array $updates ): array {
 	$tags = new \WP_HTML_Tag_Processor( $html );
-	$index = 0;
 	$ranges = array();
-	while ( $tags->next_tag( 'img' ) ) {
-		++$index;
+	foreach ( image_bulk_nodes( $tags ) as $index ) {
 		if ( ! isset( $updates[$index] ) ) { continue; }
-		if ( null !== $tags->get_attribute( 'alt' ) || ! $tags->set_attribute( 'alt', $updates[$index] ) ) { return array(); }
+		if ( ! $tags->set_attribute( 'alt', $updates[$index] ) ) { return array(); }
 		$next = $tags->get_updated_html();
 		$length = strlen( $next ) - strlen( $html );
 		$start = 0;
@@ -145,7 +173,7 @@ function render_image_bulk( string $selection ): void {
 		$next = count( $ids ) > 10;
 		$ids = array_slice( $ids, 0, 10 );
 	}
-	echo '<section class="llq-panel"><h2>补充正文图片说明</h2><p>仅补缺少 Alt 属性的正文图片，留空跳过。每批最多 20 张，不改媒体库。</p>';
+	echo '<section class="llq-panel"><h2>补充正文图片说明</h2><p>仅补缺少 Alt 属性的正文图片，留空跳过。已有空 Alt、按钮内的缩略图与已命名链接请在原组件核对。每批最多 20 张，不改媒体库。</p>';
 	maintenance_form( 'image_preview' );
 	$offset = 0;
 	$shown = 0;

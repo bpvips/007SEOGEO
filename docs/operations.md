@@ -2,12 +2,13 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.10.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.11.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## Find the right record
 
 | Question | WordPress screen | Scope and retention |
 | --- | --- | --- |
+| Sharing batches | 公开页面复检 → 批量核对分享标签 | 30 minutes to resume. Up to five undo batches per administrator per site. Changed grants are skipped. |
 | What did the visitor receive? | SEO 优化 → 公开页面复检 | The current administrator's latest sample group, cached for one hour. Rechecking updates it. |
 | Which URLs were sampled? | 网站检查 → 公开网址检查 | One hour from the start of the run. Pausing does not reset the clock. Restarting or moving to another segment replaces the report. |
 | Which sitemap responded? | 系统设置 → 站点地图 | A separate one-hour diagnostic record. Check both the index and the sampled child maps. |

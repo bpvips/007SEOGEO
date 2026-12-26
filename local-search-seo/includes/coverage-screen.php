@@ -118,8 +118,14 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 		<div>
 			<?php echo wp_kses_post( workspace_status( coverage_priority_labels()[$level] ) ); ?>
 			<?php if ( 'uncertain' === $read ) : ?><small>已读取 · 时效未验证</small>
-			<?php elseif ( in_array( $read, array( 'failed', 'skipped' ), true ) ) : ?><p><?php echo esc_html( $row['note'] ?: public_read_label( $read ) ); ?></p><?php endif; ?>
+			<?php elseif ( empty( $row['retired_http'] ) && in_array( $read, array( 'failed', 'skipped' ), true ) ) : ?><p><?php echo esc_html( $row['note'] ?: public_read_label( $read ) ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['description_advice'] ) ) : ?><p><?php echo esc_html( $row['description_advice'] ); ?></p><?php endif; ?>
+			<?php if ( ! empty( $row['map_excluded'] ) ) : ?><p><?php echo esc_html( $row['map_excluded'] ); ?></p><?php endif; ?>
+			<?php if ( ! empty( $row['broken_sources'] ) ) : ?>
+				<details><summary>本轮仍有页面引用失效地址</summary>
+				<?php foreach ( $row['broken_sources'] as $source ) : ?><div class="llq-coverage-url"><?php echo esc_html( $source ); ?></div><?php endforeach; ?>
+				<a href="<?php echo esc_url( site_links_url() ); ?>">查看内链与死链</a></details>
+			<?php endif; ?>
 			<?php if ( $tip ) : ?><p><?php echo esc_html( $tip ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['noindex'] ) ) : ?><p>公开响应含 noindex，未计入重复组。</p><?php endif; ?>
 			<?php foreach ( $row['errors'] ?? array() as $issue ) : ?><p><?php echo esc_html( $issue ); ?></p><?php endforeach; ?>
@@ -175,11 +181,13 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 
 function render_coverage_results( array $state ): void {
 	list( $rows, $groups, $distinct ) = coverage_report( $state );
+	$image_summary = image_coverage_enrich( $rows );
+	coverage_map_evidence( $rows, $state );
 	$confirmed = count( array_filter( array_column( $groups, 'confirmed' ) ) );
 	if ( count( $rows ) !== $state['cursor'] ) { workspace_message( '部分样本已失效，当前结果不完整。请重新开始。', 'warning' ); }
 	$levels = coverage_priority_labels();
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
-	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_review' => '图片说明或尺寸' );
+	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
 	$view = query_value( 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';
@@ -194,9 +202,14 @@ function render_coverage_results( array $state ): void {
 		if ( ! empty( $row['groups'] ) ) { $ids['duplicates'][] = $id; }
 		if ( ! empty( $row['errors'] ) ) { $ids['issues'][] = $id; }
 		$read = public_read_state( $row );
-		$ids['failed' === $read ? 'unknown' : $read][] = $id;
+		if ( empty( $row['retired_http'] ) ) { $ids['failed' === $read ? 'unknown' : $read][] = $id; }
 		$ids[coverage_priority( $row )][] = $id;
 		if ( ! empty( $row['images']['missing'] ) ) { $ids['missing_alt'][] = $id; }
+		if ( ! empty( $row['image_map']['gap'] ) ) { $ids['image_gaps'][] = $id; }
+		if ( ! empty( $row['images']['unnamed_controls'] ) ) { $ids['image_controls'][] = $id; }
+		if ( ! empty( $row['map_excluded'] ) ) { $ids['map_excluded'][] = $id; }
+		if ( ! empty( $row['retired_http'] ) ) { $ids['retired_http'][] = $id; }
+		if ( ! empty( $row['broken_sources'] ) ) { $ids['broken_links'][] = $id; }
 		if ( ! empty( $row['images']['empty'] ) ) { $ids['empty_alt'][] = $id; }
 		if ( ! empty( $row['images']['size'] ) || ! empty( $row['images']['filename'] ) ) { $ids['image_review'][] = $id; }
 	}
@@ -226,6 +239,7 @@ function render_coverage_results( array $state ): void {
 			<h2><?php echo esc_html( sprintf( '检查结果 · %d 个不同的落地网址', $distinct ) ); ?></h2>
 			<span><?php echo esc_html( sprintf( '实测重复 %d 组 · 疑似重复 %d 组', $confirmed, count( $groups ) - $confirmed ) ); ?></span>
 		</div>
+		<?php render_image_coverage_summary( $image_summary ); ?>
 		<div class="llq-readout">
 			<strong>已读取 <?php echo (int) ( count( $ids['verified'] ) + count( $ids['uncertain'] ) ); ?> 项</strong>
 			<nav class="llq-coverage-filters" aria-label="读取结果">
@@ -322,7 +336,7 @@ function render_coverage_screen(): void {
 			</form>
 			<?php if ( $state ) : ?><small>本轮报告保留至 <?php echo esc_html( wp_date( 'm-d H:i', $state['expires'] ) ); ?>，重新开始会替换报告。</small><?php endif; ?>
 			<details class="llq-coverage-help"><summary>检查范围与报告时效</summary>
-				<p>按 WordPress 注册的公开类型列出首页、内容、类型目录和非空分类与标签。排除草稿、私密、密码保护和构建器模板。不遍历分页、搜索、作者页及未注册的自定义路由。含 noindex 的响应不参与重名比较。</p>
+				<p>按 WordPress 注册的公开类型列出首页、内容、类型目录和非空分类与标签。排除草稿、私密、密码保护和构建器模板。分页入口可在内链分析中补查。这里不遍历搜索、作者页及未注册的路由。含 noindex 的响应不参与重名比较。</p>
 				<p>每批最多 2 项，离开页面即暂停。单轮最多 2,000 项正文和 1,000 个分类或标签，另计首页与类型目录。样本仅反映检查时的输出，报告自开始起保留一小时，重新开始会替换个人报告。</p>
 			</details>
 			<?php foreach ( $state['notes'] ?? array() as $note ) { workspace_message( $note, 'warning' ); } ?>

@@ -1,0 +1,73 @@
+=== 007SEOGEO ===
+Contributors: bangboke
+Tags: seo, structured data, sitemaps, internal links, geo
+Requires at least: 6.8
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: {version}
+License: GPLv3
+License URI: https://www.gnu.org/licenses/gpl-3.0.html
+
+Compare saved SEO settings with public HTML, review internal links, and check whether published answers include supporting sources.
+
+== Description ==
+
+007SEOGEO helps editors investigate differences between what they saved and what visitors actually receive. The administration interface is primarily in Simplified Chinese. This directory build uses the WordPress plugin update system.
+
+= What can I check? =
+
+* Scan published posts, pages and public content types in batches. Review duplicate titles, missing descriptions, heading order and image alt attributes.
+* Compare the saved preview with anonymous responses from your own site. Inspect the actual title, description, canonical, robots directives, HTTP headers and JSON-LD. Review which component is expected to supply each field.
+* Check rendered links from templates and product listings separately from links in saved post content. Public checks do not execute JavaScript.
+* Inspect XML sitemap entries and exclude selected items from core post and taxonomy sitemaps without changing the indexing settings of those pages.
+* Preview bulk metadata changes and undo eligible fields. Later manual edits are preserved.
+* Review product facts and sources for generative engine optimization (GEO). Prepare up to three questions and answers per page and preview changes before inserting them into the post. Check the published result separately.
+
+The plugin does not require a paid service or an AI account. It does not measure search rankings or guarantee indexing or citations.
+
+= Data and requests =
+
+Local analysis uses the site's own content. Public checks make anonymous requests to the site's public URLs. Completing an administrator-started scan can trigger a sample of up to three pages while the report is open. A hosting provider or CDN may process these requests. An uncertain cache status does not confirm that a change has taken effect. Public checks require cURL, a public IPv4 address and a supported HTTP or HTTPS port. Local checks can still run when public access is unavailable.
+
+The site database stores settings, SEO fields, audit findings, link indexes, drafts, redirect rules and change history. Optional 404 logging records paths, counts and last-seen times. Review your privacy obligations before enabling it. Data is retained on uninstall by default. Administrators can choose cleanup before uninstalling. Published post content, including inserted answers, is preserved.
+
+== Installation ==
+
+1. Back up your database and files. Install the plugin and activate it in the Plugins screen. Use only one copy.
+2. Open the plugin overview and review which component supplies each SEO field, especially if your theme or another plugin already prints search metadata.
+3. Start a site check. Review the results and run a public check on a representative page before changing settings.
+4. For full HTML analysis, enable the PHP DOM and mbstring extensions. For a rollback, restore the previous plugin files and, if necessary, the matching database backup.
+
+== Frequently Asked Questions ==
+
+= Why does a page pass locally but still have two descriptions? =
+
+A theme or another plugin may also print a description. Check the public HTML, review the evidence and assign one component to the field. A check does not change the output owner.
+
+= Does the plugin send content to an AI service? =
+
+No. The checks and answer templates run locally. Public inspection reads pages on the same site.
+
+== Credits ==
+
+The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php adapts parts of Slim SEO 4.11.7, copyright (C) 2010-2025 Tran Ngoc Tuan Anh, under GPLv3. [Upstream source](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags). This is an independent derivative work. The full license is in LICENSE.txt.
+
+== Changelog ==
+
+= 1.11.0 =
+* Include observed links from paginated listings in path analysis. Allow administrators to preview and confirm a primary listing before changing pagination metadata.
+* Compare sampled pages and images with image sitemaps. Separate sitemap exclusions from broken links and distinguish intentionally empty alt text on labelled controls.
+* Check sharing metadata in small sequential requests for up to 30 pages. Preview changes and undo eligible fields.
+
+= 1.10.0 =
+* Improved admin input validation, database queries and author information.
+* Prepared the directory distribution without a third-party updater.
+
+= 1.9.9.2 =
+* Reduced peak memory during scans and improved checks for skipped heading levels in saved and rendered content.
+
+= 1.9.9.1 =
+* Clarified cache status and added checks for short descriptions supplied by external components.
+
+= 1.9.9 =
+* Separated public output evidence from saved settings and editorial suggestions. Added controls for core sitemap exclusions.

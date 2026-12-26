@@ -4,6 +4,23 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.11.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.11.0) · 2026-12-27
+
+本版重点修复动态目录里“能点进去，却被提示没有访问路径”的问题。
+
+- **内链路径**会在近一小时的可用样本中沿实际链接追踪第 2、3 页。分页样本不完整时，暂停孤立页判定。
+- **目录分页**会核对标题、描述、规范网址、og:url 和网页结构化数据。默认仅检查。确认唯一主列表、分页参数和真实总页数后，才会调整本站负责的字段。
+- **图片地图**对照公开页面和 XML。单独显示已排除、未确认和完整子地图中未列出的页面。
+- **失效链接**保留 404、410 响应，区分地图排除和仍有引用的链接。
+- **分享标签**每批可选 1–30 页，逐页预览和复检，支持暂停、继续与撤回。已有第三方输出会跳过。
+- **图片说明**区分缺少 Alt、明确留空及带操作名称的图库缩略图。保留带链接的正文图片。
+
+升级前备份数据库和插件文件。选择 007SEOGEO-1.11.0.zip，升级后重新运行公开网址检查及站点地图检测。目录分页和分享批次均需管理员确认。
+
+**English.** Internal paths can include observed pagination links. Optional rules align metadata on confirmed dynamic listings. Compare sampled pages with image sitemaps, distinguish excluded URLs from broken links, review up to 30 pages of sharing tags in sequence, and distinguish empty control thumbnails from missing alt attributes.
+
+[本版验证与限制 / Validation and limits](docs/development.md#checks-111)
+
 ## [1.10.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.10.0) · 2026-12-26
 
 作者「凌凌漆」在 WordPress 插件列表中链接至 https://bpvips.com/ 。保留现有插件目录和数据。

@@ -79,9 +79,12 @@ function lifecycle_uninstall_site(): void {
 	};
 	// A just-deactivated plugin can still have its audit hooks loaded in this request.
 	delete_metadata( 'user', 0, '_llq_public_pending_' . get_current_blog_id(), '', true );
+	delete_metadata( 'user', 0, '_llq_share_history_' . get_current_blog_id(), '', true );
 	delete_option( 'llq_map_exclusions' );
 	delete_option( 'llq_outline_first_run' );
 	delete_option( 'llq_audit_probe_lock' );
+	delete_option( 'llq_share_batch_lock' );
+	delete_option( 'llq_listing_rules' );
 	delete_option( 'local_search_seo_audit_schema' );
 	$check();
 	foreach ( array( 'local_search_seo_audit_state', 'local_search_seo_audit_rows', 'local_search_seo_links',

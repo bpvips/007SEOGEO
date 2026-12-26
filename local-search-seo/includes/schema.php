@@ -241,8 +241,9 @@ function schema_output( int $id ): void {
 	}
 	if ( empty( $settings['schema'] ) || ! owns_output( 'schema', $id ) ) { return; }
 	$url = current_output_canonical( $id, $settings );
-	if ( ! $url || ! same_url( $url, $id ? get_permalink( $id ) : home_url( '/' ) ) ) { return; }
-	$json = schema_json( schema_graph( $id, $url, is_front_page() ) );
+	$listing = current_listing( $id );
+	if ( ! $url || ! same_url( $url, $listing['url'] ?? ( $id ? get_permalink( $id ) : home_url( '/' ) ) ) ) { return; }
+	$json = schema_json( $listing ? listing_graph( $listing ) : schema_graph( $id, $url, is_front_page() ) );
 	if ( $json ) {
 		wp_print_inline_script_tag( $json, array( 'type' => 'application/ld+json', 'data-llq-output' => 'schema' ) );
 	}

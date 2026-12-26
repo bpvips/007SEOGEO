@@ -69,7 +69,7 @@ function render_inspection(): void {
 		</div>
 		<?php render_multiple_seo_notice(); ?>
 		<?php render_inspection_form(); ?>
-		<?php render_share_group( $items ); ?>
+		<?php render_share_group( $items ); render_share_batch(); ?>
 		<?php if ( query_has_marker( 'share_result' ) ) { render_share_result(); } ?>
 		<?php if ( query_has_marker( 'share_done' ) ) { workspace_message( '分享设置已更新。请核对最新公开响应与缓存状态。', 'success' ); } ?>
 		<?php if ( query_has_marker( 'restored' ) ) : ?>
@@ -221,6 +221,9 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 					<?php if ( isset( $item['http_status'] ) ) : ?><span>HTTP <?php echo esc_html( $item['http_status'] ); ?></span><?php endif; ?>
 				</p>
 			</header>
+			<?php if ( ! empty( $item['requested_url'] ) && ( $map_label = map_exclusion_label( $item['requested_url'] ) ) ) : ?>
+				<p><?php echo esc_html( $map_label ); ?>。排除不改变 HTTP 状态，是否存在失效引用请查看内链与死链报告。</p>
+			<?php endif; ?>
 			<?php render_index_review( $item ); ?>
 			<?php if ( $historic ) : ?>
 				<details class="llq-unverified-data"><summary><?php echo ! empty( $item['needs_recheck'] ) ? '查看修改前的采样证据' : '查看本次请求和技术细节'; ?></summary>

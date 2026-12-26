@@ -1,0 +1,15 @@
+.llq-inspection .llq-share-batch { padding: var(--llq-4); overflow-wrap: anywhere; }
+.llq-share-batch summary { cursor: pointer; }
+.llq-share-batch > summary { font-size: 15px; font-weight: 600; }
+.llq-share-batch [hidden] { display: none !important; }
+.llq-share-batch .llq-batch-actions,
+.llq-share-batch [data-history] p { display: flex; align-items: center; flex-wrap: wrap; gap: var(--llq-2); margin-top: var(--llq-3); }
+.llq-share-batch [role="status"] { color: var(--llq-muted); }
+.llq-share-batch [data-rows] > div { display: grid; grid-template-columns: minmax(140px,1fr) minmax(0,2fr); align-items: baseline; gap: var(--llq-2) var(--llq-4); border-top: 1px solid var(--llq-divider); padding: var(--llq-3) 0; }
+.llq-share-batch [data-history]:not(:empty) { border-top: 1px solid var(--llq-divider); margin-top: var(--llq-3); padding-top: var(--llq-3); }
+.llq-share-batch [data-rows] details { background: var(--llq-wash); padding: var(--llq-2); }
+.llq-share-batch [data-rows] details p { margin: var(--llq-2) 0; }
+@media (max-width:782px) {
+	.llq-share-batch [data-rows] > div { grid-template-columns: minmax(0,1fr); }
+	.llq-share-batch [data-rows] label { padding: var(--llq-2) 0; }
+}

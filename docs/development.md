@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.10.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.11.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.10.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.11.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.10.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.10.0.zip
+python tests/build-release.py 007SEOGEO-1.11.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.11.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,17 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-111"></a>
+
+## 1.11.0 验证与限制 · Validation and limits
+
+- PHP 7.4.33 / 8.3.30 · Run python tests/verify.py and php tests/seo197-boundary.php. The suite includes 100 pagination, 25 image and 47 sharing batch assertions. Run php tests/image-probes.php with a path to WordPress core to include three additional HTML API tests. WordPress 6.8.3 and 7.1.4 source trees were used for the parser checks.
+- WordPress 7.1.4 / PHP 8.3.30 · Isolated SQLite site with a test listing, Twenty Twenty-Five and the Linglingqi theme. Compared 18 anonymous HTTP responses across the two themes, including opt-in, page range, filters, field delegation and removal. Tested admin hooks, permissions, nonce and stale preview handling. The sharing probes use controlled HTTP fixtures. The real AJAX smoke test used an inaccessible loopback target to check safe failure. No customer sites were changed.
+- Plugin Check 2.2.0 / WP-CLI 3.0.1 · WordPress 7.1.4, PHP 8.3.30. All 36 registered stable checks, including runtime checks. Directory ZIP in new and update modes returned no findings. GitHub ZIP in update mode produced only plugin_updater_detected for the intentional Update URI. The 133 existing inline PHPCS exceptions remain. See the [prior review](plugin-check-1.10.0.md). Tool results do not imply directory approval.
+- The directory build uses tests/wordpress-org-readme.txt and the 007SEOGEO display name. The shared plugin directory remains local-search-seo. The GitHub build includes the self-hosted updater. Install only one build.
+
+本版仅在管理员确认或站点集成明确提供主列表规则后调整动态分页。通过 local_search_seo_pagination_keys 扩展数字参数名仅供识别。local_search_seo_listing_rule 接收规则数组、内容编号和参数名，需要 primary=true、匹配的 key 和整数 total。不要直接把请求值当总页数。内链报告仅沿实测链接合并分页。无法读取的子图不产生缺失结论。
 
 ## 1.9.9.2 扫描回归 · Scan regression
 

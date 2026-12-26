@@ -35,12 +35,15 @@ def directory_files(files):
         raise ValueError("GitHub bootstrap changed. Review the WordPress.org build.")
     main = main.replace(block, "").replace(uri, "")
 
-    readme = files[README].decode("utf-8")
-    notice = re.compile(r"^= 更新与回退 =(\r?\n)(?:(?!^=).)*?(?=^升级前备份数据库)", re.M | re.S)
-    matches = list(notice.finditer(readme))
-    if len(matches) != 1 or "api.github.com" not in matches[0][0]:
-        raise ValueError("Missing GitHub-specific update section in readme.txt")
-    readme = notice.sub(r"= 更新与回退 =\1此安装包仅使用 WordPress 内置的目录更新机制。\1\1", readme)
+    main = main.replace(" * Plugin Name: " + header(main, "Plugin Name"), " * Plugin Name: 007SEOGEO")
+    description = ("Compare saved SEO settings with public HTML, audit links and structured data, "
+                   "and review answers and their sources.")
+    main = main.replace(" * Description: " + header(main, "Description"), " * Description: " + description)
+    version = header(main, "Version")
+    template = Path(__file__).with_name("wordpress-org-readme.txt").read_text(encoding="utf-8")
+    readme = template.replace("Stable tag: {version}", f"Stable tag: {version}")
+    if header(readme, "Stable tag") != version or f"= {version} =" not in readme:
+        raise ValueError("Review the WordPress.org release notes")
 
     result = files.copy()
     del result[UPDATER]

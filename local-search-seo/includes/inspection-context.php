@@ -63,6 +63,22 @@ function inspection_url_term( array $vars ) {
 function inspection_context_for_url( string $url ): array {
 	$unknown = inspection_context( 'unknown', '对象未知或不支持' );
 	if ( ! inspection_scope( $url ) ) { return inspection_context( 'unknown', '站外或不受支持的 URL' ); }
+	// Map a confirmed secondary listing back to its page for previews only.
+	$paging = public_paging_parts( $url );
+	if ( ( $paging[2] ?? 1 ) > 1 && ! in_array( $paging[1], array( '/', 'page', 'paged' ), true ) ) {
+		$base = explode( '?', $url, 2 )[0];
+		$main = inspection_context_for_url( $base );
+		$id = (int) ( $main['content_id'] ?? 0 );
+		$listing = $id ? listing_for_url( $id, $url ) : array();
+		if ( $listing ) {
+			$main['label'] .= ' · 目录第 ' . $listing['number'] . ' 页';
+			$main['paged'] = $listing['number'];
+			$main['listing'] = $listing;
+			$main['key'] .= ':page:' . $listing['number'];
+			return $main;
+		}
+		return inspection_context( 'unknown', '目录分页 · 未确认主列表' ) + array( 'paged' => $paging[2] );
+	}
 	$rules = (array) get_option( 'rewrite_rules', array() );
 	$vars = inspection_url_query( $url, $rules );
 	$paged = (int) ( $vars['paged'] ?? 1 );

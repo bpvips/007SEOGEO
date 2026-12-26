@@ -148,6 +148,8 @@ function coverage_sample( array $entry, float $deadline ): array {
 		return $row;
 	}
 	$row['url'] = $url;
+	$row['map_context'] = array_intersect_key( $context, array_flip( array( 'object_id', 'content_id', 'taxonomy' ) ) );
+	if ( ! empty( $context['content_id'] ) ) { $row['map_context']['type'] = get_post_type( $context['content_id'] ); }
 	$fetch = inspection_fetch( $url, $deadline, false, true );
 	$row['note'] = $fetch['note'];
 	$row['chain'] = $fetch['chain'];
@@ -168,11 +170,12 @@ function coverage_sample( array $entry, float $deadline ): array {
 		return $row;
 	}
 	$row['fresh'] = '已验证' === $fetch['status'];
-	$row['images'] = public_image_report( $document );
+	$row['images'] = public_image_report( $document, $final );
+	$row['images']['eligibility'] = image_coverage_context( $context );
 	// Use server-rendered anchors, including catalog grids and recommendations.
 	// Keep only the transient sample here, not a second copy in coverage blocks.
-	$row['public_links'] = public_link_sample( $document, $final, $context, $row['fresh'] );
-	$row['public_checks'] = public_content_report( $document, $fields, $final, $context )['checks'];
+	$row['public_links'] = public_link_sample( $document, $final, $context, $row['fresh'], $fields, $fetch['cache_state'] ?? '' );
+	$row['public_checks'] = public_content_report( $document, $fields, $final, $context, $row['images'] )['checks'];
 	$row['cache_state'] = $fetch['cache_state'] ?? 'unknown';
 	foreach ( $row['public_checks'] as $check ) {
 		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }

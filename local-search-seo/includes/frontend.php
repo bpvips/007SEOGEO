@@ -9,6 +9,7 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/pagination.php';
 require_once __DIR__ . '/share-cards.php';
 
 function register_frontend() {
@@ -44,14 +45,17 @@ function setup_frontend_request() {
 	if ( ! empty( social_profile( $id )['noimageindex'] ) && owns_output( 'robots', $id ) ) {
 		add_filter( 'wp_robots', __NAMESPACE__ . '\\social_robots', 99 );
 	}
+	$listing = current_listing( $id );
 	if ( owns_output( 'title', $id ) ) {
-		add_filter( 'document_title_parts', static function ( $parts ) use ( $id ) {
+		add_filter( 'document_title_parts', static function ( $parts ) use ( $id, $listing ) {
+			if ( empty( $parts['page'] ) && listing_suffix( $listing ) ) { $parts['page'] = listing_suffix( $listing ); }
 			return customize_title_parts( $id, $parts );
 		} );
 	}
 	// The theme and catalog both honor this field-specific filter. Keep their fallback
 	// when no local value will be printed. Do not disable their other SEO hooks.
 	$description = owns_output( 'description', $id ) ? trim( (string) resolve_description( $id ) ) : '';
+	if ( $listing && owns_output( 'description', $id ) ) { $description = listing_description( $description, $listing ); }
 	if ( '' !== $description ) {
 		add_filter( 'llq_theme_description_meta_tag', '__return_false', 99 );
 	}
@@ -123,8 +127,8 @@ function customize_title_parts( $id, $parts, bool $ignore_post_override = false,
 	return $parts;
 }
 
-/** 返回第 1 页标题的纯文本，供编辑器预览。 */
-function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_title = null, array $draft = array() ) {
+/** 返回标题的纯文本，默认预览第 1 页。 */
+function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_title = null, array $draft = array(), string $page_label = '' ) {
 	$id   = (int) $id;
 	$name = get_bloginfo( 'name', 'display' );
 	if ( is_homepage_id( $id ) ) {
@@ -132,6 +136,7 @@ function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_
 	} else {
 		$parts = array( 'title' => $draft_title ?? get_post_field( 'post_title', $id, 'raw' ), 'site' => $name );
 	}
+	if ( '' !== $page_label ) { $parts['page'] = $page_label; }
 	$parts = customize_title_parts( $id, $parts, $ignore_post_override, $draft );
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 复用 WordPress 核心标题分隔符过滤器。
 	$sep   = apply_filters( 'document_title_separator', '-' );
@@ -187,6 +192,8 @@ function resolve_canonical( $id, $current_request = false ) {
 	}
 
 	global $wp_rewrite;
+	$listing = current_listing( $id );
+	if ( $listing ) { return $listing['url']; }
 	if ( is_home() ) {
 		$page_number = (int) get_query_var( 'paged', 0 );
 		if ( $page_number < 2 ) {

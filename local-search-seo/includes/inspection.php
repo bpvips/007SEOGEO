@@ -365,6 +365,16 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 		else { $context = inspection_context( 'unknown', '对象未知或未验证' ); }
 		$content_id = $context['content_id'];
 		$preview = null === $content_id ? term_inspection_preview( $context ) : inspection_content_preview( $content_id, $config );
+		if ( ! empty( $context['listing'] ) ) {
+			$listing = $context['listing'];
+			$preview['canonical'] = $listing['url'];
+			if ( listing_suffix( $listing ) ) { $preview['title'] = resolve_title( $content_id, false, null, array(), listing_suffix( $listing ) ); }
+			$preview['description'] = listing_description( $preview['description'], $listing );
+			$preview['schema'] = empty( $config['schema'] ) ? '' : schema_json( listing_graph( $listing ) );
+			foreach ( output_fields() as $field ) {
+				$fetched['owners'][$field] = output_responsibility( $field, $content_id, $config )['owner'];
+			}
+		}
 		if ( ! empty( $context['taxonomy'] ) ) {
 			foreach ( array_keys( $preview ) as $field ) {
 				$fetched['owners'][$field] = term_owns_output( $field, $context['taxonomy'] ) ? 'local' : 'external';
@@ -388,7 +398,7 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 			}
 			if ( $document instanceof \DOMXPath && $fields ) {
 				$fetched['observed_html'] = true;
-				$fetched['link_sample'] = public_link_sample( $document, $final, $context, '已验证' === $fetched['status'] );
+				$fetched['link_sample'] = public_link_sample( $document, $final, $context, '已验证' === $fetched['status'], $fields, $fetched['cache_state'] ?? '' );
 				$fetched['schema_checks'] = array_values( array_unique( array_merge( $fetched['schema_checks'], inspection_schema_advice( $fields, $preview, $context ) ) ) );
 				$fetched['schema_help'] = public_schema_help( $fields, $context, $config );
 				$parameters = array();

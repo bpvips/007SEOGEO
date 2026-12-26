@@ -69,7 +69,7 @@ function clear_image_map_cache(): void {
 }
 
 function image_map_register_hooks(): void {
-	foreach ( array( 'llq_image_map', 'llq_output_settings', 'llq_site_profile' ) as $option ) {
+	foreach ( array( 'llq_image_map', 'llq_output_settings', 'llq_site_profile', 'llq_map_exclusions' ) as $option ) {
 		add_action( 'update_option_' . $option, __NAMESPACE__ . '\\clear_image_map_cache' );
 	}
 	add_action( 'wp_sitemaps_init', __NAMESPACE__ . '\register_image_map', 20 );
@@ -96,6 +96,17 @@ function render_image_map_settings(): void {
 		echo '<p>图片地图未能注册，请检查地图组件。</p>';
 	}
 	echo '<p>仅列出公开页面及可核对的本站媒体库图片。不会创建附件详情页。各页可在「分享与图片」单独排除。</p>';
+	if ( $on && $provider instanceof Image_Provider ) {
+		$report = (array) get_transient( 'llq_sitemap_' . get_current_user_id() );
+		$sample = (array) ( $report['image_map'] ?? array() );
+		$recent = ( $report['time'] ?? 0 ) > time() - HOUR_IN_SECONDS && ( $report['scope'] ?? array() ) === get_option( 'llq_map_exclusions', array() );
+		if ( $recent && ! empty( $sample['total'] ) ) {
+			echo '<p>' . esc_html( sprintf( '本次完整读取 %d / %d 份本站图片子地图。', $sample['sampled'], $sample['total'] ) ) . '</p>';
+		} else {
+			echo '<p>请先检测地图，再用「公开网址检查」对照有图页面与实际 XML。</p>';
+		}
+		echo '<p><a href="' . esc_url( coverage_url() ) . '">查看公开网页与图片地图对照</a></p>';
+	}
 	social_form( 'map', $settings, $on ? '停止将图片子地图列入核心地图？' : '将符合条件的本站图片列入公开 XML 子地图？请确认其他组件没有生成图片地图。' );
 	echo '<input type="hidden" name="images" value="' . ( $on ? 'off' : 'on' ) . '">';
 	echo '<button class="button" type="submit">' . ( $on ? '关闭图片地图' : '开启图片地图' ) . '</button></form>';

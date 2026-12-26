@@ -41,9 +41,9 @@ def verify_channels():
                                    b"api.github.com", b"update_plugins_github.com", b"upgrader_pre_download"):
                         if marker in content:
                             raise ValueError(f"GitHub updater marker {marker!r} in directory file: {path}")
-            if not all(m in wp.read(entry) for m in (b"Author URI: https://bpvips.com/", b"Version: ")):
+            if not all(m in wp.read(entry) for m in (b"Author URI: https://bpvips.com/", b"Version: ", b"Plugin Name: 007SEOGEO")):
                 raise ValueError("WordPress.org metadata is incomplete")
-            if "升级前备份数据库".encode() not in wp.read(readme):
+            if not all(m in wp.read(readme) for m in (b"Back up your database and files.", b"Contributors: bangboke")):
                 raise ValueError("WordPress.org readme lost the backup instructions")
             subprocess.run(["php", "-l"], input=wp.read(entry), check=True, stdout=subprocess.DEVNULL)
 
@@ -78,6 +78,8 @@ def verify():
         subprocess.run(["node", "--check", str(path)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
+    for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php"):
+        subprocess.run(["php", str(ROOT / "tests" / probe)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
     verify_channels()

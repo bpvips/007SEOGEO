@@ -2,11 +2,18 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.10.0. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers 1.11.0. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
-## Reading the 1.10.0 audit
+## Catalogs, images and sharing in 1.11.0
+
+1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. Reopen the link report. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
+2. For a single primary list on a public page, use **系统设置 → 公开输出 → 动态目录分页**. Supply the post ID, the query key (for example catalog_page), and the verified last page. Preview page 2 and confirm. Optional title and description settings support numbering. Keep the last page current. Clear caches and recheck the first, second and last pages. The template must render the content and links. Remove the rule to revert. Native pagination and mixed filters stay unchanged.
+3. Run the sitemap check and compare the public scan with XML. Only pages with conclusive evidence count toward coverage. Responsive variants may use different image URLs. Review missing alt attributes separately from intentionally empty thumbnails on named controls. Inspect referring pages for broken links even when the destination is excluded from the core sitemap.
+4. Under **公开页面复检 → 批量核对分享标签**, enter 1–30 IDs. Keep the tab visible. Select completely missing groups after preview and confirm. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs.
+
+## Reading the audit
 
 Run a new scan after upgrading. Select **标题结构建议 → 正文层级** to locate saved heading issues. A theme may supply H1. Starting the body with H2 is valid, as is returning from H4 to H2. Check rendered HTML for builder pages. Client-side changes still require a browser review.
 

@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/share-batch.php';
+
 function share_group_items( array $items ): array {
 	$pages = array();
 	foreach ( $items as $row ) {

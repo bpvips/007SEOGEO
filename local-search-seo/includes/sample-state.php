@@ -34,12 +34,16 @@ function public_critical_errors( array $errors ): bool {
 /** Priority is exclusive; evidence filters may overlap. Optional data never creates a blocking issue. */
 function coverage_priority( array $row ): string {
 	$read = public_read_state( $row );
+	if ( ! empty( $row['retired_http'] ) ) {
+		if ( ! empty( $row['broken_sources'] ) ) { return 'review'; }
+		if ( ! empty( $row['map_excluded'] ) ) { return 'info'; }
+	}
 	if ( 'failed' === $read ) { return 'retry'; }
 	if ( ! in_array( $read, array( 'verified', 'uncertain' ), true ) ) { return 'info'; }
 	if ( 'verified' === $read && ( ! empty( $row['critical'] ) || public_critical_errors( $row['errors'] ?? array() ) ) ) {
 		return 'action';
 	}
-	if ( ! empty( $row['errors'] ) || ! empty( $row['groups'] ) || ! empty( $row['review']['heading'] ) || ! empty( $row['images']['missing'] ) ) {
+	if ( ! empty( $row['errors'] ) || ! empty( $row['groups'] ) || ! empty( $row['review']['heading'] ) || ! empty( $row['images']['missing'] ) || ! empty( $row['images']['unnamed_controls'] ) ) {
 		return 'review';
 	}
 	if ( ! empty( $row['noindex'] ) || ! empty( $row['alternate'] ) ) { return 'info'; }
@@ -58,6 +62,10 @@ function coverage_priority_labels(): array {
 
 function public_next_step( array $row ): string {
 	$level = coverage_priority( $row );
+	if ( ! empty( $row['retired_http'] ) ) {
+		if ( ! empty( $row['broken_sources'] ) ) { return '本轮发现指向该失效网址的链接。请先核对引用页，排除地图不会移除链接。'; }
+		if ( ! empty( $row['map_excluded'] ) ) { return '本轮样本未见引用。保留 HTTP 记录；如需扩大范围，请检查内链与分页。'; }
+	}
 	if ( 'retry' === $level ) { return '先用无痕窗口打开网址，确认可访问后重试。'; }
 	if ( 'action' === $level ) { return '先查页面源码和输出分工，确认是否有多个组件同时输出。'; }
 	if ( 'review' === $level && ! empty( $row['review']['heading'] ) ) {
@@ -66,6 +74,7 @@ function public_next_step( array $row ): string {
 	if ( 'optional' !== $level && 'review' !== $level ) { return ''; }
 	if ( ! empty( $row['groups'] ) ) { return ''; }
 	if ( ! empty( $row['errors'] ) ) { return '复检后对照后台预览与公开标签，再修改对应组件。'; }
+	if ( ! empty( $row['images']['unnamed_controls'] ) ) { return '请核对图片所在按钮或链接的操作名称，避免批量填写重复说明。'; }
 	if ( ! empty( $row['images']['missing'] ) ) { return '先区分内容图和装饰图，再补写图片说明。'; }
 	if ( ! empty( $row['review']['facts'] ) ) {
 		if ( array_intersect( array( 'brand', 'sku', 'spec' ), $row['review']['fields'] ?? array() ) ) { return '核对商城或编辑器中的商品资料，无公开依据时留空。'; }

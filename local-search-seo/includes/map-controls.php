@@ -48,6 +48,68 @@ function map_exclusion_object( string $line ): array {
 	return route_public_post( $id ) ? array( '', $id ) : array();
 }
 
+/**
+ * A configured exclusion says nothing about the HTTP status or incoming links.
+ * Never resolve thousands of permalinks when looking at a cached report.
+ */
+function map_exclusion_label( string $url, ?array $context = null ): string {
+	$rules = get_option( 'llq_map_exclusions', array() );
+	if ( ! $url || ! is_array( $rules ) || ! array_filter( $rules ) ) { return ''; }
+	foreach ( $rules['urls'] ?? array() as $literal ) {
+		if ( is_string( $literal ) && same_url( $literal, $url ) ) { return '核心地图已按网址排除'; }
+	}
+	if ( null === $context ) {
+		$context = inspection_context_for_url( $url );
+		if ( ( $context['paged'] ?? 1 ) > 1 ) { return ''; }
+		$id = (int) ( $context['content_id'] ?? 0 );
+		if ( $id && ! same_url( (string) get_permalink( $id ), $url ) ) { return ''; }
+		if ( $id ) { $context['type'] = get_post_type( $id ); }
+	}
+	$tax = $context['taxonomy'] ?? '';
+	if ( $tax ) {
+		if ( in_array( $tax, $rules['taxonomies'] ?? array(), true ) ) { return '核心地图已排除此分类法'; }
+		if ( in_array( (int) ( $context['object_id'] ?? 0 ), $rules['terms'][$tax] ?? array(), true ) ) { return '核心地图已排除此分类或标签'; }
+	}
+	if ( ! empty( $context['content_id'] ) ) {
+		if ( in_array( $context['type'] ?? '', $rules['types'] ?? array(), true ) ) { return '核心地图已排除此内容类型'; }
+		if ( in_array( (int) $context['content_id'], $rules['posts'] ?? array(), true ) ) { return '核心地图已排除此内容'; }
+	}
+	return '';
+}
+
+/** Combine the original HTTP result with actual referrers in this scan, never a new crawl. */
+function coverage_map_evidence( array &$rows, array $state ): void {
+	$targets = array();
+	foreach ( $rows as $id => $row ) {
+		$url = $row['url'] ?? '';
+		if ( ! $url ) { continue; }
+		$excluded = map_exclusion_label( $url, $row['map_context'] ?? array() );
+		if ( $excluded ) { $rows[$id]['map_excluded'] = $excluded; }
+		$code = (int) ( $row['first_code'] ?? $row['code'] ?? 0 );
+		if ( ! in_array( $code, array( 404, 410 ), true ) ) { continue; }
+		$key = inspection_canonical_key( explode( '#', $url, 2 )[0], $url );
+		if ( ! $key ) { continue; }
+		$targets[$key][] = $id;
+		$rows[$id]['retired_http'] = $code;
+	}
+	if ( ! $targets || empty( $state['links_version'] ) ) { return; }
+	$edges = 0;
+	foreach ( site_link_rows( $state ) as $source ) {
+		if ( empty( $source['final'] ) || empty( $source['anchors']['data'] ) ) { continue; }
+		$links = json_decode( $source['anchors']['data'], true );
+		if ( ! is_array( $links ) ) { continue; }
+		foreach ( $links as $url => $link ) {
+			if ( ++$edges > 40000 ) { break 2; }
+			// A different permalink alias may respond successfully, even for the same object.
+			$key = inspection_canonical_key( explode( '#', (string) $url, 2 )[0], $source['final'] );
+			foreach ( $targets[$key] ?? array() as $id ) {
+				if ( count( $rows[$id]['broken_sources'] ?? array() ) >= 5 ) { continue; }
+				$rows[$id]['broken_sources'][$source['final']] = $source['final'];
+			}
+		}
+	}
+}
+
 function save_map_exclusions(): void {
 	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '没有地图设置权限。', '', array( 'response' => 403 ) );

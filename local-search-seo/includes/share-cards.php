@@ -123,8 +123,16 @@ function output_share_cards( int $id ): void {
 	}
 	$selected = seo_card_settings( $id );
 	if ( empty( $selected['formats'] ) || is_paged() || (int) get_query_var( 'page' ) > 1 ) { return; }
+	$listing = current_listing( $id );
 	foreach ( seo_card_values( $id ) as $format => $fields ) {
 		if ( ! social_enabled( $id, 'Open Graph' === $format ? 'og' : 'x' ) ) { continue; }
+		if ( $listing ) {
+			$prefix = 'Open Graph' === $format ? 'og:' : 'twitter:';
+			if ( isset( $fields['og:url'] ) ) { $fields['og:url'] = $listing['url']; }
+			if ( listing_suffix( $listing ) ) { $fields[$prefix . 'title'] .= ' · ' . listing_suffix( $listing ); }
+			$description = listing_description( $fields[$prefix . 'description'] ?? '', $listing );
+			if ( '' !== $description ) { $fields[$prefix . 'description'] = $description; }
+		}
 		foreach ( $fields as $name => $value ) {
 			echo '<meta data-llq-card="1" ', 'Open Graph' === $format ? 'property' : 'name', '="', esc_attr( $name ), '" content="', esc_attr( $value ), '">', "\n";
 		}

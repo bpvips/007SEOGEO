@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/image-coverage.php';
+
 function sitemap_inspection_sources(): array {
 	$server = wp_sitemaps_get_server();
 	$sources = array( 'core' => array( 'name' => 'WordPress 核心', 'url' => $server->index->get_index_url(), 'enabled' => $server->sitemaps_enabled() ) );
@@ -138,6 +140,10 @@ function sitemap_parse_xml( string $body ): array {
 		if ( isset( $locations_by_url[$loc] ) ) { ++$duplicates; }
 		else { $locations_by_url[$loc] = array( 'count' => 0, 'positions' => array() ); }
 		++$locations_by_url[$loc]['count'];
+		if ( 'urlset' === $kind ) {
+			$image_count = image_xml_entry( $entry, $locations_by_url[$loc] );
+			if ( 0 !== $image_count ) { $locations_by_url[$loc]['image_data'] = $image_count; }
+		}
 		if ( count( $locations_by_url[$loc]['positions'] ) < 6 ) { $locations_by_url[$loc]['positions'][] = $position; }
 	}
 	$publisher = '';
@@ -209,7 +215,7 @@ function sitemap_check_entry( string $url, array &$budget, int $depth = 0, array
 	$r['publisher'] = $map['publisher'];
 	$r['within'] = array_slice( array_filter( $map['locations'], static function ( $loc ) { return $loc['count'] > 1; } ), 0, 8, true );
 	if ( null !== $inventory && ! isset( $inventory[$final] ) ) {
-		$inventory[$final] = array( 'kind' => $map['kind'], 'locations' => $map['locations'], 'publisher' => $map['publisher'] );
+		$inventory[$final] = array( 'invalid' => $map['invalid'], 'kind' => $map['kind'], 'locations' => $map['locations'], 'publisher' => $map['publisher'] );
 	}
 	if ( 'sitemapindex' === $map['kind'] ) {
 		$visited = array_merge( $visited, array_column( $r['chain'], 'url' ) );
@@ -250,7 +256,7 @@ function sitemap_inspection_submit(): void {
 	foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $tax ) {
 		if ( ! $tax->_builtin && ! $tax->hierarchical ) { $preferred[] = 'taxonomies-' . $tax->name; }
 	}
-	list( $sources, , $inventory ) = sitemap_sample_bundle( array_slice( $preferred, 0, 2 ) );
+	list( $sources, , $inventory ) = sitemap_sample_bundle( image_map_preferences( $preferred ) );
 	// The provider may scan an entire post type just to count pages. Only do that on explicit inspection.
 	$report = array(
 		'time'     => time(),
@@ -259,6 +265,7 @@ function sitemap_inspection_submit(): void {
 		'scope'    => get_option( 'llq_map_exclusions', array() ),
 		'cross'    => sitemap_cross_occurrences( $inventory ),
 		'children' => sitemap_links()['children'],
+		'image_map' => image_map_digest( $inventory, $sources ),
 	);
 	set_transient( 'llq_sitemap_' . get_current_user_id(), $report, HOUR_IN_SECONDS );
 	wp_safe_redirect( admin_url( 'admin.php?page=local-search-seo-settings#llq-sitemap-status' ), 303 );

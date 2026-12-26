@@ -1446,6 +1446,92 @@ $contracts = [
                 && filter_var("bad\x00value",FILTER_VALIDATE_REGEXP,LocalSearchSEO\REQUEST_TEXT)===false;
         } finally {$_GET=$original;}
     },
+    'listing_settings_have_no_placeholder_or_malformed_rules' => static function () {
+        require_once $GLOBALS['root'].'/includes/listing-admin.php';
+        $GLOBALS['options'] = [];
+        if (LocalSearchSEO\listing_admin_rules()!==[]) return false;
+        $valid = ['primary'=>true,'total'=>3,'key'=>'shop_page'];
+        $GLOBALS['options']['llq_listing_rules'] = [false,12=>$valid,45=>['key'=>'shop_page']];
+        return LocalSearchSEO\listing_admin_rules()===[12=>$valid];
+    },
+    'listing_positive_confirmation_and_single_url_only' => static function () {
+        $GLOBALS['settings'] = $GLOBALS['meta'] = [];
+        $GLOBALS['options'] = ['blog_public'=>1];
+        $base = get_permalink(15);
+        $url = $base.'?llq_pg=2';
+        if (LocalSearchSEO\listing_for_url(15,$url)) return false;
+        $rule = ['key'=>'llq_pg','total'=>3,'primary'=>true,'suffix'=>true,'template'=>'{描述} · 第 {页码} 页，共 {总页数} 页'];
+        $GLOBALS['options']['llq_listing_rules'] = [15=>$rule];
+        $p = LocalSearchSEO\listing_for_url(15,$url);
+        if (!$p || LocalSearchSEO\listing_suffix($p)!=='第 2 页'
+            || LocalSearchSEO\listing_description('甲',$p)!=='甲 · 第 2 页，共 3 页'
+            || LocalSearchSEO\listing_graph($p)[0]['url']!==$url) return false;
+        foreach (['','?llq_pg=1','?llq_pg=0','?llq_pg=02','?llq_pg=4','?llq_pg=2&sort=price','?llq_pg=2&llq_pg=3','?paged=2','?llq_pg=2#abc'] as $query) {
+            if (LocalSearchSEO\listing_for_url(15,$base.$query)) return false;
+        }
+        return !LocalSearchSEO\listing_for_url(15,'https://other.test/page-15/?llq_pg=2')
+            && !LocalSearchSEO\listing_for_url(15,get_permalink(16).'?llq_pg=2')
+            && !LocalSearchSEO\listing_for_url(15,$url,['primary'=>false]+$rule);
+    },
+    'listing_respects_canonical_and_noindex' => static function () {
+        $GLOBALS['options'] = ['blog_public'=>1];
+        $rule = ['key'=>'shop_page','total'=>3,'primary'=>true];
+        $url = get_permalink(15).'?shop_page=3';
+        $GLOBALS['meta'] = $GLOBALS['settings'] = [];
+        if (!LocalSearchSEO\listing_for_url(15,$url,$rule)) return false;
+        foreach (['_local_search_seo_noindex'=>'1','_local_search_seo_canonical'=>get_permalink(21)] as $k=>$v) {
+            $GLOBALS['meta'] = [15=>[$k=>$v]];
+            if (LocalSearchSEO\listing_for_url(15,$url,$rule)) return false;
+        }
+        $GLOBALS['meta'] = [];
+        $GLOBALS['settings'] = ['external'=>['canonical']];
+        if (LocalSearchSEO\listing_for_url(15,$url,$rule)) return false;
+        $GLOBALS['settings'] = [];
+        $GLOBALS['options']['blog_public'] = 0;
+        return !LocalSearchSEO\listing_for_url(15,$url,$rule);
+    },
+    'listing_rejects_wordpress_posts_index_and_native_parameters' => static function () {
+        $GLOBALS['options'] = ['blog_public'=>1,'show_on_front'=>'page','page_for_posts'=>15];
+        $rule = ['key'=>'catalog_page','primary'=>true,'total'=>3];
+        if (LocalSearchSEO\listing_for_url(15,get_permalink(15).'?catalog_page=2',$rule)) return false;
+        $GLOBALS['options']['show_on_front'] = 'posts';
+        foreach (['page','paged'] as $key) {
+            if (LocalSearchSEO\listing_for_url(15,get_permalink(15).'?'.$key.'=2',['key'=>$key]+$rule)) return false;
+        }
+        $GLOBALS['filters']['document_title_separator'] = static function () {return '·';};
+        try {
+            return LocalSearchSEO\resolve_title(15,false,null,[],'第 2 页') === 'Fixture article · Fixture site · 第 2 页';
+        } finally {unset($GLOBALS['filters']['document_title_separator']);}
+    },
+    'listing_observation_checks_component_urls' => static function () {
+        $base = get_permalink(15);
+        $url = $base.'?catalog_page=2';
+        $fields = static function ($target) {
+            return ['canonical'=>[['value'=>$target]],'Open Graph'=>[['value'=>'og:url: '.$target]],
+                    'schema'=>[['value'=>json_encode(['@type'=>'CollectionPage','url'=>$target])]]];
+        };
+        return count(LocalSearchSEO\pagination_observation($fields($base),$url)['notes'])===3
+            && LocalSearchSEO\pagination_observation($fields($url),$url)['notes']===[]
+            && !LocalSearchSEO\pagination_observation($fields($base),$base.'?view=2');
+    },
+    'dead_link_evidence_is_url_specific_and_independent_of_map_exclusion' => static function () {
+        require_once $GLOBALS['root'].'/includes/site-links.php';
+        $url = get_permalink(15);
+        $GLOBALS['options'] = ['llq_map_exclusions'=>['urls'=>[$url],'terms'=>['genre'=>[8]]]];
+        $state = ['run'=>'links','cursor'=>1,'links_version'=>1];
+        $cache = LocalSearchSEO\coverage_part($state,0);
+        $source = get_permalink(18);
+        $rows = [['url'=>$url,'code'=>404,'map_context'=>['content_id'=>15]],
+                 ['url'=>get_permalink(16),'code'=>410,'map_context'=>['taxonomy'=>'genre','object_id'=>8]],
+                 ['url'=>get_permalink(17),'first_code'=>301,'code'=>404]];
+        $GLOBALS['samples'][$cache] = [['final'=>$source,'anchors'=>['data'=>json_encode([home_url('/?p=15')=>1,rtrim($url,'/')=>1])]]];
+        LocalSearchSEO\coverage_map_evidence($rows,$state);
+        if (empty($rows[0]['map_excluded']) || !empty($rows[0]['broken_sources']) || $rows[0]['retired_http']!==404
+            || empty($rows[1]['map_excluded']) || $rows[1]['retired_http']!==410 || isset($rows[2]['retired_http'])) return false;
+        $GLOBALS['samples'][$cache][0]['anchors']['data'] = json_encode([$url.'#part'=>1,$url=>1]);
+        LocalSearchSEO\coverage_map_evidence($rows,$state);
+        return $rows[0]['broken_sources']===[$source=>$source] && empty($rows[1]['broken_sources']);
+    },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');
         define('RANK_MATH_VERSION', '1.0.283');

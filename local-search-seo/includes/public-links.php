@@ -4,13 +4,16 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/entry-suggestions.php';
+require_once __DIR__ . '/pagination.php';
 
 /** Only public, replayable source URLs are shown or retained. Never store query tokens. */
 function public_source_url( string $url ): bool {
 	if ( '' === $url || strlen( $url ) > 2048 || ! inspection_scope( $url ) ) { return false; }
+	$path = rawurldecode( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+	if ( preg_match( '~(?:^|/)(?:logout|log-out|customer-logout|checkout|cart|add-to-cart|remove-item|lost-password|unsubscribe|wp-content|wp-includes|feed|trackback|wp-[^/]+\.php)(?:/|$)|\.(?:xml|rss|pdf|json|zip|gz|jpg|svg|png|webp)/?$~i', $path ) ) { return false; }
 	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
-	if ( '' === $query ) { return true; }
-	return (bool) preg_match( '/^(?:p|page_id|cat|paged|page|[a-z0-9_]+_(?:paged|page))=[1-9][0-9]{0,9}$/iD', $query );
+	if ( '' === $query || preg_match( '/^(?:p|page_id|cat)=[1-9][0-9]{0,9}$/iD', $query ) ) { return true; }
+	return (bool) public_paging_parts( $url );
 }
 
 /** Only the next page of the same listing. Never spider arbitrary links or forms. */
@@ -20,7 +23,9 @@ function public_paging_parts( string $url ): array {
 	$path = rtrim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
 	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
 	if ( '' !== $query ) {
-		if ( ! preg_match( '/^((?:[a-z0-9_]+_)?page(?:d)?)=([1-9][0-9]{0,5})$/iD', $query, $found ) ) { return array(); }
+		if ( preg_match( '~/' . $base . '/[0-9]+$~D', $path )
+			|| ! preg_match( '/^([a-zA-Z0-9_-]{1,64})=([1-9][0-9]{0,5})$/D', $query, $found )
+			|| ! pagination_parameter( $found[1] ) ) { return array(); }
 		return array( $path, $found[1], (int) $found[2] );
 	}
 	if ( preg_match( '~^(.*)/' . $base . '/([1-9][0-9]{0,5})$~D', $path, $found ) ) {
@@ -29,11 +34,17 @@ function public_paging_parts( string $url ): array {
 	return array( $path, '', 1 );
 }
 
+/** Only an observed link can connect pages. Never infer adjacent pages from their numbers. */
+function public_forward_page( array $from, string $target ): array {
+	$to = public_paging_parts( $target );
+	return $from && $to && $from[0] === $to[0] && $to[1] && $to[2] > $from[2]
+		&& public_source_url( $target ) ? $to : array();
+}
+
 function public_next_page( string $url, string $target ): bool {
 	$from = public_paging_parts( $url );
-	$to = public_paging_parts( $target );
-	return $from && $to && $from[0] === $to[0] && $to[1] && ( ! $from[1] || $from[1] === $to[1] )
-		&& $to[2] === $from[2] + 1 && public_source_url( $target );
+	$to = public_forward_page( $from, $target );
+	return $to && ( ! $from[1] || $from[1] === $to[1] ) && $to[2] === $from[2] + 1;
 }
 
 /** A location is a hint based on HTML landmarks. Multiple anchors count as one source. */
@@ -57,13 +68,16 @@ function public_anchor_region( \DOMElement $anchor, bool $archive ): string {
 	return $region;
 }
 
-function public_link_sample( \DOMXPath $xpath, string $url, array $context, bool $fresh ): array {
+function public_link_sample( \DOMXPath $xpath, string $url, array $context, bool $fresh, array $fields = array(), string $cache_state = '' ): array {
 	if ( ! public_source_url( $url ) || ! $xpath->query( '//body' )->length ) { return array(); }
 	$archive = in_array( $context['kind'] ?? '', array( 'category', 'taxonomy', 'tag', 'post_type_archive', 'posts_archive' ), true );
 	$base = $xpath->query( '//head/base[@href]' )->item( 0 );
 	$root = $base ? \WP_Http::make_absolute_url( $base->getAttribute( 'href' ), $url ) : $url;
 	$source = audit_link_key( $url, $url );
-	$keys = $next = array();
+	$keys = $next = $pages = array();
+	$from = public_paging_parts( $url );
+	$family = $from[1] ?? '';
+	$ambiguous = false;
 	$limited = false;
 	$seen = 0;
 	foreach ( $xpath->query( '//body//a[@href]' ) as $anchor ) {
@@ -76,15 +90,38 @@ function public_link_sample( \DOMXPath $xpath, string $url, array $context, bool
 		if ( ! $key || $source === $key ) { continue; }
 		$region = public_anchor_region( $anchor, $archive );
 		if ( ! $region ) { continue; }
-		if ( public_next_page( $url, $target ) ) { $next[$target] = true; continue; }
+		$to = public_forward_page( $from, $target );
+		if ( $to ) {
+			if ( $family && $family !== $to[1] ) { $ambiguous = true; }
+			$family = $to[1];
+			if ( count( $pages ) < 20 || isset( $pages[$key] ) ) { $pages[$key] = $target; }
+			else { $limited = true; }
+			if ( $to[2] === $from[2] + 1 ) { $next[$key] = $target; continue; }
+		}
 		if ( ! inspection_scope( $target ) ) { continue; }
 		if ( count( $keys ) >= 200 && ! isset( $keys[$key] ) ) { $limited = true; continue; }
 		$keys[$key][$region] = true;
 	}
-	$next_url = 1 === count( $next ) ? key( $next ) : '';
+	$ambiguous = $ambiguous || count( $next ) > 1;
+	$next_url = ! $ambiguous && $next ? reset( $next ) : '';
+	$observation = pagination_observation( $fields, $url );
+	$copy = array();
+	if ( $fresh && ( $pages || $observation ) ) {
+		foreach ( array( 'title', 'description' ) as $field ) {
+			$value = $fields[$field][0]['value'] ?? '';
+			if ( 1 !== count( $fields[$field] ?? array() ) || false !== strpos( $value, '（展示已截断' ) ) { continue; }
+			$normalized = seo_title_key( $value );
+			if ( '' !== $normalized ) { $copy[$field] = hash( 'sha256', $normalized ); }
+		}
+	}
 	return array(
+		'copy' => $copy,
+		'pages' => $ambiguous ? array() : array_values( $pages ), 'cache_state' => $cache_state,
+		'noindex' => $fields && inspection_robot_limits( array_merge( $fields['robots'] ?? array(), $fields['X-Robots-Tag'] ?? array() ) )[0],
+		'alternate' => ! empty( $observation['canonical'] ) && $observation['canonical'] !== inspection_canonical_key( $url, '' ),
+		'pagination' => array_intersect_key( $observation, array( 'number' => true, 'notes' => true ) ),
 		'url' => $url, 'time' => time(), 'fresh' => $fresh, 'links' => $keys, 'limited' => $limited,
-		'next' => $next_url, 'ambiguous' => count( $next ) > 1, 'post' => (int) ( $context['content_id'] ?? 0 ),
+		'next' => $next_url, 'ambiguous' => $ambiguous, 'post' => (int) ( $context['content_id'] ?? 0 ),
 	);
 }
 
@@ -112,6 +149,7 @@ function remember_link_sample( string $requested, array $sample ): bool {
 	if ( $sample ) {
 		$key = audit_link_key( $sample['url'], $sample['url'] );
 		unset( $records[$original], $records[$key] );
+		$sample['redirected'] = ! same_url( $requested, $sample['url'] );
 		$records[$key] = $sample + array( 'historical' => false );
 	} elseif ( isset( $records[$original] ) ) {
 		$records[$original]['failed_at'] = time();
@@ -179,12 +217,34 @@ function render_public_sources( array $sources, array $records ): void {
 	echo '</ul>';
 }
 
+/** Compare single nonempty fields only across consecutive responses of this traversal. */
+function public_page_fingerprints( array $fields ): array {
+	$hashes = array();
+	foreach ( array( 'title', 'description' ) as $key ) {
+		$items = $fields[$key] ?? array();
+		if ( 1 !== count( $items ) ) { continue; }
+		$text = seo_title_key( (string) ( $items[0]['value'] ?? '' ) );
+		if ( '' !== $text && false === strpos( $text, '（展示已截断' ) ) { $hashes[$key] = hash( 'sha256', $text ); }
+	}
+	return $hashes;
+}
+
+function public_page_repetition( array $previous, array $current, string $url, bool $fresh ): array {
+	if ( empty( $previous['url'] ) || ! public_next_page( $previous['url'], $url ) ) { return array(); }
+	$matches = array_intersect_assoc( $current, $previous['hashes'] ?? array() );
+	if ( ! $matches ) { return array(); }
+	$labels = array_intersect_key( array( 'title' => '标题', 'description' => '描述' ), $matches );
+	$note = implode( '和', $labels ) . '与上一页相同。若两页用途不同，可补充页码或本页特点。';
+	return array( $fresh && ! empty( $previous['fresh'] ) ? $note : '时效未确认 · ' . $note );
+}
+
 /** Each step loads one anonymous source, with a short-lived continuation bound to this admin. */
 function public_link_step(): void {
 	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_send_json_error( '需要管理员权限。', 403 ); }
 	check_ajax_referer( 'llq_link_scan', 'nonce' );
 	$key = 'llq_inspection_run_' . get_current_user_id();
 	$token = maintenance_input( $_POST, 'token' );
+	$previous = $hashes = array();
 	if ( '' === $token ) {
 		$url = maintenance_input( $_POST, 'url' );
 		delete_transient( $key );
@@ -196,15 +256,25 @@ function public_link_step(): void {
 		$url = $state['url'];
 		$limit = $state['limit'];
 		$visited = $state['visited'];
+		$previous = $state['previous'] ?? array();
 	}
 	if ( ! public_source_url( $url ) || isset( $visited[$url] ) ) { wp_send_json_error( '请使用本站公开网址，避免私有参数和循环分页。', 400 ); }
 	$result = inspection_fetch( $url, microtime( true ) + 6, true );
 	$sample = array();
 	if ( isset( $result['body'] ) && class_exists( '\DOMDocument' ) ) {
 		$final = end( $result['chain'] );
-		$dom = new \DOMDocument();
-		if ( @$dom->loadHTML( '<?xml encoding="UTF-8"?>' . $result['body'], LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
-			$sample = public_link_sample( new \DOMXPath( $dom ), $final, inspection_context_for_url( $final ), '已验证' === $result['status'] );
+		$xpath = null;
+		list( $fields ) = inspection_parse( $result['body'], $result['headers'], $final, $xpath );
+		if ( $xpath ) {
+			$sample = public_link_sample( $xpath, $final, inspection_context_for_url( $final ), '已验证' === $result['status'], $fields, $result['cache_state'] ?? '' );
+			if ( $sample ) {
+				$hashes = public_page_fingerprints( $fields );
+				if ( $previous && $url === $final ) {
+					$sample['pagination']['notes'] = array_merge(
+						$sample['pagination']['notes'] ?? array(), public_page_repetition( $previous, $hashes, $final, $sample['fresh'] )
+					);
+				}
+			}
 		}
 	}
 	if ( ! remember_link_sample( $url, $sample ) ) { wp_send_json_error( '未能保存本次样本，请重新检查。', 500 ); }
@@ -217,12 +287,14 @@ function public_link_step(): void {
 	$visited[$sample['url']] = true;
 	$next = $sample['next'];
 	$stop = $sample['ambiguous'] ? '存在多个分页入口，请分别检查。' : '';
+	if ( 'cached' === $sample['cache_state'] ) { $stop = '响应来自缓存，未合并本页路径。请核对缓存后重查。'; }
 	if ( $next && ( isset( $visited[$next] ) || ( $url !== $sample['url'] && count( $visited ) > 2 ) ) ) { $stop = '遇到重复分页或地址跳转，已停止。'; }
 	elseif ( $next && count( $visited ) >= $limit ) { $stop = '仍有后续分页，可从下一页继续。'; }
 	$continue = '';
 	if ( $next && ! $stop ) {
 		$continue = wp_generate_uuid4();
-		if ( ! set_transient( $key, array( 'url' => $next, 'token' => $continue, 'visited' => $visited, 'limit' => $limit ), 10 * MINUTE_IN_SECONDS ) ) {
+		$last = array( 'url' => $sample['url'], 'fresh' => $sample['fresh'], 'hashes' => $hashes );
+		if ( ! set_transient( $key, array( 'url' => $next, 'token' => $continue, 'visited' => $visited, 'limit' => $limit, 'previous' => $last ), 10 * MINUTE_IN_SECONDS ) ) {
 			wp_send_json_error( '无法保存分页进度。', 500 );
 		}
 	} else {
@@ -230,11 +302,11 @@ function public_link_step(): void {
 	}
 	wp_send_json_success( array(
 		'url' => $sample['url'], 'count' => count( $sample['links'] ), 'fresh' => $sample['fresh'], 'limited' => $sample['limited'],
-		'next' => $next, 'token' => $continue, 'note' => $stop, 'canonical' => (bool) $dom->getElementsByTagName( 'head' )->length && (bool) ( new \DOMXPath( $dom ) )->query( '//head/link[contains(concat(" ",normalize-space(translate(@rel,"CANONICAL","canonical"))," ")," canonical ") and normalize-space(@href)]' )->length,
+		'next' => $next, 'token' => $continue, 'note' => trim( $stop . ' ' . ( ! empty( $sample['pagination']['notes'] ) ? '第 ' . $sample['pagination']['number'] . ' 页 · ' . implode( ' ', $sample['pagination']['notes'] ) : '' ) ), 'canonical' => ! empty( $fields['canonical'][0]['value'] ),
 	) );
 }
 
-function render_link_sampler( array $records, bool $open ): void {
+function render_link_sampler( array $records, bool $open, string $report_url = '', string $start = '' ): void {
 	$old = count( array_filter( $records, static function ( $row ) { return ! empty( $row['historical'] ); } ) );
 	$latest = $records ? max( array_column( $records, 'time' ) ) : 0;
 	?>
@@ -246,18 +318,21 @@ function render_link_sampler( array $records, bool $open ): void {
 		<form data-llq-links action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post">
 			<input type="hidden" name="action" value="llq_link_scan">
 			<?php wp_nonce_field( 'llq_link_scan', 'nonce', false ); ?>
-			<label>自填网址 <input type="url" name="url" required maxlength="2048" value="<?php echo esc_attr( home_url( '/' ) ); ?>"></label>
-			<label><input type="checkbox" name="follow" value="1"> 跟随同一目录的下一页（最多 20 页）</label>
+			<label>自填网址 <input type="url" name="url" required maxlength="2048" value="<?php echo esc_attr( $start ?: home_url( '/' ) ); ?>"></label>
+			<label><input type="checkbox" name="follow" value="1" <?php checked( (bool) $report_url, true ); ?>> 跟随同一目录的下一页（最多 20 页）</label>
 			<button type="submit" class="button">开始抽查</button>
 			<button type="button" data-stop hidden class="button">本页完成后停止</button>
 		</form>
 		<p role="status" aria-live="polite"></p>
-		<a hidden data-link-results href="<?php echo esc_url( audit_screen_url( array( 'audit_issue' => 'orphan' ) ) ); ?>">刷新并查看入链结果 →</a>
+		<a hidden data-link-results href="<?php echo esc_url( $report_url ?: audit_screen_url( array( 'audit_issue' => 'orphan' ) ) ); ?>">刷新并查看入链结果 →</a>
 		<ol></ol>
 		<details class="llq-sample-history"><summary>检查范围与记录保留<?php echo $old ? ' · 上次的入口可重新检查' : ''; ?></summary>
 			<p>只查本站公开 HTML，不执行脚本。每页最多 200 个目标，每位管理员最多保留 40 页、7 天。超过 1 小时或重查失败列为历史。清理缓存可能提前移除记录。</p>
 			<?php foreach ( array_reverse( $records ) as $record ) :
 				$state = ! empty( $record['failed_at'] ) ? '最近读取失败，保留旧记录' : ( $record['historical'] ? '历史' : ( ! empty( $record['fresh'] ) ? '近期' : '近期，时效未验证' ) ); ?>
+				<?php if ( ! empty( $record['pagination']['notes'] ) ) : ?>
+					<p><?php echo esc_html( '第 ' . (int) $record['pagination']['number'] . ' 页 · ' . implode( ' ', $record['pagination']['notes'] ) ); ?></p>
+				<?php endif; ?>
 				<div class="llq-entry-log"><span><?php echo esc_html( wp_date( 'm-d H:i', $record['time'] ) . ' · ' . $state ); ?></span>
 					<a target="_blank" rel="noopener" href="<?php echo esc_url( $record['url'] ); ?>"><?php echo esc_html( $record['url'] ); ?></a>
 					<button type="button" class="button button-small" data-entry-retry="<?php echo esc_attr( $record['url'] ); ?>">重查此页</button></div>

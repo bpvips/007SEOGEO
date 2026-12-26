@@ -21,7 +21,7 @@ function public_description_advice( array $descriptions, string $owner ): string
 	return $advice;
 }
 
-function public_content_report( \DOMXPath $xpath, array $fields, string $url, array $context ): array {
+function public_content_report( \DOMXPath $xpath, array $fields, string $url, array $context, ?array $images = null ): array {
 	$checks = $targets = array();
 	$root = geo_public_body( $xpath ) ?? $xpath->query( '//body' )->item( 0 );
 	$area = 'not(ancestor-or-self::*[@hidden or @aria-hidden="true" or self::template or self::noscript])';
@@ -34,8 +34,8 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	if ( '' !== $description_advice ) {
 		$checks[] = public_check( '提示', '公开描述较简短', $description_advice ) + array( 'rule' => 'public_brief' );
 	}
-	$images = public_image_report( $xpath );
-	$checks[] = public_check( $images['missing'] || $images['filename'] ? '待核对' : '提示', '公开图片',
+	$images = $images ?? public_image_report( $xpath );
+	$checks[] = public_check( $images['missing'] || $images['filename'] || ! empty( $images['unnamed_controls'] ) ? '待核对' : '提示', '公开图片',
 		public_image_summary( $images ) . '装饰图可保留空 Alt。' . implode( '；', $images['examples'] ) );
 	foreach ( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) as $row ) {
 		if ( preg_match( '/(?:^|[,\s:])(?:nosnippet|max-snippet\s*:\s*0)(?=[,\s]|$)/i', $row['value'] ) ) {
@@ -50,8 +50,12 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	$page_parts = public_paging_parts( $url );
 	$paged = ( $context['paged'] ?? 1 ) > 1 || ( $page_parts[2] ?? 1 ) > 1;
 	if ( $paged ) {
-		$primary = trim( $fields['canonical'][0]['value'] ?? '' );
-		$checks[] = public_check( '提示', '分页与规范网址', ( $primary ? '本页声明了规范网址。' : '本次分页未见规范网址。' ) . '请向输出归档或分页的组件核对。若各页展示的内容不同，不宜直接把所有页指向第一页。' );
+		$observation = pagination_observation( $fields, $url );
+		$notes = $observation['notes'] ?? array();
+		$checks[] = public_check( $notes ? '待核对' : '提示', '分页与规范网址',
+			sprintf( '第 %d 页。', (int) ( $observation['number'] ?? $context['paged'] ?? 1 ) )
+			. ( $notes ? implode( ' ', $notes ) : '请核实目录的实际分页链接。' )
+			. ' 同一序列可共用标题和描述。筛选、排序和独立列表须分别核对。' );
 	}
 	if ( ! isset( $context['content_id'] ) && in_array( $context['kind'], array( 'category', 'tag', 'taxonomy', 'post_type_archive' ), true ) ) {
 		foreach ( array( 'title' => '标题', 'description' => '描述', 'canonical' => '规范地址' ) as $key => $name ) {
@@ -111,7 +115,9 @@ function check_public_targets( array &$report, array $targets, float $deadline )
 			$state = in_array( $code, array( 404, 410 ), true ) ? '待处理' : '未验证';
 			if ( $code >= 200 && $code < 300 ) { $state = '通过'; }
 			elseif ( $code >= 300 && $code < 400 ) { $state = '待核对'; }
-			$report[$index]['content_checks'][] = public_check( $state, $anchor, ( $code ? 'HTTP ' . $code : '无法确认响应' ) . ' · ' . $url ) + array( 'target' => $url );
+			$exclusion = in_array( $code, array( 404, 410 ), true ) ? map_exclusion_label( $url ) : '';
+			$hint = $exclusion ? ' · ' . $exclusion . '，但本页仍有引用。' : '';
+			$report[$index]['content_checks'][] = public_check( $state, $anchor, ( $code ? 'HTTP ' . $code : '无法确认响应' ) . ' · ' . $url . $hint ) + array( 'target' => $url );
 		}
 		$report[$index]['content_checks'][] = public_check( '提示', '链接抽查范围', sprintf( '本页抽查 %d 个地址。仅检查本站无查询参数的内容路径，未抽查的地址不作结论。', $sampled ) );
 	}
