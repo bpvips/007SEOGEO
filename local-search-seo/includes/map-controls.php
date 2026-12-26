@@ -49,7 +49,7 @@ function map_exclusion_object( string $line ): array {
 }
 
 function save_map_exclusions(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '没有地图设置权限。', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'llq_map_exclusions' );
@@ -62,10 +62,12 @@ function save_map_exclusions(): void {
 	}
 	$rules = array();
 	foreach ( map_exclusion_choices() as $key => $choices ) {
-		$values = array_filter( (array) ( $_POST[$key] ?? array() ), 'is_string' );
+		$values = array_filter( (array) filter_var( wp_unslash( $_POST[$key] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS ), 'is_string' );
 		$rules[$key] = array_values( array_intersect( array_keys( $choices ), $values ) );
 	}
-	$lines = preg_split( '/\R/u', trim( wp_unslash( $_POST['objects'] ) ) );
+	$objects = filter_var( wp_unslash( $_POST['objects'] ), FILTER_VALIDATE_REGEXP, REQUEST_TEXT );
+	if ( ! is_string( $objects ) ) { wp_die( '网址列表包含无效字符，未保存。', '', array( 'back_link' => true ) ); }
+	$lines = preg_split( '/\R/u', trim( $objects ) );
 	if ( ! is_array( $lines ) || count( $lines ) > 100 ) { wp_die( '最多填写 100 行。', '', array( 'back_link' => true ) ); }
 	foreach ( $lines as $index => $line ) {
 		if ( '' === trim( $line ) ) { continue; }
@@ -98,7 +100,7 @@ function render_map_exclusions(): void {
 	foreach ( $rules['terms'] ?? array() as $ids ) {
 		foreach ( $ids as $id ) { $lines[] = 'term:' . $id; }
 	}
-	if ( isset( $_GET['map_saved'] ) ) { echo '<p>核心地图设置已保存，请刷新缓存后重新检测。</p>'; }
+	if ( query_has_marker( 'map_saved' ) ) { echo '<p>核心地图设置已保存，请刷新缓存后重新检测。</p>'; }
 	?>
 	<details class="llq-audit-rules"><summary>WordPress 核心地图排除设置</summary>
 	<p>仅影响核心文章与分类地图，不改变页面收录指令。第三方地图及独立图片地图由各自组件管理。</p>

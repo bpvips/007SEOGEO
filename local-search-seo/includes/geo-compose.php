@@ -175,21 +175,21 @@ function geo_can_restore( array $record ): bool {
 }
 
 function geo_submit(): void {
-	$id = absint( maintenance_input( $_POST, 'post_id' ) );
+	$id = isset( $_POST['post_id'] ) && is_string( $_POST['post_id'] ) ? absint( $_POST['post_id'] ) : 0;
 	$post = get_post( $id );
-	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! $id || ! $post || ! in_array( $post->post_type, managed_post_types(), true )
+	if ( 'POST' !== request_http_method() || ! $id || ! $post || ! in_array( $post->post_type, managed_post_types(), true )
 		|| ! current_user_can( 'edit_post', $id ) ) { wp_die( '没有编辑此页面的权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_geo_' . $id );
 	$mode = maintenance_input( $_POST, 'mode' );
 	if ( 'preview' === $mode ) {
 		$type = maintenance_input( $_POST, 'kind' );
-		$rows = isset( $_POST['rows'] ) && is_array( $_POST['rows'] ) ? array_slice( wp_unslash( $_POST['rows'] ), 0, 3 ) : array();
+		$rows = isset( $_POST['rows'] ) && is_array( $_POST['rows'] ) ? array_slice( filter_var( wp_unslash( $_POST['rows'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ), 0, 3 ) : array();
 		if ( ! isset( geo_fields()[$type] ) ) { wp_die( '请选择页面类型。', '', array( 'response' => 400 ) ); }
 		$fields = geo_fields()[$type];
 		foreach ( $rows as $i => $row ) {
-			$extra = $_POST['llq_optional'][$type][$i] ?? array();
+			$extra = filter_var( wp_unslash( $_POST['llq_optional'][$type][$i] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
 			$row = is_array( $row ) ? $row : array();
-			if ( is_array( $extra ) ) { $row = array_replace( $row, array_intersect_key( wp_unslash( $extra ), $fields ) ); }
+			if ( is_array( $extra ) ) { $row = array_replace( $row, array_intersect_key( $extra, $fields ) ); }
 			$rows[$i] = geo_draft_row( $row, $fields );
 		}
 		$draft = array( 'rows' => $rows, 'kind' => $type, 'hash' => hash( 'sha256', $post->post_content ) );
@@ -208,7 +208,7 @@ function geo_submit(): void {
 	}
 	$token = maintenance_input( $_POST, 'apply' === $mode ? 'draft_token' : 'publication_token' );
 	if ( 'undo' === $mode ) {
-		confirm_write( '撤回「' . get_the_title( $id ) . '」中最近一次写入的问答？将核对是否有人工修改。', geo_url( $id ) );
+		confirm_write( '撤回「' . get_the_title( $id ) . '」中最近一次写入的问答？将核对是否有人工修改。', geo_url( $id ), wp_unslash( $_POST ) );
 	}
 	$key = 'llq_geo_lock_' . $id;
 	if ( ! add_option( $key, time(), '', false ) ) {
@@ -305,18 +305,18 @@ function geo_form( int $id, string $mode ): void {
 }
 
 function render_geo(): void {
-	$id = absint( maintenance_input( $_GET, 'post_id' ) );
+	$id = absint( query_value( 'post_id' ) );
 	$post = $id ? get_post( $id ) : null;
 	echo '<div class="wrap llq-workspace llq-geo-screen">';
 	$notices = array( 'preview' => '已保存草稿。', 'apply' => '已写入公开正文。', 'undo' => '已撤回上次写入。' );
-	$result = maintenance_input( $_GET, 'result' );
+	$result = query_value( 'result' );
 	if ( isset( $notices[$result] ) ) { workspace_message( $notices[$result], 'success' ); }
 	$can_open = $post && current_user_can( 'edit_post', $id ) && in_array( $post->post_type, managed_post_types(), true );
-	$search = sanitize_text_field( maintenance_input( $_GET, 'geo_search' ) );
+	$search = sanitize_text_field( query_value( 'geo_search' ) );
 	$saved_draft = $can_open ? get_user_meta( get_current_user_id(), geo_draft_key_prefix() . $id, true ) : array();
 	$draft = is_array( $saved_draft ) && is_string( $saved_draft['kind'] ?? null ) && is_array( $saved_draft['rows'] ?? null ) ? $saved_draft : array();
 	$types = entity_choices( $can_open ? $id : 0 );
-	$selected_type = maintenance_input( $_GET, 'geo_kind' );
+	$selected_type = query_value( 'geo_kind' );
 	$selected_type = isset( $types[$selected_type] ) ? $selected_type : '';
 	if ( $can_open ) {
 		echo '<div class="llq-page-intro">';

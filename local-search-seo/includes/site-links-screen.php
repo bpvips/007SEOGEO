@@ -148,10 +148,10 @@ function render_site_links( array $state ): void {
 	}
 	unset( $target );
 	$ids['health'] = array_merge( $ids['broken'], $ids['redirect'], $ids['unknown'], array_diff( array_keys( $targets ), $ids['broken'], $ids['redirect'], $ids['unknown'] ) );
-	$view = audit_screen_value( $_GET, 'view' );
+	$view = query_value( 'view' );
 	if ( ! isset( $tabs[$view] ) ) { $view = 'pages'; }
 	$pages = max( 1, (int) ceil( count( $ids[$view] ) / 20 ) );
-	$paged = min( $pages, max( 1, (int) audit_screen_value( $_GET, 'pg' ) ) );
+	$paged = min( $pages, max( 1, (int) query_value( 'pg' ) ) );
 	?>
 	<section class="llq-panel llq-site-links">
 		<h2>从首页能到达哪些页面？</h2>

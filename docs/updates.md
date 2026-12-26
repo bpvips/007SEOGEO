@@ -2,17 +2,19 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.9.9.2 · Self-hosted WordPress release
+适用版本 1.10.0 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.9.9.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.2/007SEOGEO-1.9.9.2.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.9.9.2.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.2/007SEOGEO-1.9.9.2.zip.sha256) | 校验文件 · Checksum file |
-| [v1.9.9.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.2) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.10.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.10.0/007SEOGEO-1.10.0.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.10.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.10.0/007SEOGEO-1.10.0.zip.sha256) | 校验文件 · Checksum file |
+| [v1.10.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.10.0) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.9.9.2 升级提示
+### 1.10.0 升级提示
+
+现有 GitHub 用户请使用上表中的 **007SEOGEO-1.10.0.zip**。目录版使用相同目录名，覆盖安装将切换更新渠道。目录版尚未上架，不会收到本项目的 GitHub 自动更新。
 
 升级前请备份数据库及插件文件。已启用 1.9.8.1 或更高版本的用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。先前批次生成的报告不包含新的层级判断。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
 
@@ -81,7 +83,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.9.9.2.zip'
+$zip = '007SEOGEO-1.10.0.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -91,19 +93,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.9.9.2.zip.sha256
+sha256sum -c 007SEOGEO-1.10.0.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.9.9.2.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.10.0.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-869d645521d00fd302a6b25d0eb3549f158c1c44bb1e1f2cd80efa28f4b2b7dc
+82a9d380fb63adefebba7ce422e8a1c3fce91d19fc88db71f138b205766947bd
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

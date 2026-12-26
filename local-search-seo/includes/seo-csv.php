@@ -7,8 +7,8 @@ function csv_safe_cell( string $value ): string {
 	return preg_match( "/^(?:'|[\\s\\x{FEFF}]*[=+@\\-]|[\\t\\r\\n])/u", $value ) ? "'" . $value : $value;
 }
 
-function csv_export_pages(): void {
-	$part = absint( maintenance_input( $_POST, 'part' ) );
+function csv_export_pages( array $request ): void {
+	$part = absint( maintenance_input( $request, 'part' ) );
 	$types = audit_content_types();
 	if ( $part < 1 || $part > 100000 || ! $types ) { wp_die( '批次或类型无效。', '', array( 'response' => 400 ) ); }
 	$ids = get_posts( array( 'fields' => 'ids', 'post_type' => $types, 'post_status' => 'publish', 'has_password' => false, 'numberposts' => 500, 'offset' => 500 * ( $part - 1 ), 'order' => 'ASC', 'orderby' => 'ID' ) );
@@ -83,17 +83,16 @@ function csv_read_pages( string $raw ) {
 	return $rows ? array_values( $rows ) : transfer_error( '未找到可导入的行。' );
 }
 
-function csv_preview_part() {
-	$file = $_FILES['sheet'] ?? null;
+function csv_preview_part( array $request, ?array $file ) {
 	if ( ! $file || UPLOAD_ERR_OK !== $file['error'] || $file['size'] > 4194304 || ! is_uploaded_file( $file['tmp_name'] ) ) { return transfer_error( '请上传有效的 CSV 文件。' ); }
 	$raw = file_get_contents( $file['tmp_name'], false, null, 0, 4194305 );
 	if ( ! is_string( $raw ) ) { return transfer_error( '无法读取文件。' ); }
 	$rows = csv_read_pages( $raw );
 	if ( is_wp_error( $rows ) ) { return $rows; }
-	$part = absint( maintenance_input( $_POST, 'part' ) );
+	$part = absint( maintenance_input( $request, 'part' ) );
 	$total = (int) ceil( count( $rows ) / 20 );
 	if ( $part < 1 || $part > $total ) { return transfer_error( '这份文件共 ' . $total . ' 批，请核对批次。' ); }
-	return transfer_plan( array( 'kind' => 'seo', 'rows' => array_slice( $rows, ( $part - 1 ) * 20, 20 ) ), '1' !== maintenance_input( $_POST, 'replace' ) );
+	return transfer_plan( array( 'kind' => 'seo', 'rows' => array_slice( $rows, ( $part - 1 ) * 20, 20 ) ), '1' !== maintenance_input( $request, 'replace' ) );
 }
 
 function render_csv_tools(): void {

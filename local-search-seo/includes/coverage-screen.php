@@ -181,9 +181,9 @@ function render_coverage_results( array $state ): void {
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
 	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_review' => '图片说明或尺寸' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
-	$view = audit_screen_value( $_GET, 'scope' );
+	$view = query_value( 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';
-	$group = audit_screen_value( $_GET, 'group' );
+	$group = query_value( 'group' );
 	$ids = array_fill_keys( array_keys( $filters ), array() );
 	foreach ( $rows as $id => $row ) {
 		$ids['all'][] = $id;
@@ -219,7 +219,7 @@ function render_coverage_results( array $state ): void {
 		} );
 	}
 	$pages = max( 1, (int) ceil( count( $selection ) / 20 ) );
-	$page = min( $pages, max( 1, (int) audit_screen_value( $_GET, 'pg' ) ) );
+	$page = min( $pages, max( 1, (int) query_value( 'pg' ) ) );
 	?>
 	<section class="llq-panel">
 		<div class="llq-review-heading">
@@ -285,7 +285,7 @@ function render_coverage_screen(): void {
 	$total = count( $state['queue'] ?? array() );
 	$cursor = $state['cursor'] ?? 0;
 	$pending = $total > $cursor;
-	$links = '1' === audit_screen_value( $_GET, 'links' );
+	$links = '1' === query_value( 'links' );
 	$ready = ! $pending && $total && ! empty( $state['links_version'] );
 	?>
 	<div class="wrap llq-workspace llq-site-audit llq-coverage">

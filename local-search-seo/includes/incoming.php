@@ -36,6 +36,7 @@ function audit_link_key( string $href, string $base ): string {
 function audit_store_links( int $run, int $id, $record ): bool {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_links';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在快照事务内删除当前来源的旧链接，防止复查残留。
 	if ( false === $wpdb->delete( $table, array( 'run_id' => $run, 'source_id' => $id ) ) ) { return false; }
 	$post = $id ? get_post( $id ) : null;
 	if ( ! $post || ! route_public_post( $id ) ) { return true; }
@@ -63,25 +64,12 @@ function audit_store_links( int $run, int $id, $record ): bool {
 	foreach ( $sets as $wanted => $set ) {
 		foreach ( array_chunk( $set, 100 ) as $chunk ) {
 			$values = array( $table );
-			$placeholders = implode( ',', array_fill( 0, count( $chunk ), '(%d,%d,%d,%s)' ) );
 			foreach ( $chunk as $key ) { array_push( $values, $run, $id, $wanted, $key ); }
-			if ( false === $wpdb->query( $wpdb->prepare( "INSERT INTO %i (run_id,source_id,wanted,link_key) VALUES {$placeholders}", $values ) ) ) { return false; }
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- 同一事务内分组写入链接索引，一个表名及每条四个值均使用对应占位符。
+			if ( false === $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (run_id,source_id,wanted,link_key) VALUES ' . implode( ',', array_fill( 0, count( $chunk ), '(%d,%d,%d,%s)' ) ), $values ) ) ) { return false; }
 		}
 	}
 	return true;
-}
-
-function audit_unlinked_sql( int $only_id = 0, array $source_ids = array() ): string {
-	global $wpdb;
-	$table = $wpdb->prefix . 'local_search_seo_links';
-	$only = $only_id ? $wpdb->prepare( ' AND w.source_id=%d', $only_id ) : '';
-	if ( $source_ids ) {
-		$only .= ' AND w.source_id IN (' . implode( ',', array_map( 'absint', $source_ids ) ) . ')';
-	}
-	return $wpdb->prepare( "SELECT w.source_id FROM {$table} w LEFT JOIN {$table} l
-		ON l.run_id=w.run_id AND l.link_key=w.link_key AND l.wanted=0 AND l.source_id<>w.source_id
-		WHERE w.wanted=1 AND w.run_id=(SELECT snapshot FROM {$wpdb->prefix}local_search_seo_audit_state WHERE id=1) AND w.run_id >= %d {$only}
-		GROUP BY w.source_id HAVING COUNT(l.source_id)=0", (int) get_option( 'llq_links_first_report', 1 ) );
 }
 
 /** Source IDs and text matches from the same completed run. Never guess at a missing old index. */
@@ -89,13 +77,14 @@ function audit_page_connections( int $id ): array {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_links';
 	$state = $wpdb->prefix . 'local_search_seo_audit_state';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按本页键值与最新快照联表匹配真实来源和相同正文。
 	$matches = $wpdb->get_results( $wpdb->prepare(
 		"SELECT DISTINCT target.wanted, origin.source_id
-		FROM {$table} target INNER JOIN {$state} s ON s.id=1 AND target.run_id=s.snapshot
-		LEFT JOIN {$table} origin ON origin.run_id=target.run_id AND origin.link_key=target.link_key
+		FROM %i target INNER JOIN %i s ON s.id=1 AND target.run_id=s.snapshot
+		LEFT JOIN %i origin ON origin.run_id=target.run_id AND origin.link_key=target.link_key
 			AND origin.source_id<>target.source_id
 			AND ((target.wanted=3 AND origin.wanted=0) OR (target.wanted=2 AND origin.wanted=2))
-		WHERE target.source_id=%d AND target.wanted IN (2,3) ORDER BY target.wanted,origin.source_id", $id ), ARRAY_A );
+		WHERE target.source_id=%d AND target.wanted IN (2,3) ORDER BY target.wanted,origin.source_id", $table, $state, $table, $id ), ARRAY_A );
 	$groups = array();
 	foreach ( $matches as $row ) {
 		$role = (int) $row['wanted'];

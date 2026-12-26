@@ -168,7 +168,7 @@ function editor_check_result( \WP_Post $saved, array $fields ): array {
 }
 
 function editor_check_ajax(): void {
-	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) { wp_send_json_error( null, 405 ); }
+	if ( 'POST' !== request_http_method() ) { wp_send_json_error( null, 405 ); }
 	$id = isset( $_POST['id'] ) && is_string( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 	check_ajax_referer( 'llq_editor_check_' . $id, 'nonce' );
 	$post = $id ? get_post( $id ) : null;
@@ -178,13 +178,15 @@ function editor_check_ajax(): void {
 	$fields = array();
 	foreach ( array( 'body', 'name', 'excerpt', 'title', 'description', 'focus', 'priority', 'canonical', 'noindex' ) as $key ) {
 		if ( ! isset( $_POST[$key] ) || ! is_string( $_POST[$key] ) ) { wp_send_json_error( null, 400 ); }
-		$fields[$key] = wp_unslash( $_POST[$key] );
+		// The body must retain the original markup for tag counting and editor offsets.
+		$fields[$key] = filter_var( wp_unslash( $_POST[$key] ), FILTER_VALIDATE_REGEXP, REQUEST_TEXT );
+		if ( ! is_string( $fields[$key] ) ) { wp_send_json_error( null, 400 ); }
 		if ( strlen( $fields[$key] ) > ( 'body' === $key ? EDITOR_CHECK_LIMIT : 16384 ) ) { wp_send_json_error( null, 413 ); }
 	}
 	foreach ( array( 'related', 'intent' ) as $key ) {
 		if ( ! isset( $_POST[$key] ) ) { continue; }
-		if ( ! is_string( $_POST[$key] ) || strlen( $_POST[$key] ) > 2048 ) { wp_send_json_error( null, 400 ); }
-		$fields[$key] = wp_unslash( $_POST[$key] );
+		$fields[$key] = filter_var( wp_unslash( $_POST[$key] ), FILTER_VALIDATE_REGEXP, REQUEST_TEXT );
+		if ( ! is_string( $fields[$key] ) || strlen( $fields[$key] ) > 2048 ) { wp_send_json_error( null, 400 ); }
 	}
 	wp_send_json_success( editor_check_result( $post, $fields ) );
 }

@@ -92,6 +92,7 @@ function image_bulk_write( array $row, bool $undo, bool $sqlite ): bool {
 	if ( ! function_exists( 'wp_check_post_lock' ) ) { require_once ABSPATH . 'wp-admin/includes/post.php'; }
 	if ( ! bulk_eligible( $id ) || wp_check_post_lock( $id ) ) { return false; }
 	$current = ( $sqlite
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在批次事务中读最新正文及可见性，防止覆盖后续编辑。
 		? $wpdb->get_row( $wpdb->prepare( "SELECT post_content,post_status,post_type,post_password FROM {$wpdb->posts} WHERE ID=%d", $id ), ARRAY_A )
 		: $wpdb->get_row( $wpdb->prepare( "SELECT post_content,post_status,post_type,post_password FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $id ), ARRAY_A ) );
 	if ( $wpdb->last_error ) { throw new \RuntimeException(); }
@@ -114,6 +115,7 @@ function image_bulk_write( array $row, bool $undo, bool $sqlite ): bool {
 	clean_post_cache( $id );
 	if ( ! bulk_eligible( $id ) ) { return false; }
 	$updated = wp_update_post( wp_slash( array( 'ID' => $id, 'post_content' => $html ) ), true );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 保存后核对数据库实际正文，发现过滤器改写时回滚事务。
 	if ( is_wp_error( $updated ) || ! $updated || $html !== $wpdb->get_var( $wpdb->prepare( "SELECT post_content FROM {$wpdb->posts} WHERE ID=%d", $id ) ) ) {
 		throw new \RuntimeException( '图片保存结果与预览不同，已取消本批修改。' );
 	}
@@ -121,8 +123,8 @@ function image_bulk_write( array $row, bool $undo, bool $sqlite ): bool {
 }
 
 function render_image_bulk( string $selection ): void {
-	$page = max( 1, (int) maintenance_input( $_GET, 'list_page' ) );
-	$part = max( 1, (int) maintenance_input( $_GET, 'images_page' ) );
+	$page = max( 1, (int) query_value( 'list_page' ) );
+	$part = max( 1, (int) query_value( 'images_page' ) );
 	$ids = array();
 	$next = false;
 	if ( '' !== $selection ) {
@@ -134,6 +136,7 @@ function render_image_bulk( string $selection ): void {
 			return;
 		}
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 从自有检查快照按缺失 Alt 位和页码读取当前候选，避免全表载入。
 		$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
 			"SELECT post_id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d AND post_id>0 AND (findings & %d) <> 0 ORDER BY post_id LIMIT 11 OFFSET %d",
 			$state['snapshot'], content_rules()['image_alt'][0], 10 * ( $page - 1 )

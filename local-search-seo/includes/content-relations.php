@@ -70,10 +70,15 @@ function relation_candidates( array $signatures, array $exact ): array {
 function relation_orphans( int $run, array $subset = array() ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_links';
-	$filter = $subset ? ' AND t.source_id IN (' . implode( ',', array_map( 'absint', $subset ) ) . ')' : '';
-	$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT t.source_id FROM {$table} t LEFT JOIN {$table} l
+	// Keep a valid IN list even when no segment filter is needed.
+	$ids_to_match = $subset ? array_map( 'absint', $subset ) : array( 0 );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 从最新链接索引反查正文入链，来源允许跨报告分段。
+	$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT t.source_id FROM %i t LEFT JOIN %i l
 		ON l.run_id=t.run_id AND l.wanted=0 AND l.link_key=t.link_key AND l.source_id<>t.source_id
-		WHERE t.run_id=%d AND t.wanted=3{$filter} GROUP BY t.source_id HAVING COUNT(l.source_id)=0", $run ) ) );
+		WHERE t.run_id=%d AND t.wanted=3 AND ( %d=0 OR t.source_id IN (" . implode( ',', array_fill( 0, count( $ids_to_match ), '%d' ) ) . ") )
+		GROUP BY t.source_id HAVING COUNT(l.source_id)=0",
+		array_merge( array( $table, $table, $run, (int) (bool) $subset ), $ids_to_match )
+	) ) );
 	if ( $wpdb->last_error ) { return audit_db_error(); }
 	$skip = array( 0 );
 	if ( 'page' === get_option( 'show_on_front' ) ) {
@@ -112,12 +117,13 @@ function relation_refine( array $pairs, array $texts, array $exact ): array {
 function relation_neighbours( int $run ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_links';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 取同一批的指纹核对缓存摘要，单页复查可改变原批次内容。
 	$keys = $wpdb->get_results( $wpdb->prepare(
 		"SELECT source_id, MAX(CASE WHEN wanted=2 THEN link_key END) AS body_hash,
 		 MAX(CASE WHEN wanted=4 THEN link_key END) AS a, MAX(CASE WHEN wanted=5 THEN link_key END) AS b,
 		 MAX(CASE WHEN wanted=6 THEN link_key END) AS c, MAX(CASE WHEN wanted=7 THEN link_key END) AS d
-		 FROM {$table} WHERE run_id=%d AND wanted BETWEEN 2 AND 7 AND wanted<>3
-		 GROUP BY source_id ORDER BY source_id LIMIT 5000", $run
+		 FROM %i WHERE run_id=%d AND wanted BETWEEN 2 AND 7 AND wanted<>3
+		 GROUP BY source_id ORDER BY source_id LIMIT 5000", $table, $run
 	), ARRAY_A );
 	if ( $wpdb->last_error ) { return audit_db_error(); }
 	$signatures = $exact = array();
@@ -144,9 +150,9 @@ function relation_neighbours( int $run ) {
 	}
 	$texts = array();
 	foreach ( array_chunk( array_slice( array_keys( $ids ), 0, 120 ), 20 ) as $chunk ) {
-		$list = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 直接限制正文长度与当前可见性，避免载入超大文章和元数据。
 		$posts = $wpdb->get_results( $wpdb->prepare( "SELECT ID,post_content FROM {$wpdb->posts}
-			WHERE ID IN ($list) AND post_status='publish' AND post_password='' AND LENGTH(post_content)<=65536", $chunk ) );
+			WHERE ID IN (" . implode( ',', array_fill( 0, count( $chunk ), '%d' ) ) . ") AND post_status='publish' AND post_password='' AND LENGTH(post_content)<=65536", $chunk ) );
 		if ( $wpdb->last_error ) { return audit_db_error(); }
 		foreach ( $posts as $post ) { $texts[(int) $post->ID] = entity_text( strip_shortcodes( $post->post_content ) ); }
 	}
@@ -201,13 +207,13 @@ function relation_suggestions( int $id, array $incoming ) {
 	foreach ( $phrases as $phrase ) {
 		$conditions[] = '%' . $wpdb->esc_like( $phrase ) . '%';
 	}
-	$match = implode( ' OR ', array_fill( 0, count( $conditions ), 'p.post_content LIKE %s' ) );
 	$table = $wpdb->prefix . 'local_search_seo_links';
 	$state = $wpdb->prefix . 'local_search_seo_audit_state';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- 仅取当前快照可见页面的候选编号，每个短语均由 esc_like 处理并绑定一个 %s。
 	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p
-		INNER JOIN {$state} s ON s.id=1 INNER JOIN {$table} t ON t.run_id=s.snapshot AND t.source_id=p.ID AND t.wanted=2
-		WHERE p.ID<>%d AND p.post_status='publish' AND p.post_password='' AND ($match)
-		ORDER BY p.post_modified_gmt DESC,p.ID DESC LIMIT 40", array_merge( array( $id ), $conditions ) ) );
+		INNER JOIN %i s ON s.id=1 INNER JOIN %i t ON t.run_id=s.snapshot AND t.source_id=p.ID AND t.wanted=2
+		WHERE p.ID<>%d AND p.post_status='publish' AND p.post_password='' AND (" . implode( ' OR ', array_fill( 0, count( $conditions ), 'p.post_content LIKE %s' ) ) . ")
+		ORDER BY p.post_modified_gmt DESC,p.ID DESC LIMIT 40", array_merge( array( $state, $table, $id ), $conditions ) ) );
 	if ( $wpdb->last_error ) { return audit_db_error(); }
 	$suggestions = array();
 	foreach ( array_diff( array_map( 'intval', $ids ), $incoming ) as $source ) {
@@ -260,7 +266,7 @@ function render_relation_tools( string $selected, array $groups, array $records 
 		echo '<p>复核相似度达到 75% 才列为近似正文。请核对型号与用途。</p>';
 		echo '<details><summary>比较范围和限制</summary><p>按编号分析前 5,000 篇有正文索引的页面，每篇至少 120 个有效字符和 32 个不同五字片段。长文取首、中、尾共 6,000 字。每页最多比较 3 个候选。自动复核最多 120 页，每页原文不超过 64 KB，超出范围可打开详情逐页核对。完全相同的正文按原规则单列。</p></details>';
 	}
-	render_link_sampler( $records, $entry || 'links' === audit_screen_value( $_GET, 'show' ) );
+	render_link_sampler( $records, $entry || 'links' === query_value( 'show' ) );
 	echo '</section>';
 }
 

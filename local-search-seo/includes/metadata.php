@@ -2,6 +2,8 @@
 namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/request.php';
 require_once __DIR__ . '/seo-templates.php';
 
 require_once __DIR__ . '/content-topics.php';

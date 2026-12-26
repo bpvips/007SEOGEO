@@ -28,7 +28,7 @@ function site_tag_sample( \DOMXPath $doc ): array {
 }
 
 function site_tag_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_site_tags', '_llq_site_nonce' );
 	$old = (array) get_option( 'llq_site_tags', array() );
 	$home = 'page' === get_option( 'show_on_front' ) ? absint( get_option( 'page_on_front' ) ) : 0;
@@ -38,14 +38,15 @@ function site_tag_submit(): void {
 	if ( ! hash_equals( wp_hash( serialize( array( $old, $home ) ) ), maintenance_input( $_POST, 'stamp' ) ) ) { $abort( '首页或设置已变动，请刷新。' ); }
 	$updates = $old;
 	if ( 'save' === $submit ) {
+		$tags = filter_var( wp_unslash( $_POST['tags'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
 		foreach ( site_tag_names() as $name => $label ) {
-			if ( ! is_string( $_POST['tags'][$name] ?? null ) ) { $abort( '字段不完整。' ); }
-			$value = maintenance_input( $_POST['tags'], $name );
+			if ( ! is_string( $tags[$name] ?? null ) ) { $abort( '字段不完整。' ); }
+			$value = trim( $tags[$name] );
 			if ( '' === $value ) { unset( $updates[$name] ); continue; }
 			if ( ! preg_match( '/^[A-Za-z0-9._:+\/=-]{1,256}$/D', $value ) ) { $abort( $label . ' 仅填写公开 meta 标签的 content 值。' ); }
 			$updates[$name] = $value;
 		}
-		confirm_write( '在公开首页添加或移除站点验证标签？仅使用自己平台账户生成的公开验证值。', $url );
+		confirm_write( '在公开首页添加或移除站点验证标签？仅使用自己平台账户生成的公开验证值。', $url, wp_unslash( $_POST ) );
 	} elseif ( 'test' !== $submit ) { $abort( '请选择操作。' ); }
 	$probe = share_render_probe( $home );
 	$stored = array_diff_assoc( $updates, $old );

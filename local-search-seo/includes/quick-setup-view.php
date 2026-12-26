@@ -12,9 +12,9 @@ function quick_setup_form( string $phase, string $ticket = '' ): void {
 }
 
 function render_quick_setup(): void {
-	$ticket = maintenance_input( $_GET, 'ticket' );
+	$ticket = query_value( 'ticket' );
 	$state = wp_is_uuid( $ticket, 4 ) ? get_transient( quick_setup_key( $ticket ) ) : false;
-	$editing = 'start' === maintenance_input( $_GET, 'setup' );
+	$editing = 'start' === query_value( 'setup' );
 	?>
 	<div class="wrap llq-workspace llq-setup">
 		<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo' ) ); ?>">← 返回优化总览</a>
@@ -25,7 +25,7 @@ function render_quick_setup(): void {
 			echo '<p><a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">查看最近一次保存或撤回记录 →</a></p>';
 		}
 		?>
-		<?php if ( 'unchanged' === maintenance_input( $_GET, 'setup' ) ) : ?>
+		<?php if ( 'unchanged' === query_value( 'setup' ) ) : ?>
 			<section class="llq-panel"><h2>没有需要保存的改动</h2><p>当前资料保持不变。</p>
 			<div class="llq-actions"><?php render_public_recheck( array( 'ids' => '0' ), '去复检首页' ); ?>
 			<a href="<?php echo esc_url( quick_setup_url() ); ?>">返回填写资料</a></div></section>

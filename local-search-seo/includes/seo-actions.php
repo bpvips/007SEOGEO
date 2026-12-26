@@ -52,7 +52,7 @@ function render_coverage_actions( array $rows, array $selection, int $page ): vo
 		foreach ( $stats as $label => $count ) { echo '<p>' . esc_html( $label . '　' . $count . ' 页' ) . '</p>'; }
 		echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">检查类型和商品字段映射</a>　<a href="' . esc_url( coverage_url( array( 'scope' => 'facts' ) ) ) . '">逐页核对</a></details>';
 	}
-	if ( 'sharing' !== audit_screen_value( $_GET, 'scope' ) || output_seo_provider() ) { return; }
+	if ( 'sharing' !== query_value( 'scope' ) || output_seo_provider() ) { return; }
 	$items = array();
 	foreach ( array_slice( $selection, ( $page - 1 ) * 20, 20 ) as $offset ) {
 		$row = $rows[$offset] ?? array();

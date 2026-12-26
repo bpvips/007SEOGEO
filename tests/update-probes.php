@@ -18,6 +18,7 @@ class WP_Error {
 	public $code;
 	function __construct( $code, $message ) { $this->code = $code; }
 }
+function wp_unslash( $value ) { return $value; }
 function is_wp_error( $result ) { return $result instanceof WP_Error; }
 function wp_strip_all_tags( $s ) { return strip_tags( $s ); }
 function esc_html( $s ) { return htmlspecialchars( $s ); }

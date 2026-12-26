@@ -53,7 +53,7 @@ function share_result_key(): string {
 
 function render_share_result(): void {
 	$p = get_transient( share_result_key() );
-	if ( ! is_array( $p ) || $p['token'] !== maintenance_input( $_GET, 'share_result' ) ) { workspace_message( '分享预览已失效，请重新验证。' ); return; }
+	if ( ! is_array( $p ) || $p['token'] !== query_value( 'share_result' ) ) { workspace_message( '分享预览已失效，请重新验证。' ); return; }
 	if ( empty( $p['values'] ) ) { workspace_message( $p['message'], ! empty( $p['ok'] ) ? 'success' : 'warning' ); return; }
 	$id = $p['id'];
 	if ( $id && ! bulk_eligible( $id ) ) { return; }
@@ -104,7 +104,7 @@ function share_verified_output( array $probe, array $values ): bool {
 }
 
 function share_verify_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_share_verify' );
 	$id = maintenance_input( $_POST, 'post_id' );
 	$stage = maintenance_input( $_POST, 'stage' );
@@ -126,7 +126,7 @@ function share_verify_submit(): void {
 		}
 		$p = get_transient( share_result_key() );
 		if ( 'apply' !== $stage || empty( $p['values'] ) || $p['id'] !== $id || ! hash_equals( $p['token'], $ticket ) || $p['current'] !== $current ) { $fail(); }
-		$wanted = array_intersect_key( $p['values'], array_flip( array_filter( (array) ( $_POST['formats'] ?? array() ), 'is_string' ) ) );
+		$wanted = array_intersect_key( $p['values'], array_flip( array_filter( (array) ( filter_var( wp_unslash( $_POST['formats'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FORMATS ) ), 'is_string' ) ) );
 		if ( ! $wanted ) { $fail(); }
 		$result = share_commit_verified( $id, $item, $wanted, $current );
 		if ( empty( $result['written'] ) ) { $fail(); }

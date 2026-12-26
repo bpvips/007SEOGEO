@@ -1430,6 +1430,22 @@ $contracts = [
             && is_wp_error(LocalSearchSEO\audit_batch_prefix([2,3],$sizes,16*MB_IN_BYTES))
             && LocalSearchSEO\audit_batch_prefix([2,3],$sizes,128*MB_IN_BYTES)===[2];
     },
+    'public_request_filters_keep_card_names_urls_and_nested_facts' => static function() {
+        $original=$_GET;
+        try {
+            $_GET=['rest_route'=>['malformed'],'post_id'=>'17x','source'=>'/example/%20/','test'=>'<script>'];
+            $labels=[5=>['Open Graph','X Card']];
+            $facts=[['prompt'=>'What size?', 'value'=>"5' 10\"", 'answer'=>"A\nB", 'source'=>'https://example.org/a%20b']];
+            return LocalSearchSEO\query_has_marker('rest_route')
+                && LocalSearchSEO\query_value('post_id')===''
+                && LocalSearchSEO\query_value('source')==='/example/%20/'
+                && LocalSearchSEO\query_value('test')===''
+                && filter_var($labels,FILTER_VALIDATE_REGEXP,LocalSearchSEO\REQUEST_FORMATS)===$labels
+                && filter_var($facts,FILTER_VALIDATE_REGEXP,LocalSearchSEO\REQUEST_FIELDS)===$facts
+                && filter_var(['Other'],FILTER_VALIDATE_REGEXP,LocalSearchSEO\REQUEST_FORMATS)===[false]
+                && filter_var("bad\x00value",FILTER_VALIDATE_REGEXP,LocalSearchSEO\REQUEST_TEXT)===false;
+        } finally {$_GET=$original;}
+    },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');
         define('RANK_MATH_VERSION', '1.0.283');

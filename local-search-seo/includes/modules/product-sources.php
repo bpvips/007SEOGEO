@@ -70,6 +70,7 @@ function product_record( $post, ?string $title = null ): array {
 	$id = (int) $post->ID;
 	try {
 		$native = catalog_product_data( $post ) ?: commerce_product_data( $post );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 商品资料适配器使用的公开 LLQ 接口。
 		$native = apply_filters( 'llq_seo_product_data', $native, $id, $post );
 	} catch ( \Throwable $error ) {
 		$empty['conflicts'][] = '商品接口暂时不可用，请检查提供资料的组件。';

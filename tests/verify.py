@@ -2,6 +2,9 @@
 from pathlib import Path
 import re
 import subprocess
+import sys
+import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "local-search-seo"
@@ -9,6 +12,40 @@ PLUGIN = ROOT / "local-search-seo"
 
 def read_headers(path):
     return dict(re.findall(r"^[ \t]*\*?[ \t]*([\w ]+?):[ \t]*(.*?)[ \t]*$", path.read_text("utf-8"), re.M))
+
+
+def verify_channels():
+    """Compare the actual artifacts, including the default invocation used for releases."""
+    prefix = PLUGIN.name + "/"
+    entry = prefix + "local-search-seo.php"
+    readme = prefix + "readme.txt"
+    updater = prefix + "includes/updates.php"
+    build = [sys.executable, str(ROOT / "tests" / "build-release.py")]
+    with tempfile.TemporaryDirectory() as temp:
+        github = Path(temp) / "github.zip"
+        directory = Path(temp) / "wordpress-org.zip"
+        subprocess.run([*build, str(github)], check=True)
+        subprocess.run([*build, "--channel", "wordpress-org", str(directory)], check=True)
+        with zipfile.ZipFile(github) as gh, zipfile.ZipFile(directory) as wp:
+            if updater not in gh.namelist() or wp.namelist() != [p for p in gh.namelist() if p != updater]:
+                raise ValueError("Unexpected file differences between distribution channels")
+            for path in gh.namelist():
+                if gh.read(path) != (ROOT / path).read_bytes():
+                    raise ValueError(f"GitHub release changed source file: {path}")
+                if path not in (entry, readme, updater) and gh.read(path) != wp.read(path):
+                    raise ValueError(f"Unexpected channel change: {path}")
+            for path in wp.namelist():
+                if path.endswith((".php", ".txt")):
+                    content = wp.read(path)
+                    for marker in (b"Update URI:", b"includes/updates.php", b"Updates\\register(",
+                                   b"api.github.com", b"update_plugins_github.com", b"upgrader_pre_download"):
+                        if marker in content:
+                            raise ValueError(f"GitHub updater marker {marker!r} in directory file: {path}")
+            if not all(m in wp.read(entry) for m in (b"Author URI: https://bpvips.com/", b"Version: ")):
+                raise ValueError("WordPress.org metadata is incomplete")
+            if "升级前备份数据库".encode() not in wp.read(readme):
+                raise ValueError("WordPress.org readme lost the backup instructions")
+            subprocess.run(["php", "-l"], input=wp.read(entry), check=True, stdout=subprocess.DEVNULL)
 
 
 def verify():
@@ -43,6 +80,7 @@ def verify():
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
+    verify_channels()
     print(f"Verified local-search-seo {header['Version']}")
 
 

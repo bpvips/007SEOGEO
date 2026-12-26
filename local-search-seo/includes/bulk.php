@@ -93,6 +93,7 @@ function bulk_preview_key( string $token ): string {
 
 function bulk_history( string $id ) {
 	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 批次状态决定能否撤回，须读自有批次表的当前值。
 	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}llq_seo_batches WHERE id=%s", $id ), ARRAY_A );
 }
 
@@ -106,28 +107,35 @@ function bulk_execute( string $id, bool $undo ) {
 	$sqlite = ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE ) || ( defined( 'DATABASE_TYPE' ) && 'sqlite' === DATABASE_TYPE );
 	if ( ! $sqlite ) {
 		foreach ( array( $wpdb->posts, $wpdb->postmeta, $table, $wpdb->prefix . 'llq_seo_routes' ) as $required ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 每次写入前核实相关表仍使用支持事务的引擎。
 			$engine = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS WHERE Name=%s', $required ), ARRAY_A );
 			if ( ! in_array( strtolower( $engine['Engine'] ?? '' ), array( 'innodb', 'xtradb' ), true ) ) {
 				return new \WP_Error( 'engine', '此站点的文章、元数据或批次表未确认支持事务，无法保证批量修改与撤回同时保存。' );
 			}
 		}
 	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 批次快照与字段写入必须在同一事务提交。
 	if ( false === $wpdb->query( 'START TRANSACTION' ) ) { return maintenance_error(); }
 	$touched = $attempted = array();
 	try {
 		if ( ! $undo && $preview ) {
-			$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (id,actor,created,payload) VALUES (%s,%d,%d,%s)", $id, get_current_user_id(), time(), '[]' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 以自有批次表主键去重，并发重试不能重复写入。
+			$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (id,actor,created,payload) VALUES (%s,%d,%d,%s)", $table, $id, get_current_user_id(), time(), '[]' ) );
 			if ( false === $inserted ) { throw new \RuntimeException(); }
 		} else { $inserted = 0; }
 		// 重复提交等待首个事务完成后直接读取已提交的批次，不把共享锁升级为写锁。
 		if ( ! $undo && ! $inserted ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 同一批次已在其他事务提交，释放本次事务锁。
 			$wpdb->query( 'ROLLBACK' );
 			return bulk_history( $id ) ? true : maintenance_error();
 		}
-		if ( false === $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET id=id WHERE id=%s", $id ) ) ) { throw new \RuntimeException(); }
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 通过自有批次表主键取得行锁，避免执行与撤回交错。
+		if ( false === $wpdb->query( $wpdb->prepare( "UPDATE %i SET id=id WHERE id=%s", $table, $id ) ) ) { throw new \RuntimeException(); }
 		$record = bulk_history( $id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 批次不存在，退出前回滚事务。
 		if ( ! $record ) { $wpdb->query( 'ROLLBACK' ); return new \WP_Error( 'missing', '找不到该批次。' ); }
 		if ( $undo && $record['undone'] ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 并发撤回已生效，释放本次事务锁。
 			$wpdb->query( 'ROLLBACK' );
 			return true;
 		}
@@ -164,6 +172,7 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( ! $undo && ! empty( $row['fill'] ) && in_array( $field, array( 'title', 'description', 'keywords' ), true ) && '' !== trim( text_override( $post, $field ) ) ) { continue; }
 			// MySQL 使用加锁的当前读；SQLite 已通过上方的批次写入获取写锁。
 			$content = ( $sqlite
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在事务中核对发布状态及密码，不能使用旧文章缓存。
 				? $wpdb->get_row( $wpdb->prepare( "SELECT post_status,post_password,post_type FROM {$wpdb->posts} WHERE ID=%d", $post ), ARRAY_A )
 				: $wpdb->get_row( $wpdb->prepare( "SELECT post_status,post_password,post_type FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $post ), ARRAY_A ) );
 			if ( $wpdb->last_error ) { throw new \RuntimeException(); }
@@ -171,18 +180,21 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( ! $undo && ! empty( $row['vendor'] ) ) {
 				if ( is_layout_type( $content['post_type'] ) || ( in_array( $field, array( 'title', 'description' ), true ) && '' !== text_override( $post, $field ) ) ) { continue; }
 				$originals = ( $sqlite
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在同一事务中复核原插件字段的签名，避免迁移覆盖新编辑。
 					? $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, $row['origin'] ) )
 					: $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE", $post, $row['origin'] ) ) );
 				if ( $wpdb->last_error ) { throw new \RuntimeException(); }
 				if ( count( $originals ) !== 1 || ! hash_equals( $row['signature'], hash( 'sha256', (string) $originals[0] ) ) ) { continue; }
 			}
 			$stored = ( $sqlite
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 需读取实际行号和重复行，按原值执行条件写入。
 				? $wpdb->get_results( $wpdb->prepare( "SELECT meta_id,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, $key ), ARRAY_A )
 				: $wpdb->get_results( $wpdb->prepare( "SELECT meta_id,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE", $post, $key ), ARRAY_A ) );
 			if ( $wpdb->last_error ) { throw new \RuntimeException(); }
 			if ( count( $stored ) > 1 || ( $stored[0]['meta_value'] ?? '' ) !== $expected ) { continue; }
 			$stamp_key = $key . '_edit_stamp';
 			$stamp = ( $sqlite
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 撤回前核实同一事务内的最新编辑标记及行号。
 				? $wpdb->get_row( $wpdb->prepare( "SELECT meta_id,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, $stamp_key ), ARRAY_A )
 				: $wpdb->get_row( $wpdb->prepare( "SELECT meta_id,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE", $post, $stamp_key ), ARRAY_A ) );
 			if ( $wpdb->last_error ) { throw new \RuntimeException(); }
@@ -190,16 +202,21 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( (string) ( $stamp['meta_value'] ?? '' ) !== $expected_stamp ) { continue; }
 			if ( ! $undo && ( bulk_effective( $post, $field, $expected ) !== $row['was'] || bulk_effective( $post, $field, $wanted ) !== $row['will'] ) ) { continue; }
 			if ( ! $stored ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 持锁新增单条字段记录，提交后清理文章缓存。此处没有元数据筛选。
 				$ok = $wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post, 'meta_key' => $key, 'meta_value' => $wanted ) );
 			} elseif ( '' === $wanted ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 按主键和预期原值删除单行，原值用于并发保护。
 				$ok = $wpdb->delete( $wpdb->postmeta, array( 'meta_id' => $stored[0]['meta_id'], 'meta_value' => $expected ) );
 			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 按主键和预期原值更新单行，提交后清理文章缓存。
 				$ok = $wpdb->update( $wpdb->postmeta, array( 'meta_value' => $wanted ), array( 'meta_id' => $stored[0]['meta_id'], 'meta_value' => $expected ) );
 			}
 			if ( false === $ok ) { throw new \RuntimeException(); }
 			if ( $ok ) {
 				$next_stamp = wp_generate_uuid4();
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 按主键写入撤回标记，提交后清理文章缓存。
 				$stamped = $stamp ? $wpdb->update( $wpdb->postmeta, array( 'meta_value' => $next_stamp ), array( 'meta_id' => $stamp['meta_id'] ) )
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 新增标记与字段写入同一事务，不执行元数据搜索。
 					: $wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post, 'meta_key' => $stamp_key, 'meta_value' => $next_stamp ) );
 				if ( 1 !== $stamped ) { throw new \RuntimeException(); }
 				if ( ! $undo ) { $row['undo_stamp'] = $next_stamp; }
@@ -212,9 +229,11 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( false === audit_queue_page( $post ) ) { throw new \RuntimeException(); }
 		}
 		$payload = wp_json_encode( $rows, JSON_UNESCAPED_UNICODE );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 批次结果和撤回时间必须随字段写入一起提交。
 		if ( false === $payload || false === $wpdb->update( $table, array( 'payload' => $payload, 'undone' => $undo ? time() : 0 ), array( 'id' => $id ) )
 			|| false === $wpdb->query( 'COMMIT' ) ) { throw new \RuntimeException(); }
 	} catch ( \Throwable $error ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 任一写入失败时回滚批次及已写入的字段。
 		$wpdb->query( 'ROLLBACK' );
 		foreach ( array_keys( $attempted ) as $post ) { clean_post_cache( $post ); }
 		return maintenance_error();

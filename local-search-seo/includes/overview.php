@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 function render_overview(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
-	if ( in_array( maintenance_input( $_GET, 'setup' ), array( 'start', 'review', 'unchanged' ), true ) ) {
+	if ( in_array( query_value( 'setup' ), array( 'start', 'review', 'unchanged' ), true ) ) {
 		render_quick_setup();
 		return;
 	}

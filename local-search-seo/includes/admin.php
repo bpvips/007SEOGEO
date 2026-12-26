@@ -62,12 +62,12 @@ function plugin_shortcuts( $links ) {
 
 function redirect_old_menus() {
 	global $pagenow;
-	if ( 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ) {
+	if ( 'GET' !== request_http_method() || ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+	$page = sanitize_key( query_value( 'page' ) );
 	if ( 'tools.php' === $pagenow && 'local-search-seo-audit' === $page ) {
-		wp_safe_redirect( audit_screen_url( audit_view_args( $_GET ) ) );
+		wp_safe_redirect( audit_screen_url( audit_view_args() ) );
 		exit;
 	}
 	if ( 'options-general.php' === $pagenow && in_array( $page, array( 'local-search-seo', 'local-search-seo-onboarding' ), true ) ) {
@@ -284,7 +284,7 @@ function render_home_field( string $key, string $label, int $front, string $save
 }
 
 function save_site_visibility(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '仅管理员可更改全站索引设置。', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'llq_site_visibility' );
@@ -342,7 +342,7 @@ function render_settings_page() {
 		</section>
 		<section class="llq-panel" id="llq-search-visibility" data-llq-tab-panel="home">
 		<h2>搜索引擎可见性</h2>
-		<?php if ( '1' === maintenance_input( $_GET, 'visibility_saved' ) ) : ?>
+		<?php if ( '1' === query_value( 'visibility_saved' ) ) : ?>
 			<div class="notice notice-success inline"><p>已更新 WordPress 全站索引设置。</p></div>
 		<?php endif; ?>
 		<p>
@@ -403,7 +403,7 @@ function render_editor_panel( $post ) {
 	$index_status = meta_value( $id, 'noindex' );
 	wp_nonce_field( 'local_search_seo_post_' . $id, 'local_search_seo_nonce', false );
 	?>
-	<div class="llq-editor-fields" data-llq-tabs="editor" data-llq-entry="<?php echo esc_attr( maintenance_input( $_GET, 'llq_panel' ) ); ?>">
+	<div class="llq-editor-fields" data-llq-tabs="editor" data-llq-entry="<?php echo esc_attr( query_value( 'llq_panel' ) ); ?>">
 	<?php if ( get_transient( $notice_key ) ) {
 		delete_transient( $notice_key );
 		workspace_message( '规范网址无效，已保留原值。请填写包含本站域名及相同协议的完整网址。', 'error' );
@@ -547,46 +547,47 @@ function save_editor_panel( $post_id, $post ) {
 	if ( ! isset( $_POST['local_search_seo_nonce'], $_POST['local_search_seo'] ) || ! is_string( $_POST['local_search_seo_nonce'] ) || ! is_array( $_POST['local_search_seo'] ) ) {
 		return;
 	}
-	if ( ! in_array( $post->post_type, managed_post_types(), true ) || ! current_user_can( 'edit_post', $post_id ) || ! wp_verify_nonce( wp_unslash( $_POST['local_search_seo_nonce'] ), 'local_search_seo_post_' . $post_id ) ) {
+	if ( ! in_array( $post->post_type, managed_post_types(), true ) || ! current_user_can( 'edit_post', $post_id ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['local_search_seo_nonce'] ) ), 'local_search_seo_post_' . $post_id ) ) {
 		return;
 	}
+	$submitted = filter_var( wp_unslash( $_POST['local_search_seo'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
 	$values = array();
 	foreach ( array( 'title', 'description', 'canonical', 'noindex' ) as $key ) {
-		if ( ! isset( $_POST['local_search_seo'][ $key ] ) || ! is_string( $_POST['local_search_seo'][ $key ] ) ) {
+		if ( ! isset( $submitted[ $key ] ) || ! is_string( $submitted[ $key ] ) ) {
 			return;
 		}
-		$values[ $key ] = wp_unslash( $_POST['local_search_seo'][ $key ] );
+		$values[ $key ] = $submitted[ $key ];
 	}
 	// 旧版尚未关闭的编辑页不包含重点页字段，保存时保留原标记。
-	if ( isset( $_POST['local_search_seo']['priority'] ) && is_string( $_POST['local_search_seo']['priority'] ) ) {
-		$values['priority'] = wp_unslash( $_POST['local_search_seo']['priority'] );
+	if ( isset( $submitted['priority'] ) && is_string( $submitted['priority'] ) ) {
+		$values['priority'] = $submitted['priority'];
 	}
-	if ( isset( $_POST['local_search_seo']['focus'] ) && is_string( $_POST['local_search_seo']['focus'] ) ) {
-		$values['focus'] = wp_unslash( $_POST['local_search_seo']['focus'] );
+	if ( isset( $submitted['focus'] ) && is_string( $submitted['focus'] ) ) {
+		$values['focus'] = $submitted['focus'];
 	}
 	foreach ( array( 'related', 'intent' ) as $field ) {
-		if ( isset( $_POST['local_search_seo'][$field] ) && is_string( $_POST['local_search_seo'][$field] ) ) {
-			$values[$field] = wp_unslash( $_POST['local_search_seo'][$field] );
+		if ( isset( $submitted[$field] ) && is_string( $submitted[$field] ) ) {
+			$values[$field] = $submitted[$field];
 		}
 	}
 	if ( isset( $_POST['llq_facts_present'], $_POST['llq_facts'] ) && is_array( $_POST['llq_facts'] ) ) {
 		if ( isset( $_POST['llq_entity_key'] ) && is_string( $_POST['llq_entity_key'] ) ) {
-			$identity = mb_substr( seo_plain_text( wp_unslash( $_POST['llq_entity_key'] ) ), 0, 96 );
+			$identity = mb_substr( seo_plain_text( wp_strip_all_tags( wp_unslash( $_POST['llq_entity_key'] ) ) ), 0, 96 );
 			if ( '' === $identity ) { delete_post_meta( $post_id, meta_key( 'entity_key' ) ); }
 			else { update_post_meta( $post_id, meta_key( 'entity_key' ), wp_slash( $identity ) ); }
 		}
-		$facts = clean_facts( wp_unslash( $_POST['llq_facts'] ) );
+		$facts = clean_facts( filter_var( wp_unslash( $_POST['llq_facts'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ) );
 		if ( $facts ) { update_post_meta( $post_id, meta_key( 'facts' ), wp_slash( $facts ) ); }
 		else { delete_post_meta( $post_id, meta_key( 'facts' ) ); }
 	}
 	$notice_key = 'local_seo_invalid_' . get_current_user_id() . '_' . $post_id;
 	foreach ( array_keys( schema_post_fields() ) as $field ) {
-		if ( isset( $_POST['local_search_seo'][$field] ) && is_string( $_POST['local_search_seo'][$field] ) ) {
-			$values[$field] = wp_unslash( $_POST['local_search_seo'][$field] );
+		if ( isset( $submitted[$field] ) && is_string( $submitted[$field] ) ) {
+			$values[$field] = $submitted[$field];
 		}
 	}
-	if ( isset( $_POST['local_search_seo']['keywords'] ) && is_string( $_POST['local_search_seo']['keywords'] ) ) {
-		$values['keywords'] = wp_unslash( $_POST['local_search_seo']['keywords'] );
+	if ( isset( $submitted['keywords'] ) && is_string( $submitted['keywords'] ) ) {
+		$values['keywords'] = $submitted['keywords'];
 	}
 	$routed = array();
 	$labels = array( 'title' => '标题', 'description' => '描述', 'keywords' => '关键词', 'canonical' => '规范网址', 'noindex' => '索引设置' );
@@ -600,12 +601,12 @@ function save_editor_panel( $post_id, $post ) {
 		if ( meta_value( $post_id, $key ) !== $old ) { $changed[] = $labels[$key]; }
 	}
 	if ( $changed ) { set_transient( $notice_key . '_routing', $changed, 10 * MINUTE_IN_SECONDS ); }
-	if ( is_array( $_POST['llq_directives'] ?? null ) ) { save_robot_controls( $post_id, wp_unslash( $_POST['llq_directives'] ) ); }
+	if ( is_array( $_POST['llq_directives'] ?? null ) ) { save_robot_controls( $post_id, filter_var( wp_unslash( $_POST['llq_directives'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ) ); }
 	if ( isset( $_POST['llq_social'] ) && is_array( $_POST['llq_social'] ) ) {
-		save_social_editor( $post_id, wp_unslash( $_POST['llq_social'] ) );
+		save_social_editor( $post_id, filter_var( wp_unslash( $_POST['llq_social'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ) );
 	}
 	if ( isset( $_POST['llq_details'] ) && is_array( $_POST['llq_details'] ) ) {
-		save_schema_details( $post_id, wp_unslash( $_POST['llq_details'] ) );
+		save_schema_details( $post_id, filter_var( wp_unslash( $_POST['llq_details'] ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ) );
 	}
 	if ( false === $valid ) {
 		set_transient( $notice_key, 1, 10 * MINUTE_IN_SECONDS );

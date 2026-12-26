@@ -122,7 +122,7 @@ function render_archive_policy(): void {
 	$options = (array) get_option( 'llq_index_policy', array() );
 	echo '<h2>归档与附件收录</h2>';
 	$local = owns_output( 'robots', 0 );
-	if ( maintenance_input( $_GET, 'llq_saved' ) === 'index' ) {
+	if ( query_value( 'llq_saved' ) === 'index' ) {
 		workspace_message( $local ? '收录建议已保存，请复检对应网址。' : '归档设置已保存，本站插件不输出这些指令，也不会据此移除作者地图。', $local ? 'success' : 'warning' );
 	}
 	echo '<p>保留 WordPress 默认行为，或对所选页面建议不索引。不会阻止访问，也不改变原始媒体文件。已跳转的附件页不会新增标签。</p>';
@@ -137,9 +137,9 @@ function render_archive_policy(): void {
 }
 
 function save_index_policy(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_index_policy', '_llq_index_nonce' );
-	confirm_write( '保存整类归档和附件索引设置？', admin_url( 'admin.php?page=local-search-seo-settings#llq-archive-policy' ) );
+	confirm_write( '保存整类归档和附件索引设置？', admin_url( 'admin.php?page=local-search-seo-settings#llq-archive-policy' ), wp_unslash( $_POST ) );
 	$current = (array) get_option( 'llq_index_policy', array() );
 	if ( ! hash_equals( social_stamp( 0, 'index', $current ), maintenance_input( $_POST, 'stamp' ) ) ) { wp_die( '设置已变化，请刷新。', '', array( 'response' => 409 ) ); }
 	$next = array();

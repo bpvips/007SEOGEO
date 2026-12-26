@@ -26,15 +26,30 @@ function maintenance_form( string $command, array $fields = array() ): void {
 	}
 }
 
+/**
+ * Only accept PHP's own upload temporary file. PHP does not slash $_FILES.
+ * Do not pass client-provided filenames, paths or content types to importers.
+ */
+function maintenance_upload( array $files, string $field ): ?array {
+	if ( ! isset( $files[$field] ) ) { return null; }
+	$file = $files[$field];
+	if ( ! is_array( $file ) || ! is_int( $file['error'] ?? null ) || ! is_int( $file['size'] ?? null )
+		|| $file['size'] < 0 || ! is_string( $file['tmp_name'] ?? null )
+		|| ( UPLOAD_ERR_OK === $file['error'] && ! is_uploaded_file( $file['tmp_name'] ) ) ) {
+		return array( 'error' => UPLOAD_ERR_PARTIAL, 'size' => 0, 'tmp_name' => '' );
+	}
+	return array_intersect_key( $file, array_flip( array( 'error', 'size', 'tmp_name' ) ) );
+}
+
 function maintenance_submit(): void {
 	global $wpdb;
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { wp_die( '需要管理员权限。', '', array( 'response' => 403 ) ); }
-	$cmd = maintenance_input( $_POST, 'command' );
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '需要管理员权限。', '', array( 'response' => 403 ) ); }
+	$cmd = sanitize_text_field( wp_unslash( $_POST['command'] ?? '' ) );
 	check_admin_referer( 'llq_maintenance_' . $cmd, '_llq_nonce' );
 	$warnings = maintenance_warnings();
 	if ( isset( $warnings[$cmd] ) ) {
 		$batch = 'undo' === $cmd ? maintenance_input( $_POST, 'batch' ) : '';
-		confirm_write( $warnings[$cmd] . ( $batch ? ' 批次 ' . $batch : '' ), $batch ? maintenance_url( 'bulk', array( 'batch' => $batch ) ) : maintenance_url( 'paths' ) );
+		confirm_write( $warnings[$cmd] . ( $batch ? ' 批次 ' . $batch : '' ), $batch ? maintenance_url( 'bulk', array( 'batch' => $batch ) ) : maintenance_url( 'paths' ), wp_unslash( $_POST ) );
 	}
 	$result = maintenance_install();
 	$url = maintenance_url( 'paths' );
@@ -45,21 +60,21 @@ function maintenance_submit(): void {
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
 			case 'export_csv':
-				csv_export_pages();
+				csv_export_pages( $_POST );
 				break;
 			case 'import_csv':
-				$result = csv_preview_part();
+				$result = csv_preview_part( $_POST, maintenance_upload( $_FILES, 'sheet' ) );
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
 			case 'export_json':
-				$result = transfer_export();
+				$result = transfer_export( $_POST );
 				break;
 			case 'restore_preview':
-				$result = history_preview();
+				$result = history_preview( $_POST );
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
 			case 'import_json':
-				$result = transfer_preview();
+				$result = transfer_preview( $_POST, maintenance_upload( $_FILES, 'backup' ) );
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
 			case 'migrate_preview':
@@ -75,7 +90,7 @@ function maintenance_submit(): void {
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
 			case 'preview':
-				$ids = $_POST['ids'] ?? array();
+				$ids = filter_var( wp_unslash( $_POST['ids'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_IDS );
 				$result = bulk_preview( is_array( $ids ) ? $ids : array(), wp_unslash( $_POST ) );
 				if ( ! is_wp_error( $result ) ) { $url = maintenance_url( 'bulk', array( 'preview' => $result ) ); }
 				break;
@@ -88,7 +103,7 @@ function maintenance_submit(): void {
 			case 'path_check':
 			case 'path_apply':
 			case 'path_dismiss':
-				$result = path_change_handle( $cmd );
+				$result = path_change_handle( $cmd, $_POST );
 				$url = add_query_arg( 'done', $cmd, $url ) . '#llq-moved';
 				break;
 			case 'route':
@@ -98,6 +113,7 @@ function maintenance_submit(): void {
 				$result = route_create( maintenance_input( $_POST, 'source' ), maintenance_input( $_POST, 'target' ), $previous, in_array( $status, array( '301', '302', '307', '410' ), true ) ? (int) $status : 0 );
 				break;
 			case 'remove':
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按自有规则的版本和原目标条件删除，避免移除已修改的规则。
 				$result = $wpdb->delete( $wpdb->prefix . 'llq_seo_routes', array( 'rule_rev' => maintenance_input( $_POST, 'rev' ), 'path_key' => maintenance_input( $_POST, 'key' ), 'target' => absint( $_POST['target'] ?? 0 ), 'created' => absint( $_POST['created'] ?? 0 ) ) );
 				if ( 0 === $result ) { $result = new \WP_Error( 'changed', '规则已变更或已移除，请刷新列表。' ); }
 				break;
@@ -106,6 +122,7 @@ function maintenance_submit(): void {
 				if ( ! in_array( $enabled, array( '0', '1' ), true ) ) { wp_die( '规则状态无效。', '', array( 'response' => 400 ) ); }
 				$enabled = (int) $enabled;
 				$code = (int) maintenance_input( $_POST, 'old_code' ) ?: 301;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按规则版本切换状态，须立即识别并发变更。
 				$result = $wpdb->update( $wpdb->prefix . 'llq_seo_routes', route_storage( absint( $_POST['target'] ?? 0 ), $code, ! $enabled ), array(
 					'path_key' => maintenance_input( $_POST, 'key' ), 'target' => absint( $_POST['target'] ?? 0 ), 'http_code' => $code,
 					'created' => absint( $_POST['created'] ?? 0 ), 'rule_rev' => maintenance_input( $_POST, 'rev' ), ( 301 === $code ? 'enabled' : 'extra_enabled' ) => $enabled,
@@ -159,8 +176,8 @@ function render_bulk_page(): void {
 	echo '</div>';
 	$db = maintenance_install();
 	if ( is_wp_error( $db ) ) { workspace_message( $db->get_error_message(), 'error' ); echo '</div>'; return; }
-	$id = maintenance_input( $_GET, 'batch' );
-	$preview = maintenance_input( $_GET, 'preview' );
+	$id = query_value( 'batch' );
+	$preview = query_value( 'preview' );
 	if ( $id || $preview ) {
 		$record = $id && wp_is_uuid( $id, 4 ) ? bulk_history( $id ) : null;
 		$rows = $id ? ( $record ? json_decode( $record['payload'], true ) : array() ) : get_transient( bulk_preview_key( $preview ) );
@@ -209,17 +226,17 @@ function render_bulk_page(): void {
 		echo '<p><a href="' . esc_url( maintenance_url( 'bulk' ) ) . '">返回批量修改</a></p></section></div>';
 		return;
 	}
-	$suggest = 'suggest' === maintenance_input( $_GET, 'mode' );
-	$transfer = 'transfer' === maintenance_input( $_GET, 'mode' );
-	$migration = 'migration' === maintenance_input( $_GET, 'mode' );
-	$images = 'images' === maintenance_input( $_GET, 'mode' );
+	$suggest = 'suggest' === query_value( 'mode' );
+	$transfer = 'transfer' === query_value( 'mode' );
+	$migration = 'migration' === query_value( 'mode' );
+	$images = 'images' === query_value( 'mode' );
 	echo '<nav class="llq-relations" aria-label="修改内容"><a href="' . esc_url( maintenance_url( 'bulk' ) ) . '"' . ( $suggest || $images || $migration || $transfer ? '' : ' aria-current="page"' ) . '>' . wp_kses( ui_icon( 'file' ), ui_icon_elements() ) . '搜索信息与批次历史</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'suggest' ) ) ) . '"' . ( $suggest ? ' aria-current="page"' : '' ) . '>目标词推荐</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'images' ) ) ) . '"' . ( $images ? ' aria-current="page"' : '' ) . '>' . wp_kses( ui_icon( 'image' ), ui_icon_elements() ) . '图片说明</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'migration' ) ) ) . '"' . ( $migration ? ' aria-current="page"' : '' ) . '>旧插件迁移</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'transfer' ) ) ) . '"' . ( $transfer ? ' aria-current="page"' : '' ) . '>导入与导出</a></nav>';
-	if ( 'versions' === maintenance_input( $_GET, 'mode' ) ) {
-		render_seo_history( absint( maintenance_input( $_GET, 'post_id' ) ) );
+	if ( 'versions' === query_value( 'mode' ) ) {
+		render_seo_history( absint( query_value( 'post_id' ) ) );
 		echo '</div>';
 		return;
 	}
@@ -227,20 +244,20 @@ function render_bulk_page(): void {
 	if ( $transfer ) { render_transfer(); render_csv_tools(); echo '</div>'; return; }
 	if ( $migration ) { render_seo_migration(); echo '</div>'; return; }
 	if ( $images ) {
-		render_image_bulk( maintenance_input( $_GET, 'ids' ) );
+		render_image_bulk( query_value( 'ids' ) );
 		echo '</div>';
 		return;
 	}
-	$search = sanitize_text_field( maintenance_input( $_GET, 's' ) );
-	$selection = maintenance_input( $_GET, 'ids' );
-	$page = max( 1, absint( maintenance_input( $_GET, 'list_page' ) ) );
+	$search = sanitize_text_field( query_value( 's' ) );
+	$selection = query_value( 'ids' );
+	$page = max( 1, absint( query_value( 'list_page' ) ) );
 	$args = array( 'post_type' => array_filter( managed_post_types(), 'is_post_type_viewable' ), 'post_status' => 'publish', 'has_password' => false, 's' => $search, 'posts_per_page' => 20, 'paged' => $page, 'orderby' => 'ID', 'order' => 'DESC', 'ignore_sticky_posts' => true );
-	$sort = maintenance_input( $_GET, 'sort' );
+	$sort = query_value( 'sort' );
 	if ( 'title' === $sort ) { $args['orderby'] = array( 'title' => 'ASC', 'ID' => 'ASC' ); }
 	if ( 'modified' === $sort ) { $args['orderby'] = array( 'modified' => 'DESC', 'ID' => 'DESC' ); }
 	if ( '' !== $selection ) { $args['post__in'] = array_slice( array_map( 'absint', explode( ',', $selection ) ), 0, 20 ); }
-	$missing = maintenance_input( $_GET, 'missing' );
-	$legacy = '1' === maintenance_input( $_GET, 'legacy' ) || in_array( $missing, array( 'keywords', 'all' ), true );
+	$missing = query_value( 'missing' );
+	$legacy = '1' === query_value( 'legacy' ) || in_array( $missing, array( 'keywords', 'all' ), true );
 	$fields = tdk_labels();
 	$filters = array( '' => '全部链接', 'any' => '标题或描述未填', 'title' => '标题未填', 'description' => '描述未填', 'td' => '标题和描述都未填' );
 	if ( $legacy ) {
@@ -295,7 +312,8 @@ function render_bulk_page(): void {
 	echo '</div><details><summary>可用的模板变量</summary><p><code>{页面标题}</code>、<code>{站点名称}</code>、<code>{当前搜索标题}</code>、<code>{当前描述}</code>、<code>{目标词}</code></p></details>';
 	echo '<p class="description" data-llq-bulk-hint role="status"></p>';
 	submit_button( '预览所选修改' ); echo '</section></form><section class="llq-panel"><h2>批次历史</h2>';
-	$hp = max( 1, absint( maintenance_input( $_GET, 'history_page' ) ) );
+	$hp = max( 1, absint( query_value( 'history_page' ) ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 从自有批次表读取实时撤回状态，不能复用旧操作记录。
 	$history = $wpdb->get_results( $wpdb->prepare( "SELECT id,created,undone,actor FROM {$wpdb->prefix}llq_seo_batches ORDER BY created DESC,id DESC LIMIT 21 OFFSET %d", ( $hp - 1 ) * 20 ) );
 	if ( ! $history ) { workspace_empty( '暂无批次记录', '应用修改后，可在这里查看结果与撤回。' ); }
 	else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th scope="col">执行时间</th><th scope="col">操作者</th><th scope="col">撤回状态</th><th scope="col">操作</th></tr></thead><tbody>'; }
@@ -351,15 +369,15 @@ function render_paths_page(): void {
 	if ( is_wp_error( $db ) ) { workspace_message( $db->get_error_message(), 'error' ); echo '</div>'; return; }
 	$base = maintenance_url( 'paths' );
 	$notices = array( 'path_check' => '已核对旧网址，未修改跳转。', 'path_apply' => '已添加 301 规则。', 'path_dismiss' => '已忽略本条提醒。', 'route' => '已添加跳转规则。', 'edit_route' => '已保存网址规则。', 'remove' => '已移除规则。', 'toggle_route' => '已更新跳转规则状态。', 'logging' => '已保存 404 记录设置。', 'purge' => '已完成过期记录清理。' );
-	$done = maintenance_input( $_GET, 'done' );
+	$done = query_value( 'done' );
 	if ( isset( $notices[ $done ] ) ) { workspace_message( $notices[ $done ], 'success' ); }
 	echo '<div data-llq-tabs="paths"><nav class="llq-tabs llq-tabs-secondary" aria-label="网址维护分组"><a href="#llq-path-rules" data-llq-tab="rules">' . wp_kses( ui_icon( 'paths' ), ui_icon_elements() ) . '跳转规则</a><a href="#llq-path-logs" data-llq-tab="logs">' . wp_kses( ui_icon( 'alert' ), ui_icon_elements() ) . '404 记录</a></nav>';
 	echo '<div id="llq-path-rules" data-llq-tab-panel="rules">';
 	render_path_changes();
 	render_old_paths();
 	echo '<p><a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'transfer' ) ) ) . '">规则导入与导出</a></p>';
-	$source = maintenance_input( $_GET, 'source' );
-	$edit = '1' === maintenance_input( $_GET, 'edit' ) && $source ? route_lookup( $source ) : null;
+	$source = query_value( 'source' );
+	$edit = '1' === query_value( 'edit' ) && $source ? route_lookup( $source ) : null;
 	echo '<section class="llq-panel"><h2>' . ( $edit ? '修改网址规则' : '添加网址规则' ) . '</h2><p>仅当旧路径返回 404 时生效。410 不填目标页面。请保留原路径末尾的斜杠。</p>';
 	maintenance_form( $edit ? 'edit_route' : 'route', $edit ? array( 'rev' => $edit['rule_rev'], 'key' => $edit['path_key'], 'old_target' => $edit['target'], 'created' => $edit['created'] ) : array() );
 	echo '<p><label>响应方式 <select name="http_code" data-llq-route-code>';
@@ -369,17 +387,30 @@ function render_paths_page(): void {
 	echo '</select></label></p>';
 	echo '<p><label>旧路径 <input class="regular-text" name="source" required placeholder="/old-product/" value="' . esc_attr( $source ) . '" ' . ( $edit ? 'readonly' : '' ) . '></label></p><p><label>目标页面 <input class="regular-text" name="target" value="' . esc_attr( $edit && 410 !== (int) $edit['http_code'] ? ( $edit['target'] ?: '首页' ) : '' ) . '" placeholder="本站网址、内容编号或“首页”"></label></p>';
 	submit_button( $edit ? '保存规则' : '添加跳转规则' ); echo '</form></section><section class="llq-panel"><h2>已有规则</h2>';
-	$page = max( 1, absint( maintenance_input( $_GET, 'routes_page' ) ) );
-	$search = sanitize_text_field( maintenance_input( $_GET, 'route_q' ) );
-	$filter = maintenance_input( $_GET, 'route_state' );
-	$order = 'old' === maintenance_input( $_GET, 'route_order' ) ? 'ASC' : 'DESC';
-	$where = "path LIKE %s";
-	if ( in_array( $filter, array( '0', '1' ), true ) ) { $where .= $wpdb->prepare( ' AND (CASE WHEN http_code=301 THEN enabled ELSE extra_enabled END) = %d', (int) $filter ); }
+	$page = max( 1, absint( query_value( 'routes_page' ) ) );
+	$search = sanitize_text_field( query_value( 'route_q' ) );
+	$filter = query_value( 'route_state' );
+	$order = 'old' === query_value( 'route_order' ) ? 'ASC' : 'DESC';
+	$state = in_array( $filter, array( '0', '1' ), true ) ? (int) $filter : -1;
 	echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-paths">';
 	echo '<label>旧路径 <input type="search" name="route_q" value="' . esc_attr( $search ) . '"></label> ';
 	echo '<label>状态 <select name="route_state"><option value="">全部</option><option value="1" ' . selected( $filter, '1', false ) . '>已启用</option><option value="0" ' . selected( $filter, '0', false ) . '>已暂停</option></select></label> ';
 	echo '<label>排序 <select name="route_order"><option value="new">最新添加</option><option value="old" ' . selected( $order, 'ASC', false ) . '>最早添加</option></select></label> <button class="button">筛选规则</button></form>';
-	$rules = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}llq_seo_routes WHERE {$where} ORDER BY created {$order},path_key LIMIT 21 OFFSET %d", '%' . $wpdb->esc_like( $search ) . '%', ( $page - 1 ) * 20 ), ARRAY_A );
+	$pattern = '%' . $wpdb->esc_like( $search ) . '%';
+	$offset = ( $page - 1 ) * 20;
+	if ( 'ASC' === $order ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 读取自有规则表升序页，编辑表单必须使用最新规则版本。
+		$rules = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}llq_seo_routes WHERE path LIKE %s AND (%d=-1 OR (CASE WHEN http_code=301 THEN enabled ELSE extra_enabled END)=%d) ORDER BY created ASC,path_key LIMIT 21 OFFSET %d",
+			$pattern, $state, $state, $offset
+		), ARRAY_A );
+	} else {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 读取自有规则表降序页，编辑表单必须使用最新规则版本。
+		$rules = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$wpdb->prefix}llq_seo_routes WHERE path LIKE %s AND (%d=-1 OR (CASE WHEN http_code=301 THEN enabled ELSE extra_enabled END)=%d) ORDER BY created DESC,path_key LIMIT 21 OFFSET %d",
+			$pattern, $state, $state, $offset
+		), ARRAY_A );
+	}
 	if ( ! $rules ) { workspace_empty( '没有匹配的跳转规则', '可调整筛选条件，或添加需要维护的旧路径。' ); }
 	else {
 		echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th>旧路径</th><th>目标</th><th>状态</th><th>添加时间</th><th>操作</th></tr></thead><tbody>';
@@ -403,7 +434,8 @@ function render_paths_page(): void {
 	echo '</section></div><div id="llq-path-logs" data-llq-tab-panel="logs"><section class="llq-panel"><h2>404 路径汇总</h2><p>记录路径、次数和最后访问时间。30 天未再出现的记录将清理。</p>';
 	maintenance_form( 'logging' );
 	echo '<label><input type="checkbox" name="enabled" value="1" ' . checked( (bool) get_option( 'llq_log_404' ), true, false ) . '> 启用 404 路径记录</label> <button class="button">保存</button></form>';
-	$page = max( 1, absint( maintenance_input( $_GET, 'logs_page' ) ) );
+	$page = max( 1, absint( query_value( 'logs_page' ) ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按自有 404 日志的实时次数和最近访问时间分页。
 	$logs = $wpdb->get_results( $wpdb->prepare( "SELECT path,hits,last_seen FROM {$wpdb->prefix}llq_seo_not_found WHERE last_seen >= %d ORDER BY hits DESC,last_seen DESC,path_key LIMIT 21 OFFSET %d", time() - 30 * DAY_IN_SECONDS, ( $page - 1 ) * 20 ) );
 	if ( $logs ) {
 		echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th>路径</th><th>次数</th><th>最近出现</th><th>操作</th></tr></thead><tbody>';

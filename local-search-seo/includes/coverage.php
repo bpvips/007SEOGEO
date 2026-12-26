@@ -34,8 +34,11 @@ function coverage_inventory( int $window = 0 ): array {
 	}
 	// Use the same exclusions as the saved-content audit, without loading post bodies.
 	$types = audit_content_types() ?: array( '' );
-	$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
-	$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_status='publish' AND post_password='' AND post_type IN ({$placeholders}) AND ID<>%d ORDER BY ID LIMIT 2001 OFFSET %d", array_merge( $types, array( $front, $window * 2000 ) ) ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 每段仅读取当前可公开的内容编号，避免预载正文或误采刚设为受保护的页面。
+	$ids = $wpdb->get_col( $wpdb->prepare(
+		"SELECT ID FROM {$wpdb->posts} WHERE post_status='publish' AND post_password='' AND post_type IN (" . implode( ',', array_fill( 0, count( $types ), '%s' ) ) . ') AND ID<>%d ORDER BY ID LIMIT 2001 OFFSET %d',
+		array_merge( $types, array( $front, $window * 2000 ) )
+	) );
 	if ( $wpdb->last_error ) { $notes[] = '内容清单读取失败，请稍后重新检查。'; }
 	$ids = array_diff( array_map( 'intval', $ids ), array( $front ) );
 	if ( count( $ids ) > 2000 ) { $more = true; $notes[] = '公开内容还有下一段。'; }
@@ -300,7 +303,7 @@ function coverage_step( string $command, string $run, int $cursor ) {
 }
 
 function coverage_submit(): void {
-	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] || ! current_user_can( 'manage_options' ) ) {
+	if ( 'POST' !== request_http_method() || ! current_user_can( 'manage_options' ) ) {
 		wp_send_json_error( '需要站点管理员权限。', 403 );
 	}
 	check_admin_referer( 'llq_coverage', '_llq_coverage_nonce' );

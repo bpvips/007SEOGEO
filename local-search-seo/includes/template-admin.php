@@ -18,8 +18,14 @@ function seo_template_examples( string $key, array $proposal ): array {
 	list( $scope, $name ) = explode( ':', $key );
 	$terms = 'term' === $scope;
 	$examples = $terms ? get_terms( array( 'taxonomy' => $name, 'hide_empty' => true, 'number' => 12, 'orderby' => 'term_id' ) )
-		: get_posts( array( 'post_status' => 'publish', 'post_type' => $name, 'has_password' => false, 'numberposts' => 12,
-			'post__not_in' => array( (int) get_option( 'page_on_front' ) ), 'orderby' => 'ID' ) );
+		: get_posts( array( 'post_status' => 'publish', 'post_type' => $name, 'has_password' => false, 'numberposts' => 13,
+			'orderby' => 'ID', 'update_post_meta_cache' => false ) );
+	if ( ! $terms ) {
+		$front = (int) get_option( 'page_on_front' );
+		$examples = array_slice( array_filter( $examples, static function ( $post ) use ( $front ) {
+			return (int) $post->ID !== $front;
+		} ), 0, 12 );
+	}
 	if ( is_wp_error( $examples ) ) { return array(); }
 	$output = array();
 	$override = static function () use ( $proposal ) { return $proposal; };
@@ -51,7 +57,7 @@ function seo_template_examples( string $key, array $proposal ): array {
 }
 
 function seo_template_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { wp_die( '无权修改模板。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权修改模板。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_template' );
 	$key = maintenance_input( $_POST, 'kind' );
 	if ( ! isset( seo_template_types()[$key] ) ) { wp_die( '请重新选择内容类型。', '', array( 'response' => 400, 'back_link' => true ) ); }
@@ -96,9 +102,9 @@ function seo_template_submit(): void {
 function render_seo_templates(): void {
 	$types = seo_template_types();
 	if ( ! $types ) { return; }
-	$key = maintenance_input( $_GET, 'kind' );
+	$key = query_value( 'kind' );
 	if ( ! isset( $types[$key] ) ) { $key = array_key_first( $types ); }
-	$token = maintenance_input( $_GET, 'template_preview' );
+	$token = query_value( 'template_preview' );
 	$draft = wp_is_uuid( $token, 4 ) ? get_transient( bulk_preview_key( 'tpl_' . $token ) ) : false;
 	if ( ( $draft['key'] ?? '' ) !== $key ) { $draft = false; }
 	$saved = (array) get_option( 'llq_seo_templates', array() );
@@ -107,7 +113,7 @@ function render_seo_templates(): void {
 	<section class="llq-panel" data-llq-tab-panel="output" id="llq-templates">
 	<h2>搜索标题与描述模板</h2>
 	<p>只补未手填的字段，跳过首页与其他组件负责的输出。清空两项并确认可停用本类型模板。</p>
-	<?php if ( isset( $_GET['template_done'] ) ) { workspace_message( '模板设置已保存。请重新检查网站并抽查公开页面。', 'success' ); } ?>
+	<?php if ( query_has_marker( 'template_done' ) ) { workspace_message( '模板设置已保存。请重新检查网站并抽查公开页面。', 'success' ); } ?>
 	<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) . '#llq-templates' ); ?>">
 		<input type="hidden" name="page" value="local-search-seo-settings">
 		<select name="kind" aria-label="选择模板类型"><?php foreach ( $types as $type => $label ) { echo '<option value="' . esc_attr( $type ) . '" ' . selected( $key, $type, false ) . '>' . esc_html( $label . ( isset( $saved[$type] ) ? ' · 已启用' : '' ) ) . '</option>'; } ?></select>

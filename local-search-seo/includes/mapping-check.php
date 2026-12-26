@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Only suggest field names whose values can be matched in a public post. No raw metadata is returned. */
 function mapping_check(): void {
-	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ) { wp_send_json_error( null, 403 ); }
+	if ( 'POST' !== request_http_method() || ! current_user_can( 'manage_options' ) ) { wp_send_json_error( null, 403 ); }
 	check_ajax_referer( 'llq_mapping_check', 'nonce' );
 	$type = maintenance_input( $_POST, 'kind' );
 	if ( ! in_array( $type, audit_content_types(), true ) ) { wp_send_json_error( '此类型不可公开检查。', 400 ); }

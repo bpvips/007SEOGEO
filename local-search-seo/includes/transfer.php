@@ -25,10 +25,10 @@ function render_transfer(): void {
 	echo '<button class="button button-primary">预览导入</button></form></section>';
 }
 
-function transfer_export() {
+function transfer_export( array $request ) {
 	global $wpdb;
-	$kind = maintenance_input( $_POST, 'kind' );
-	$part = (int) maintenance_input( $_POST, 'part' );
+	$kind = maintenance_input( $request, 'kind' );
+	$part = (int) maintenance_input( $request, 'part' );
 	if ( $part < 1 || $part > 100000 ) { return transfer_error( '请核对页码。' ); }
 	$rows = array();
 	if ( 'seo' === $kind ) {
@@ -43,6 +43,7 @@ function transfer_export() {
 			$rows[] = array( 'id' => $id, 'url' => get_permalink( $id ), 'values' => $values );
 		}
 	} elseif ( 'routes' === $kind ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 导出当前自有规则分段，须反映最近的停用和撤回操作。
 		$data = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}llq_seo_routes ORDER BY path_key LIMIT 20 OFFSET %d", ( $part - 1 ) * 20 ), ARRAY_A );
 		foreach ( $data as $rule ) {
 			$rows[] = array( 'path' => $rule['path'], 'code' => (int) $rule['http_code'], 'target' => (int) $rule['target'], 'active' => route_is_active( $rule ) );
@@ -60,9 +61,8 @@ function transfer_export() {
 	wp_send_json( $payload, 200, $flags );
 }
 
-function transfer_preview() {
-	$raw = maintenance_input( $_POST, 'json' );
-	$file = $_FILES['backup'] ?? null;
+function transfer_preview( array $request, ?array $file ) {
+	$raw = maintenance_input( $request, 'json' );
 	if ( $file && UPLOAD_ERR_NO_FILE !== $file['error'] ) {
 		if ( $raw || UPLOAD_ERR_OK !== $file['error'] || $file['size'] > 1048576 || ! is_uploaded_file( $file['tmp_name'] ) ) { return transfer_error( '请仅选择一份有效的备份文件。' ); }
 		$raw = file_get_contents( $file['tmp_name'], false, null, 0, 1048577 );
@@ -73,7 +73,7 @@ function transfer_preview() {
 		|| ! in_array( $data['kind'] ?? '', array( 'routes', 'seo' ), true ) || empty( $data['rows'] ) || ! is_array( $data['rows'] ) || count( $data['rows'] ) > 20 ) {
 		return transfer_error( '请使用本站导出的备份，每批 1–20 条。' );
 	}
-	return transfer_plan( $data, '1' !== maintenance_input( $_POST, 'replace' ) );
+	return transfer_plan( $data, '1' !== maintenance_input( $request, 'replace' ) );
 }
 
 function transfer_plan( array $data, bool $fill ) {
@@ -122,12 +122,14 @@ function transfer_route_write( array $row, bool $undo ): bool {
 	$table = $wpdb->prefix . 'llq_seo_routes';
 	$plan = $row['plan'];
 	if ( $undo ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按导入时的完整行条件撤回，后续修改过的规则不会被删除。
 		$ok = $wpdb->delete( $table, $plan );
 	} else {
 		$target = (int) $plan['target'];
 		if ( 410 !== (int) $plan['http_code'] && route_destination( $target ) !== $row['after'] ) { return false; }
 		$verify = route_create( $plan['path'], $target ? (string) $target : '首页', null, $plan['http_code'], true, route_is_active( $plan ) );
 		if ( is_wp_error( $verify ) ) { return false; }
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 事务内依靠自有规则表唯一键阻止重复导入。
 		$ok = $wpdb->insert( $table, $plan );
 	}
 	if ( false === $ok ) { throw new \RuntimeException(); }

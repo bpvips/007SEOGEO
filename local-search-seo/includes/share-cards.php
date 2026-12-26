@@ -115,7 +115,7 @@ function share_marker( int $id, string $token, string $direction ): string {
 
 function output_share_cards( int $id ): void {
 	// Only an explicit administrator probe can request a one-response rendering receipt.
-	$header = $_SERVER['HTTP_X_LLQ_CHECK'] ?? '';
+	$header = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_LLQ_CHECK'] ?? '' ) );
 	if ( is_string( $header ) && preg_match( '/^([0-9]{10}\.[a-f0-9-]{36})\.([a-f0-9]{32})$/D', $header, $match )
 		&& abs( time() - (int) substr( $match[1], 0, 10 ) ) <= 60 && ! is_user_logged_in() && ! is_paged() && (int) get_query_var( 'page' ) < 2
 		&& hash_equals( share_marker( $id, $match[1], 'ask' ), $match[2] ) ) {

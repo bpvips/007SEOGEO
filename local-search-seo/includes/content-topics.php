@@ -77,11 +77,11 @@ function topic_long_sentence( string $text ): bool {
 function render_topic_report(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	$types = audit_content_types();
-	$segment = min( 10000, absint( maintenance_input( $_GET, 'segment' ) ) );
+	$segment = min( 10000, absint( query_value( 'segment' ) ) );
 	$ids = $types ? get_posts( array( 'post_type' => $types, 'fields' => 'ids', 'offset' => 2000 * $segment, 'numberposts' => 2001, 'post_status' => 'publish', 'has_password' => false, 'orderby' => 'ID', 'order' => 'ASC' ) ) : array();
 	$groups = $aged = $names = array();
 	$total = $with_topic = 0;
-	$days = (int) maintenance_input( $_GET, 'days' );
+	$days = (int) query_value( 'days' );
 	if ( ! in_array( $days, array( 90, 180, 365 ), true ) ) { $days = 365; }
 	foreach ( array_chunk( array_slice( $ids, 0, 2000 ), 100 ) as $chunk ) {
 		_prime_post_caches( $chunk, false, true );
@@ -106,7 +106,7 @@ function render_topic_report(): void {
 	}
 	$groups = array_filter( $groups, static function ( $items ) { return count( $items ) > 1; } );
 	uasort( $aged, static function ( $a, $b ) { return $a[0] <=> $b[0]; } );
-	$mode = 'age' === maintenance_input( $_GET, 'topics' ) ? 'age' : 'overlap';
+	$mode = 'age' === query_value( 'topics' ) ? 'age' : 'overlap';
 	$url = static function ( $mode, $days, $page = 1 ) use ( $segment ) { return audit_screen_url( array( 'segment' => $segment, 'topics' => $mode, 'days' => $days, 'pg' => $page ) ); };
 	$rows = array();
 	if ( 'age' === $mode ) {
@@ -117,7 +117,7 @@ function render_topic_report(): void {
 		}
 	}
 	$pages = max( 1, (int) ceil( count( $rows ) / 20 ) );
-	$page = min( $pages, max( 1, absint( maintenance_input( $_GET, 'pg' ) ) ) );
+	$page = min( $pages, max( 1, absint( query_value( 'pg' ) ) ) );
 	echo '<div class="wrap llq-workspace llq-site-audit llq-coverage">';
 	render_seo_navigation( 'audit' );
 	render_workspace_header( 'seo', '网站检查 / 主题与更新' );

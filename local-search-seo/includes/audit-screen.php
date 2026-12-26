@@ -28,23 +28,26 @@ function audit_screen_value( array $input, string $name ): string {
 	return isset( $input[ $name ] ) && is_string( $input[ $name ] ) ? wp_unslash( $input[ $name ] ) : '';
 }
 
-function audit_view_args( array $input ): array {
+function audit_view_args( ?array $input = null ): array {
+	$read = static function ( string $key ) use ( $input ): string {
+		return null === $input ? query_value( $key ) : audit_screen_value( $input, $key );
+	};
 	$args  = array();
-	$segment = absint( audit_screen_value( $input, 'audit_segment' ) );
+	$segment = absint( $read( 'audit_segment' ) );
 	if ( $segment ) { $args['audit_segment'] = $segment; }
-	$issue = audit_screen_value( $input, 'audit_issue' );
-	$kind = audit_screen_value( $input, 'audit_kind' );
-	$search = sanitize_text_field( audit_screen_value( $input, 'audit_q' ) );
+	$issue = $read( 'audit_issue' );
+	$kind = $read( 'audit_kind' );
+	$search = sanitize_text_field( $read( 'audit_q' ) );
 	if ( '' !== $search ) { $args['audit_q'] = $search; }
-	$sort = audit_screen_value( $input, 'audit_sort' );
+	$sort = $read( 'audit_sort' );
 	if ( in_array( $sort, array( 'checked', 'title' ), true ) ) { $args['audit_sort'] = $sort; }
 	if ( in_array( $kind, array( 'priority', 'editorial' ), true ) ) { $args['audit_kind'] = $kind; }
-	$type  = sanitize_key( audit_screen_value( $input, 'audit_type' ) );
-	$group = audit_screen_value( $input, 'audit_group' );
-	$desc_group = audit_screen_value( $input, 'audit_desc_group' );
-	$status = audit_screen_value( $input, 'audit_status' );
-	$size  = absint( audit_screen_value( $input, 'audit_size' ) );
-	$page  = absint( audit_screen_value( $input, 'audit_p' ) );
+	$type  = sanitize_key( $read( 'audit_type' ) );
+	$group = $read( 'audit_group' );
+	$desc_group = $read( 'audit_desc_group' );
+	$status = $read( 'audit_status' );
+	$size  = absint( $read( 'audit_size' ) );
+	$page  = absint( $read( 'audit_p' ) );
 	if ( in_array( $issue, array_keys( audit_rule_labels() + public_audit_labels() + relation_labels() ), true ) ) {
 		$args['audit_issue'] = $issue;
 	}
@@ -78,21 +81,21 @@ function audit_scan_button( $state = null ) {
 	$label   = $running ? '继续检查' : ( 'complete' === $state['status'] ? '重新检查' : '开始检查' );
 	?>
 	<form class="llq-audit-run-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-		<?php audit_form_fields( $running ? 'next' : 'start', audit_view_args( $_GET ) ); ?>
+		<?php audit_form_fields( $running ? 'next' : 'start', audit_view_args() ); ?>
 		<button class="button button-primary" type="submit" title="完成后将抽查最多 3 个本站公开页面"><?php echo wp_kses( ui_icon( 'complete' === $state['status'] ? 'refresh' : 'play' ), ui_icon_elements() ) . esc_html( $label ); ?></button>
 	</form>
 	<?php
 }
 
 function audit_handle_form() {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '只有管理员可提交网站检查。', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'local_search_seo_audit', '_llq_audit_nonce' );
 	$command = audit_screen_value( $_POST, 'command' );
 	$args    = audit_view_args( $_POST );
 	if ( 'bulk' === $command ) {
-		$selected = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? wp_unslash( $_POST['ids'] ) : array();
+		$selected = isset( $_POST['ids'] ) && is_array( $_POST['ids'] ) ? filter_var( wp_unslash( $_POST['ids'] ), FILTER_VALIDATE_REGEXP, REQUEST_IDS ) : array();
 		$ids = array_unique( array_filter( array_map( static function ( $id ) {
 			return is_string( $id ) && ctype_digit( $id ) ? (int) $id : 0;
 		}, array_slice( $selected, 0, 51 ) ) ) );
@@ -146,7 +149,7 @@ function audit_handle_form() {
 }
 
 function audit_handle_ajax() {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_send_json_error( array( 'message' => '当前用户没有网站检查权限。' ), 403 );
 	}
 	check_ajax_referer( 'local_search_seo_audit', '_llq_audit_nonce' );
@@ -170,6 +173,7 @@ function audit_status_labels(): array {
 function audit_screen_rows( array $report, array $samples, array $state, ?array $pending = null ): array {
 	if ( null === $pending && $state['pending'] ) {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 使用当前编辑队列标记报告中需要重新核对的行。
 		$pending = array_fill_keys( array_map( 'intval', $wpdb->get_col( "SELECT post_id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=0" ) ), true );
 	}
 	$settings = (array) get_option( 'llq_output_settings' );
@@ -298,6 +302,7 @@ function audit_public_review_url( array $row, string $url ): string {
 function audit_segment_count( array $state ): int {
 	global $wpdb;
 	if ( ! $state['snapshot'] ) { return 0; }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按当前快照的实际行数决定是否分段以控制内存。
 	$total = (int) $wpdb->get_var( $wpdb->prepare(
 		"SELECT COUNT(*) FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d", $state['snapshot']
 	) );
@@ -309,6 +314,7 @@ function audit_segment_count( array $state ): int {
 
 function audit_segment_rows( array $state, int $segment, string $item ) {
 	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 只取本段的编号，避免全表结果挤占报告页内存。
 	$ids = ctype_digit( $item ) ? array( (int) $item ) : $wpdb->get_col( $wpdb->prepare(
 		"SELECT post_id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d ORDER BY post_id LIMIT 500 OFFSET %d",
 		$state['snapshot'], ( $segment - 1 ) * 500
@@ -337,22 +343,22 @@ function render_audit_screen() {
 			return;
 		}
 	}
-	if ( in_array( audit_screen_value( $_GET, 'topics' ), array( 'overlap', 'age' ), true ) ) {
+	if ( in_array( query_value( 'topics' ), array( 'overlap', 'age' ), true ) ) {
 		render_topic_report();
 		return;
 	}
-	if ( '1' === audit_screen_value( $_GET, 'coverage' ) ) {
+	if ( '1' === query_value( 'coverage' ) ) {
 		render_coverage_screen();
 		return;
 	}
 	$state = audit_state();
-	$tracking = '1' === audit_screen_value( $_GET, 'tracking' );
+	$tracking = '1' === query_value( 'tracking' );
 	if ( $tracking && ( ! $state['snapshot'] || $state['run'] || $state['stale'] || $state['pending'] ) ) {
 		render_tasks( array(), '请先完成网站检查或处理待复查的内容，再查看任务。' );
 		return;
 	}
-	$args = audit_view_args( $_GET );
-	$item = audit_screen_value( $_GET, 'audit_item' );
+	$args = audit_view_args();
+	$item = query_value( 'audit_item' );
 	$segments = audit_segment_count( $state );
 	if ( $segments && $tracking ) {
 		render_tasks( array(), '为控制内存，本次报告按段显示，不生成不完整的全站趋势。' );
@@ -431,7 +437,7 @@ function render_audit_screen() {
 				<?php render_workspace_header( 'seo', 'SEO 优化 / 网站检查' ); ?>
 				<?php render_audit_controls( $state, $args ); ?>
 			</div>
-			<?php if ( 'rechecked' === audit_screen_value( $_GET, 'audit_notice' ) ) : ?>
+			<?php if ( 'rechecked' === query_value( 'audit_notice' ) ) : ?>
 				<?php workspace_message( '已更新本页及关联结果。', 'success' ); ?>
 			<?php endif; ?>
 			<?php $layouts = array_filter( managed_post_types(), __NAMESPACE__ . '\is_layout_type' ); ?>
@@ -498,13 +504,13 @@ function render_outline_counts( array $rows, array $args ): void {
 
 function render_audit_controls( array $state, array $args ): void {
 	$running = 'running' === $state['status'];
-	$auto = $running && (int) audit_screen_value( $_GET, 'run' ) === $state['run']
-		&& wp_verify_nonce( audit_screen_value( $_GET, 'resume' ), 'llq_audit_resume_' . $state['run'] );
+	$auto = $running && (int) query_value( 'run' ) === $state['run']
+		&& wp_verify_nonce( query_value( 'resume' ), 'llq_audit_resume_' . $state['run'] );
 	?>
 	<div id="llq-audit-controls" data-auto="<?php echo $auto ? '1' : '0'; ?>" data-run="<?php echo esc_attr( $state['run'] ); ?>" data-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-report="<?php echo esc_url( audit_screen_url( $args ) ); ?>">
 		<?php audit_scan_button( $state ); ?>
-		<?php if ( ! $running && audit_screen_value( $_GET, 'sample_token' ) ) : ?>
-			<span role="status" class="llq-audit-meta" data-sample-token="<?php echo esc_attr( audit_screen_value( $_GET, 'sample_token' ) ); ?>">站内检查已完成。公开抽查需启用浏览器脚本。</span>
+		<?php if ( ! $running && query_value( 'sample_token' ) ) : ?>
+			<span role="status" class="llq-audit-meta" data-sample-token="<?php echo esc_attr( query_value( 'sample_token' ) ); ?>">站内检查已完成。公开抽查需启用浏览器脚本。</span>
 		<?php endif; ?>
 		<?php if ( $running ) : ?><button type="button" class="button" id="llq-audit-pause" hidden>暂停检查</button><?php endif; ?>
 	</div>
@@ -785,7 +791,7 @@ function render_audit_detail( ?array $row, array $args, string $key, array $summ
 				</div>
 				<?php if ( $url ) : ?><p><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a></p><?php endif; ?>
 				<?php if ( ! empty( $row['note'] ) ) : ?><p><?php echo esc_html( $row['note'] ); ?></p><?php endif; ?>
-				<?php if ( 'rechecked' === audit_screen_value( $_GET, 'audit_notice' ) ) { workspace_message( '已按最新保存的内容重新检查此页。', 'success' ); } ?>
+				<?php if ( 'rechecked' === query_value( 'audit_notice' ) ) { workspace_message( '已按最新保存的内容重新检查此页。', 'success' ); } ?>
 				<?php if ( ! empty( $row['public_rules'] ) && array_intersect( array_keys( public_audit_labels() ), $row['public_rules'] ) ) : ?>
 					<p>单页复查只查已保存的内容。核对模板请用「复检公开页面」。</p>
 				<?php elseif ( in_array( $row['status'], array( 'action', 'review' ), true ) ) : ?>

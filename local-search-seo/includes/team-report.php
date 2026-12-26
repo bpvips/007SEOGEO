@@ -14,7 +14,7 @@ function team_roles(): array {
 function render_team_options(): void {
 	$selected = (array) get_option( 'llq_report_roles', array() );
 	echo '<section class="llq-panel" data-llq-tab-panel="profile" id="llq-report-roles"><h2>团队只读摘要</h2><p>为指定角色在 WordPress 仪表盘显示站内检查进度和时间。不会授予全站扫描、修改配置或批量写入权限。</p>';
-	if ( isset( $_GET['team_saved'] ) ) { workspace_message( '只读摘要权限已保存。', 'success' ); }
+	if ( query_has_marker( 'team_saved' ) ) { workspace_message( '只读摘要权限已保存。', 'success' ); }
 	echo '<form action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-llq-confirm="确认更新团队只读摘要的可见范围？">';
 	wp_nonce_field( 'llq_team', '_llq_team_nonce', false );
 	echo '<input type="hidden" name="action" value="llq_team"><input type="hidden" name="stamp" value="' . esc_attr( wp_hash( serialize( $selected ) ) ) . '">';
@@ -25,14 +25,14 @@ function render_team_options(): void {
 }
 
 function save_team_options(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_team', '_llq_team_nonce' );
 	$old = (array) get_option( 'llq_report_roles', array() );
-	$roles = array_map( 'sanitize_key', array_filter( (array) wp_unslash( $_POST['roles'] ?? array() ), 'is_string' ) );
+	$roles = array_map( 'sanitize_key', array_filter( (array) filter_var( wp_unslash( $_POST['roles'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS ), 'is_string' ) );
 	if ( array_diff( $roles, array_keys( team_roles() ) ) || ! hash_equals( wp_hash( serialize( $old ) ), maintenance_input( $_POST, 'stamp' ) ) ) {
 		wp_die( '角色无效或配置已变化。', '', array( 'response' => 409 ) );
 	}
-	confirm_write( '确认修改只读摘要的可见角色？', admin_url( 'admin.php?page=local-search-seo-settings#llq-report-roles' ) );
+	confirm_write( '确认修改只读摘要的可见角色？', admin_url( 'admin.php?page=local-search-seo-settings#llq-report-roles' ), wp_unslash( $_POST ) );
 	$roles = array_values( array_unique( $roles ) );
 	if ( $old !== $roles && ! update_option( 'llq_report_roles', $roles, false ) ) { wp_die( '未能保存角色设置。' ); }
 	wp_safe_redirect( admin_url( 'admin.php?page=local-search-seo-settings&team_saved=1#llq-report-roles' ), 303 );

@@ -60,6 +60,9 @@ function public_probe_get( string $url, float $timeout, int $limit, array $heade
 	};
 	$pin = static function ( $handle, $args, $address ) use ( $url, $target ) {
 		if ( $address !== $url || empty( $args['llq_sitemap_probe'] ) ) { return; }
+		// wp_safe_remote_get() owns the request. Its http_api_curl hook is the only place
+		// to bind the approved IP, prevent a second DNS lookup and keep the byte limit effective.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt_array -- Only configure the WordPress transport handle. Never issue a separate cURL request.
 		if ( ! curl_setopt_array( $handle, array( CURLOPT_RESOLVE => array( implode( ':', $target ) ), CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTP_CONTENT_DECODING => false ) ) ) {
 			throw new \WpOrg\Requests\Exception( '无法固定检测请求的公网连接。', 'llq_sitemap_pin' );
 		}
@@ -241,7 +244,7 @@ function sitemap_cross_occurrences( array $inventory ): array {
 }
 
 function sitemap_inspection_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '没有检测权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '没有检测权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_sitemap' );
 	$preferred = array();
 	foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $tax ) {

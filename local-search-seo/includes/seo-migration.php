@@ -68,8 +68,8 @@ function migration_labels(): array {
 }
 
 function render_seo_migration(): void {
-	$vendor = 'rank' === maintenance_input( $_GET, 'vendor' ) ? 'rank' : 'yoast';
-	$page = max( 1, absint( maintenance_input( $_GET, 'migrate_page' ) ) );
+	$vendor = 'rank' === query_value( 'vendor' ) ? 'rank' : 'yoast';
+	$page = max( 1, absint( query_value( 'migrate_page' ) ) );
 	$url = maintenance_url( 'bulk', array( 'mode' => 'migration' ) );
 	echo '<section class="llq-panel"><h2>旧插件数据迁移</h2><div class="llq-actions">';
 	foreach ( array( 'yoast' => 'Yoast SEO', 'rank' => 'Rank Math' ) as $key => $label ) {
@@ -79,6 +79,7 @@ function render_seo_migration(): void {
 	$conditions = array( 'relation' => 'OR' );
 	foreach ( migration_keys( $vendor ) as $key ) { $conditions[] = array( 'key' => $key, 'compare' => 'EXISTS' ); }
 	$query = new \WP_Query( array( 'post_type' => audit_content_types(), 'post_status' => 'publish', 'has_password' => false,
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- 仅由管理员主动盘点指定插件的源字段，每页 20 项。
 		'posts_per_page' => 20, 'paged' => $page, 'ignore_sticky_posts' => true, 'orderby' => 'ID', 'order' => 'ASC', 'meta_query' => $conditions ) );
 	echo '<p>' . esc_html( sprintf( '匹配 %d 项 · 第 %d 页', $query->found_posts, $page ) ) . '</p>';
 	if ( $query->posts ) {

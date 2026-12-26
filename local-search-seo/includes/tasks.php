@@ -35,8 +35,8 @@ function task_stamp( array $summary, int $id, array $tasks ): string {
 }
 
 function task_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
-	$id = maintenance_input( $_POST, 'post_id' );
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	$id = sanitize_text_field( wp_unslash( $_POST['post_id'] ?? '' ) );
 	check_admin_referer( 'llq_task', '_llq_task_' . (int) $id );
 	$mode = maintenance_input( $_POST, 'stage' );
 	if ( ! ctype_digit( $id ) || ! in_array( $mode, array( 'working', 'later', 'reset' ), true ) ) { wp_die( '任务无效。', '', array( 'response' => 400 ) ); }
@@ -88,7 +88,7 @@ function render_tasks( array $summary, string $reason ): void {
 		echo '<tr><td>' . esc_html( wp_date( 'm-d H:i', $point['time'] ) ) . '</td><td>' . (int) $point['pages'] . ' / ' . (int) $point['total'] . '</td><td>' . esc_html( $point['new'] ?? '—' ) . '</td><td>' . esc_html( $point['resolved'] ?? '—' ) . '</td><td>' . ( null === $point['added'] ? '—' : (int) $point['added'] . ' / ' . (int) $point['removed'] ) . '</td></tr>';
 	}
 	echo '</tbody></table></div></section><section class="llq-panel"><h2>我的任务</h2>';
-	if ( isset( $_GET['saved'] ) ) { workspace_message( '个人标记已更新。', 'success' ); }
+	if ( query_has_marker( 'saved' ) ) { workspace_message( '个人标记已更新。', 'success' ); }
 	echo '<p>跟踪重复标题、重复内容、描述、图片说明、入链等优先问题，复查清除命中后才算解决。公开标签另行复检。个人记录缓存 30 天，清缓存可能提前失效。</p>';
 	$tasks = get_transient( task_key() ) ?: array();
 	if ( ! is_array( $tasks ) ) { $tasks = array(); }
@@ -103,7 +103,7 @@ function render_tasks( array $summary, string $reason ): void {
 		$stage = ( $tasks[$id]['codes'] ?? '' ) === $codes ? $tasks[$id]['mode'] : 'open';
 		$groups[$stage][] = $id;
 	}
-	$mode = maintenance_input( $_GET, 'stage' );
+	$mode = query_value( 'stage' );
 	if ( ! isset( $labels[$mode] ) ) { $mode = 'open'; }
 	echo '<nav class="llq-coverage-filters">';
 	foreach ( $labels as $key => $label ) {
@@ -111,7 +111,7 @@ function render_tasks( array $summary, string $reason ): void {
 	}
 	echo '</nav>';
 	if ( ! $groups[$mode] ) { echo '<p>当前分组没有记录。</p>'; }
-	$pg = max( 1, absint( maintenance_input( $_GET, 'pg' ) ) );
+	$pg = max( 1, absint( query_value( 'pg' ) ) );
 	$rules = audit_rule_labels();
 	foreach ( array_slice( $groups[$mode], ( $pg - 1 ) * 20, 20 ) as $id ) {
 		$visible = 'outside' !== $mode && ( ! $id || bulk_eligible( $id ) );

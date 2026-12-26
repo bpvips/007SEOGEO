@@ -81,6 +81,7 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 		}
 	}
 	$checks[] = public_check( '提示', '主要内容内链', sprintf( '识别到 %d 处指向本站其他页面的链接。', $count ) );
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 保留公开 HTML 复检扩展点。
 	$extra = apply_filters( 'llq_seo_public_checks', array(), $xpath, $url, $context );
 	foreach ( (array) $extra as $row ) {
 		if ( is_string( $row['label'] ?? null ) && is_string( $row['detail'] ?? null ) && in_array( $row['status'] ?? '', array( '待处理', '待核对', '提示', '未验证', '通过' ), true ) ) {

@@ -18,6 +18,7 @@ function product_group_data( int $id ): array {
 	);
 	$ids = get_posts( array( 'post_type' => get_post_type( $id ), 'post_status' => 'publish', 'has_password' => false,
 		'numberposts' => 21, 'fields' => 'ids', 'orderby' => 'ID', 'order' => 'ASC',
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- 仅为显式分组商品查询同组变体。只选 ID，超过 20 个变体即停止。
 		'meta_key' => meta_key( 'schema_group_id' ), 'meta_value' => $code ) );
 	if ( count( $ids ) > 20 || count( $ids ) < 2 || ! in_array( $id, $ids, true ) ) { return array(); }
 	update_meta_cache( 'post', $ids );

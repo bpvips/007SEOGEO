@@ -43,7 +43,7 @@ function render_term_search( \WP_Term $term ): void {
 		<p><label><?php esc_html_e( '页面描述', 'local-search-seo' ); ?><?php routing_badge( ! isset( $delegated['description'] ) ); ?><textarea rows="3" name="llq_term[description]"><?php echo esc_textarea( $values['description'] ?? '' ); ?></textarea></label></p>
 		<p><label>规范网址（可选）<?php routing_badge( ! isset( $delegated['canonical'] ) ); ?><input type="url" name="llq_term[canonical]" value="<?php echo esc_attr( $values['canonical'] ?? '' ); ?>"></label></p>
 		<p class="description">内容重复时填本站首选网址，仅用于归档首页。本站输出指向其他页面时，核心地图将排除此归档。</p>
-		<?php if ( isset( $_GET['llq_term_invalid'] ) ) : ?><p role="alert">规范网址无效，已保留此前的值。请填写本站完整网址。</p><?php endif; ?>
+		<?php if ( query_has_marker( 'llq_term_invalid' ) ) : ?><p role="alert">规范网址无效，已保留此前的值。请填写本站完整网址。</p><?php endif; ?>
 		<label><input type="checkbox" name="llq_term[noindex]" value="1" <?php checked( ! empty( $values['noindex'] ) ); ?>> <?php esc_html_e( '建议不收录此归档及分页', 'local-search-seo' ); routing_badge( ! isset( $delegated['robots'] ) ); ?></label>
 		<p class="description"><?php esc_html_e( '标题、描述仅用于归档首页。留空沿用原有输出。', 'local-search-seo' ); ?></p>
 		<?php
@@ -67,16 +67,16 @@ function render_term_search( \WP_Term $term ): void {
 }
 
 function save_term_search( int $id ): void {
-	$nonce = $_POST['_llq_term_nonce'] ?? '';
-	$data = $_POST['llq_term'] ?? null;
-	if ( ! is_string( $nonce ) || ! wp_verify_nonce( wp_unslash( $nonce ), 'llq_term_' . $id ) || ! current_user_can( 'edit_term', $id )
-		|| ! is_string( $data['title'] ?? null ) || ! is_string( $data['description'] ?? null ) ) { return; }
+	$nonce = sanitize_text_field( wp_unslash( $_POST['_llq_term_nonce'] ?? '' ) );
+	if ( ! wp_verify_nonce( $nonce, 'llq_term_' . $id ) || ! current_user_can( 'edit_term', $id ) ) { return; }
+	$data = filter_var( wp_unslash( $_POST['llq_term'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
+	if ( ! is_string( $data['title'] ?? null ) || ! is_string( $data['description'] ?? null ) ) { return; }
 	$term = get_term( $id );
 	if ( ! $term instanceof \WP_Term || ! is_taxonomy_viewable( $term->taxonomy ) ) { return; }
 	$previous = (array) get_term_meta( $id, '_llq_term_search', true );
 	$canonical = $previous['canonical'] ?? '';
 	if ( is_string( $data['canonical'] ?? null ) ) {
-		$raw = trim( wp_unslash( $data['canonical'] ) );
+		$raw = trim( $data['canonical'] );
 		$valid = canonical_input( $raw );
 		if ( '' === $raw || '' !== $valid ) {
 			$canonical = $valid;
@@ -89,8 +89,8 @@ function save_term_search( int $id ): void {
 	}
 	$values = array_filter( array(
 		'canonical' => $canonical,
-		'title' => seo_plain_text( wp_unslash( $data['title'] ) ),
-		'description' => seo_plain_text( wp_unslash( $data['description'] ) ),
+		'title' => seo_plain_text( $data['title'] ),
+		'description' => seo_plain_text( $data['description'] ),
 		'noindex' => '1' === ( $data['noindex'] ?? '' ) ? '1' : '',
 	), 'strlen' );
 	if ( $values ) { update_term_meta( $id, '_llq_term_search', wp_slash( $values ) ); }
@@ -116,6 +116,7 @@ function term_owns_output( string $field, string $taxonomy = '' ): bool {
 	// Terms do not share a numeric post ID or the home page's automatic delegation.
 	$settings = (array) get_option( 'llq_output_settings' );
 	return ! output_seo_provider() && ! output_is_manually_delegated( $field, $settings )
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 已公开的 LLQ 分类负责方接口，改名会导致重复输出。
 		&& 'local' === apply_filters( 'llq_seo_term_owner', 'local', $field, $taxonomy );
 }
 
@@ -152,9 +153,13 @@ function setup_term_output(): void {
 			&& function_exists( 'llq_theme_native_seo_enabled' ) && llq_theme_native_seo_enabled() ) {
 			remove_action( 'wp_head', 'llq_theme_archive_meta_tags' );
 			add_action( 'wp_head', static function () use ( $term ) {
+				// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 复用构造器与主题的现有过滤器，必须与主题的钩子同名。
 				if ( ! apply_filters( 'llq_theme_description_meta_tag', true ) ) { return; }
 				$text = trim( wp_strip_all_tags( $term->description, true ) );
-				if ( '' === $text ) { $text = sprintf( __( 'Browse posts in %1$s on %2$s.', 'linglingqi-theme' ), $term->name, get_bloginfo( 'name' ) ); }
+				if ( '' === $text ) {
+					/* translators: 1: Archive name, 2: Site name. */
+					$text = sprintf( __( 'Browse posts in %1$s on %2$s.', 'local-search-seo' ), $term->name, get_bloginfo( 'name' ) );
+				}
 				echo '<meta name="description" content="' . esc_attr( $text ) . '">' . "\n";
 			} );
 		}
@@ -181,8 +186,10 @@ function term_sitemap_args( array $args, string $taxonomy ): array {
 	$robots = term_owns_output( 'robots', $taxonomy );
 	$canonical = term_owns_output( 'canonical', $taxonomy );
 	if ( ! $robots && ! $canonical ) { return $args; }
+	// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- 只选择含本插件收录配置的分类 ID，避免读取全部分类详情。
 	$ids = get_terms( array( 'taxonomy' => $taxonomy, 'fields' => 'ids', 'hide_empty' => false, 'meta_key' => '_llq_term_search' ) );
 	if ( is_wp_error( $ids ) || ! $ids ) { return $args; }
+	// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- 合并上游已有的核心地图排除项，确保页数和条目一致。
 	$args['exclude'] = wp_parse_id_list( $args['exclude'] ?? array() );
 	update_termmeta_cache( $ids );
 	foreach ( $ids as $id ) {

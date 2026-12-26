@@ -48,8 +48,11 @@ function entry_suggestions( array $records ): array {
 	$pages = array();
 	if ( $ids ) {
 		global $wpdb;
-		$in = implode( ',', array_map( 'absint', $ids ) );
-		$pages = $wpdb->get_results( "SELECT ID,post_title,post_name FROM {$wpdb->posts} WHERE ID IN ($in) AND post_status='publish' AND post_password=''" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 仅提取候选页面的标题与别名，按当前公开状态排除密码保护页面。
+		$pages = $wpdb->get_results( $wpdb->prepare(
+			"SELECT ID,post_title,post_name FROM {$wpdb->posts} WHERE post_status='publish' AND post_password='' AND ID IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+			array_map( 'absint', $ids )
+		) );
 	}
 	$priority = array( 'map' => 1, 'catalog' => 3, 'posts' => 4 );
 	foreach ( $pages as $page ) {

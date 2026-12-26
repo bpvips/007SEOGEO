@@ -4,6 +4,23 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.10.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.10.0) · 2026-12-26
+
+作者「凌凌漆」在 WordPress 插件列表中链接至 https://bpvips.com/ 。保留现有插件目录和数据。
+
+- 校验后台参数、嵌套表单及导入文件，改进数据库标识符和查询参数绑定。保留批量预览、撤回及并发变更检查。
+- 同一源码支持 GitHub 和 WordPress.org 两种构建。本次 GitHub 发行附件供原有用户在线更新，目录送检包不含 GitHub 更新器。
+- 升级前备份数据库和插件文件。1.9.9.2 用户可在「已安装插件」点击「检查更新」。请勿同时启用两份插件。
+
+The author link now points to https://bpvips.com/. This release validates admin inputs and uploads, improves prepared queries and preserves the existing plugin directory and data.
+
+The attached GitHub build keeps online updates. A separate WordPress.org build omits the updater. Do not install both. Back up your files and database before upgrading.
+
+[Plugin Check 结果与例外 / Checks and exceptions](https://github.com/bpvips/007SEOGEO/blob/v1.10.0/docs/plugin-check-1.10.0.md)
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.9.9.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.2) · 2026-12-26
 
 升级前备份插件和数据库。升级后请到「SEO 优化 → 网站检查」重新检查一次。旧报告会标为待重查，升级不会自动扫描全站。检查不会修改文章正文。

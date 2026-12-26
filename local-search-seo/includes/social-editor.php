@@ -160,12 +160,12 @@ function social_form( string $scope, array $data, string $message ): void {
 }
 
 function social_settings_submit(): void {
-	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
-	$scope = maintenance_input( $_POST, 'scope' );
+	if ( 'POST' !== request_http_method() || ! current_user_can( 'manage_options' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	$scope = sanitize_text_field( wp_unslash( $_POST['scope'] ?? '' ) );
 	$options = array( 'defaults' => 'llq_social', 'home' => 'llq_social_home', 'map' => 'llq_image_map' );
 	if ( ! isset( $options[$scope] ) ) { wp_die( '请核对操作。', '', array( 'response' => 400 ) ); }
 	check_admin_referer( 'llq_social_' . $scope, '_llq_social_' . $scope );
-	confirm_write( 'map' === $scope ? '调整本站图片地图？' : '保存分享图片与分工设置？', admin_url( 'admin.php?page=local-search-seo-settings' . ( 'map' === $scope ? '#llq-sitemap-status' : '#llq-social' ) ) );
+	confirm_write( 'map' === $scope ? '调整本站图片地图？' : '保存分享图片与分工设置？', admin_url( 'admin.php?page=local-search-seo-settings' . ( 'map' === $scope ? '#llq-sitemap-status' : '#llq-social' ) ), wp_unslash( $_POST ) );
 	$option = $options[$scope];
 	$before = (array) get_option( $option, array() );
 	if ( ! hash_equals( social_stamp( 0, $scope, $before ), maintenance_input( $_POST, 'stamp' ) ) ) {
@@ -174,7 +174,7 @@ function social_settings_submit(): void {
 	$next = $before;
 	if ( 'home' === $scope ) {
 		if ( 'posts' !== get_option( 'show_on_front' ) ) { wp_die( '请到静态首页编辑。', '', array( 'response' => 409 ) ); }
-		$next = social_clean_profile( (array) wp_unslash( $_POST['llq_social'] ?? array() ) );
+		$next = social_clean_profile( (array) filter_var( wp_unslash( $_POST['llq_social'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS ) );
 	} elseif ( 'map' === $scope ) {
 		$choice = maintenance_input( $_POST, 'images' );
 		if ( ! in_array( $choice, array( 'on', 'off' ), true ) ) { wp_die( '请确认图片地图状态。', '', array( 'response' => 400 ) ); }
@@ -191,7 +191,7 @@ function social_settings_submit(): void {
 				$next['external'][$key] = 'external' === $choice;
 			}
 		}
-		$image = social_image_input( $_POST['image'] ?? null );
+		$image = social_image_input( isset( $_POST['image'] ) ? filter_var( wp_unslash( $_POST['image'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^(?:0|[1-9]\d{0,17})?$/D' ) ) ) : null );
 		if ( is_wp_error( $image ) ) { $next = $image; }
 		else { $next['image'] = $image; }
 	}
@@ -204,7 +204,7 @@ function social_settings_submit(): void {
 function render_social_settings(): void {
 	$settings = social_preferences();
 	echo '<h2>分享图片与分工</h2>';
-	if ( in_array( maintenance_input( $_GET, 'llq_saved' ), array( 'defaults', 'home' ), true ) ) { workspace_message( '已保存，请复检公开页面。' ); }
+	if ( in_array( query_value( 'llq_saved' ), array( 'defaults', 'home' ), true ) ) { workspace_message( '已保存，请复检公开页面。' ); }
 	social_form( 'defaults', $settings, '默认图片影响未指定图片的已授权页面。交给其他组件会停用本格式，切回后需要逐页重新确认。' );
 	foreach ( social_formats() as $key => $name ) {
 		echo '<p><label>' . esc_html( $name ) . ' <select name="' . esc_attr( $key ) . '"><option value="review">本站按页复检后确认</option><option value="external" ' . selected( ! empty( $settings['external'][$key] ), true, false ) . '>交给其他组件</option></select></label></p>';

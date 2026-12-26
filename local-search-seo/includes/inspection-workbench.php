@@ -18,10 +18,9 @@ function starter_inspection_targets(): array {
 		if ( ! $pick ) { continue; }
 		$ids = get_posts( array(
 			'post_type' => $pick, 'post_status' => 'publish', 'has_password' => false,
-			'post__not_in' => array_merge( array( $front ), array_keys( $targets ) ),
-			'fields' => 'ids', 'numberposts' => 4, 'no_found_rows' => true, 'orderby' => 'modified',
+			'fields' => 'ids', 'numberposts' => 5 + count( $targets ), 'no_found_rows' => true, 'orderby' => 'modified',
 		) );
-		foreach ( $ids as $id ) {
+		foreach ( array_slice( array_diff( $ids, array( $front ), array_keys( $targets ) ), 0, 4 ) as $id ) {
 			if ( ! current_user_can( 'edit_post', $id ) || ! route_public_post( $id ) ) { continue; }
 			$targets[$id] = $label . ' · ' . ( get_the_title( $id ) ?: '#' . $id );
 			break;
@@ -31,7 +30,7 @@ function starter_inspection_targets(): array {
 }
 
 function render_starter_inspection(): void {
-	if ( isset( $_GET['ids'] ) || isset( $_GET['target'] ) ) { return; }
+	if ( query_has_marker( 'ids' ) || query_has_marker( 'target' ) ) { return; }
 	$targets = starter_inspection_targets();
 	if ( ! $targets ) { return; }
 	echo '<div class="llq-starter"><strong>建议先看这几页</strong><ul>';
@@ -71,9 +70,9 @@ function render_inspection(): void {
 		<?php render_multiple_seo_notice(); ?>
 		<?php render_inspection_form(); ?>
 		<?php render_share_group( $items ); ?>
-		<?php if ( isset( $_GET['share_result'] ) ) { render_share_result(); } ?>
-		<?php if ( isset( $_GET['share_done'] ) ) { workspace_message( '分享设置已更新。请核对最新公开响应与缓存状态。', 'success' ); } ?>
-		<?php if ( isset( $_GET['restored'] ) ) : ?>
+		<?php if ( query_has_marker( 'share_result' ) ) { render_share_result(); } ?>
+		<?php if ( query_has_marker( 'share_done' ) ) { workspace_message( '分享设置已更新。请核对最新公开响应与缓存状态。', 'success' ); } ?>
+		<?php if ( query_has_marker( 'restored' ) ) : ?>
 			<?php workspace_message( '所选字段的全站手工让权已移除。请核对本次公开响应。' ); ?>
 		<?php endif; ?>
 
@@ -137,9 +136,9 @@ function render_inspection_record_history( array $history ): void {
 }
 
 function render_inspection_form(): void {
-	$target = maintenance_input( $_GET, 'target' );
+	$target = query_value( 'target' );
 	$target = $target && inspection_scope( $target ) ? $target : '';
-	$ids = maintenance_input( $_GET, 'ids' );
+	$ids = query_value( 'ids' );
 	$by_id = '' !== $ids && ! $target;
 	if ( ! $by_id && ! $target ) { $target = home_url( '/' ); }
 	?>

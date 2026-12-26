@@ -1,10 +1,14 @@
 <?php
 namespace LocalSearchSEO\Updates;
 
+use function LocalSearchSEO\query_value;
+use function LocalSearchSEO\query_has_marker;
 use const LocalSearchSEO\PLUGIN_NAME;
 use const LocalSearchSEO\PLUGIN_VERSION;
 
 defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/request.php';
 
 const REPO  = 'https://github.com/bpvips/007SEOGEO';
 const API   = 'https://api.github.com/repos/bpvips/007SEOGEO/releases/latest';
@@ -106,7 +110,7 @@ function background_context(): bool {
 
 function core_refresh_requested(): bool {
 	global $pagenow;
-	return 'update-core.php' === $pagenow && '1' === ( $_GET['force-check'] ?? '' ) && current_user_can( 'update_plugins' );
+	return 'update-core.php' === $pagenow && '1' === query_value( 'force-check' ) && current_user_can( 'update_plugins' );
 }
 
 // Core can check during both admin_init and load-update-core.php in one request.
@@ -157,7 +161,7 @@ function details( $result, $action, $args ) {
 		'slug'          => SLUG,
 		'version'       => $release['version'],
 		'homepage'      => REPO,
-		'author'        => '凌凌漆',
+		'author'        => '<a href="https://bpvips.com/">凌凌漆</a>',
 		'requires'      => $release['requires'],
 		'requires_php'  => $release['requires_php'],
 		'download_link' => package_url( $release['version'] ),
@@ -219,7 +223,7 @@ function manual_check(): void {
 
 function notice(): void {
 	global $pagenow;
-	if ( 'plugins.php' !== $pagenow || ! isset( $_GET['llq_update'] ) || ! current_user_can( 'update_plugins' ) ) {
+	if ( 'plugins.php' !== $pagenow || ! query_has_marker( 'llq_update' ) || ! current_user_can( 'update_plugins' ) ) {
 		return;
 	}
 	$release = get_site_transient( CACHE );

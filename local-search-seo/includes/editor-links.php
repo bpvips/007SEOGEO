@@ -14,16 +14,17 @@ function editor_link_controls( int $id ): void {
 }
 
 function editor_link_matches(): void {
-	if ( 'post' !== sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) { wp_send_json_error( null, 405 ); }
-	$id = absint( maintenance_input( $_POST, 'id' ) );
+	if ( 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_send_json_error( null, 405 ); }
+	$id = isset( $_POST['id'] ) && is_string( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 	check_ajax_referer( 'llq_matches_' . $id, 'nonce' );
 	if ( ! $id || ! bulk_eligible( $id ) || ! in_array( get_post_type( $id ), audit_content_types(), true ) ) { wp_send_json_error( null, 403 ); }
 	$html = get_post_field( 'post_content', $id, 'raw' );
 	if ( strlen( $html ) > EDITOR_CHECK_LIMIT ) { wp_send_json_error( '正文超过 512 KiB，请人工核对。', 413 ); }
 	$text = entity_text( $html );
 	$list = get_posts( array( 'post_type' => audit_content_types(), 'post_status' => 'publish', 'has_password' => false,
-		'post__not_in' => array( $id ), 'numberposts' => 60, 'orderby' => 'modified', 'order' => 'DESC', 'fields' => 'ids' ) );
-	if ( $list ) { _prime_post_caches( $list, false, true ); }
+		'numberposts' => 61, 'orderby' => 'modified', 'order' => 'DESC', 'fields' => 'ids' ) );
+	$list = array_slice( array_diff( $list, array( $id ) ), 0, 60 );
+	if ( $list ) { _prime_post_caches( $list, false, false ); }
 	$matches = array();
 	$budget = 12;
 	foreach ( $list as $target ) {

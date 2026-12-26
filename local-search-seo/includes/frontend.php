@@ -69,6 +69,7 @@ function setup_frontend_request() {
 		if ( '' !== $url && owns_output( 'canonical', $id ) ) {
 			echo '<link rel="canonical" data-llq-output="canonical" href="', esc_url( $url ), '">', "\n";
 		}
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 兼容已有页头和分享标签监听器。
 		do_action( 'llq_seo_public_metadata', $id );
 	} );
 }
@@ -132,8 +133,10 @@ function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_
 		$parts = array( 'title' => $draft_title ?? get_post_field( 'post_title', $id, 'raw' ), 'site' => $name );
 	}
 	$parts = customize_title_parts( $id, $parts, $ignore_post_override, $draft );
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 复用 WordPress 核心标题分隔符过滤器。
 	$sep   = apply_filters( 'document_title_separator', '-' );
 	$title = implode( " $sep ", array_filter( $parts, 'strlen' ) );
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 使预览与核心 wp_get_document_title 的最终过滤器一致。
 	return html_entity_decode( apply_filters( 'document_title', $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 }
 

@@ -1,10 +1,16 @@
-# Local Search SEO 1.9.9.2
+# Local Search SEO 1.10.0
 # Distributed under GPL v3.
 msgid ""
 msgstr ""
-"Project-Id-Version: local-search-seo 1.9.9.2\n"
+"Project-Id-Version: local-search-seo 1.10.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "X-Domain: local-search-seo\n"
+
+#. translators: 1: Archive name, 2: Site name.
+#: includes/modules/taxonomies.php
+#, php-format
+msgid "Browse posts in %1$s on %2$s."
+msgstr ""
 
 #: includes/admin.php:48 includes/overview.php:25
 msgid "优化总览"

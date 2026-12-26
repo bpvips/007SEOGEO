@@ -13,7 +13,7 @@ function register_item_status(): void {
 	if ( ! in_array( $pagenow, array( 'edit.php', 'post.php', 'post-new.php', 'upload.php', 'admin-ajax.php' ), true ) ) { return; }
 	if ( 'edit.php' === $pagenow ) {
 		add_action( 'restrict_manage_posts', __NAMESPACE__ . '\seo_filter_control', 15, 2 );
-		if ( ! empty( $_GET['llq_seo_light'] ) ) { add_filter( 'posts_where', __NAMESPACE__ . '\seo_filter_where', 20, 2 ); }
+		if ( '' !== query_value( 'llq_seo_light' ) ) { add_filter( 'posts_where', __NAMESPACE__ . '\seo_filter_where', 20, 2 ); }
 	}
 	foreach ( audit_content_types() as $type ) {
 		add_filter( "manage_edit-{$type}_columns", __NAMESPACE__ . '\item_status_column', 50 );
@@ -56,23 +56,34 @@ function item_status_rows( array $ids, array $state, ?array $recent = null ) {
 	if ( ! $ids || ! $state['snapshot'] || $state['stale'] ) { return array(); }
 	$items = $wpdb->prefix . 'local_search_seo_audit_rows';
 	$links = $wpdb->prefix . 'local_search_seo_links';
-	$list  = implode( ',', array_map( 'absint', $ids ) );
 	$run   = (int) $state['snapshot'];
-	$unlinked = audit_unlinked_sql( 0, $ids );
+	$ids = array_map( 'absint', $ids );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 列表只查可见编号，重复项和入链须与全站同一快照比较。
 	$matches = $wpdb->get_results( $wpdb->prepare( "SELECT a.*, pending.post_id AS queued, u.source_id AS no_incoming,
 		CASE WHEN a.title_key <> '' AND EXISTS (
-			SELECT 1 FROM {$items} t WHERE t.run_id=a.run_id AND t.title_key=a.title_key AND t.post_id<>a.post_id
+			SELECT 1 FROM %i t WHERE t.run_id=a.run_id AND t.title_key=a.title_key AND t.post_id<>a.post_id
 		) THEN a.title_key ELSE '' END AS duplicate_key,
 		CASE WHEN a.desc_key <> '' AND EXISTS (
-			SELECT 1 FROM {$items} d WHERE d.run_id=a.run_id AND d.desc_key=a.desc_key AND d.post_id<>a.post_id
+			SELECT 1 FROM %i d WHERE d.run_id=a.run_id AND d.desc_key=a.desc_key AND d.post_id<>a.post_id
 		) THEN a.desc_key ELSE '' END AS shared_desc,
-		EXISTS (SELECT 1 FROM {$links} b INNER JOIN {$links} other
+		EXISTS (SELECT 1 FROM %i b INNER JOIN %i other
 			ON other.run_id=b.run_id AND other.wanted=2 AND other.link_key=b.link_key AND other.source_id<>b.source_id
 			WHERE b.run_id=a.run_id AND b.source_id=a.post_id AND b.wanted=2) AS body_group
-		FROM {$items} a
-		LEFT JOIN {$items} pending ON pending.run_id=0 AND pending.post_id=a.post_id
-		LEFT JOIN ({$unlinked}) u ON u.source_id=a.post_id
-		WHERE a.run_id=%d AND a.post_id IN ({$list})", $run ), ARRAY_A );
+		FROM %i a
+		LEFT JOIN %i pending ON pending.run_id=0 AND pending.post_id=a.post_id
+		LEFT JOIN (
+			SELECT w.source_id FROM %i w LEFT JOIN %i l
+			ON l.run_id=w.run_id AND l.link_key=w.link_key AND l.wanted=0 AND l.source_id<>w.source_id
+			WHERE w.wanted=1 AND w.run_id=%d AND w.run_id >= %d
+				AND w.source_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ")
+			GROUP BY w.source_id HAVING COUNT(l.source_id)=0
+		) u ON u.source_id=a.post_id
+		WHERE a.run_id=%d AND a.post_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ")",
+		array_merge(
+			array( $items, $items, $links, $links, $items, $items, $links, $links, $run, (int) get_option( 'llq_links_first_report', 1 ) ),
+			$ids, array( $run ), $ids
+		)
+	), ARRAY_A );
 	if ( $wpdb->last_error ) { return audit_db_error(); }
 	$keys = array_unique( array_filter( array_column( $matches, 'duplicate_key' ) ) );
 	$peers = array();
@@ -83,10 +94,10 @@ function item_status_rows( array $ids, array $state, ?array $recent = null ) {
 		$cursor = -1;
 		$seen = array();
 		do {
-			$placeholders = implode( ',', array_fill( 0, count( $wanted ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按游标核实同组不同网址，限制每次读取量并避开旧快照。
 			$batch = $wpdb->get_results( $wpdb->prepare(
-				"SELECT post_id,content_type,title_key AS duplicate_key FROM {$items} WHERE run_id=%d AND post_id>%d AND title_key IN ({$placeholders}) ORDER BY post_id LIMIT 500",
-				array_merge( array( $run, $cursor ), array_keys( $wanted ) )
+				"SELECT post_id,content_type,title_key AS duplicate_key FROM %i WHERE run_id=%d AND post_id>%d AND title_key IN (" . implode( ',', array_fill( 0, count( $wanted ), '%s' ) ) . ") ORDER BY post_id LIMIT 500",
+				array_merge( array( $items, $run, $cursor ), array_keys( $wanted ) )
 			), ARRAY_A );
 			if ( $wpdb->last_error ) { return audit_db_error(); }
 			foreach ( $batch as $peer ) {

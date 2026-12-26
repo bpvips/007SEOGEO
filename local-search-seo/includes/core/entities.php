@@ -27,6 +27,7 @@ function entity_types(): array {
 	);
 	// Keep the legacy product schema available for already published Q&A even when the module is hidden.
 	$types['product'] = product_entity_definition();
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 保留已发布的 LLQ 实体类型注册接口。
 	$extra = apply_filters( 'llq_seo_entity_types', array() );
 	foreach ( (array) $extra as $key => $type ) {
 		if ( ! is_array( $type ) || ! preg_match( '/^[a-z][a-z0-9_-]{0,39}$/D', (string) $key ) || isset( $types[$key] ) || ! is_string( $type['label'] ?? null ) ) { continue; }
@@ -77,6 +78,7 @@ function entity_kind( int $id ): string {
 	$type = $mapped ?: ( 'post' === $post_type ? 'article' : 'general' );
 	if ( ! $mapped && optional_module( 'product', $id ) && ( inferred_product_type( (string) $post_type ) || '' !== meta_value( $id, 'schema_model' ) ) ) { $type = 'product'; }
 	if ( 'layout' === $type || ( 'product' === $type && ! optional_module( 'product', $id ) ) ) { $type = 'general'; }
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 现有站点适配器通过此接口分配页面类型。
 	$type = apply_filters( 'llq_seo_content_kind', $type, $id, $post_type );
 	return is_string( $type ) && isset( entity_types()[$type] ) ? $type : 'general';
 }
@@ -109,6 +111,7 @@ function clean_facts( $rows ): array {
 
 function entity_facts( int $id ): array {
 	$rows = $id ? (array) get_post_meta( $id, meta_key( 'facts' ), true ) : array();
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 保留既有外部事实提供方的扩展点。
 	return clean_facts( apply_filters( 'llq_seo_entity_facts', $rows, $id ) );
 }
 

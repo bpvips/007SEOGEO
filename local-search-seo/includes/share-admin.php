@@ -115,9 +115,9 @@ function render_share_options( array $item ): void {
 }
 
 function share_cards_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_share_cards' );
-	confirm_write( '更改本页分享标签并复检？', inspection_url() );
+	confirm_write( '更改本页分享标签并复检？', inspection_url(), wp_unslash( $_POST ) );
 	$id = absint( maintenance_input( $_POST, 'post_id' ) );
 	foreach ( output_recent_report() as $item ) {
 		if ( $id !== $item['id'] || empty( $item['standard'] ) || ( $id && ! bulk_eligible( $id ) ) ) { continue; }
@@ -140,7 +140,7 @@ function share_cards_submit(): void {
 			}
 		} else {
 			if ( 'enable' !== $decision ) { break; }
-			$formats = array_intersect( array_keys( $available ), array_filter( (array) ( $_POST['formats'] ?? array() ), 'is_string' ) );
+			$formats = array_intersect( array_keys( $available ), array_filter( (array) ( filter_var( wp_unslash( $_POST['formats'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FORMATS ) ), 'is_string' ) );
 			if ( ! $formats ) { break; }
 			$fresh = inspection_collect( array( (string) $id ) );
 			$now = seo_card_candidates( $fresh[0] ?? array() );

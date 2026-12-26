@@ -29,7 +29,7 @@ function share_group_form( string $token, string $stage ): void {
 function render_share_group( array $items ): void {
 	$pages = share_group_items( $items );
 	$key = 'llq_preview_group_' . get_current_user_id();
-	$token = maintenance_input( $_GET, 'share_group' );
+	$token = query_value( 'share_group' );
 	$data = $token ? get_transient( $key ) : false;
 	if ( $token && ( ! is_array( $data ) || $data['token'] !== $token ) ) { workspace_message( '本次预览或结果已失效，请刷新复检。' ); }
 	elseif ( $data ) {
@@ -60,7 +60,7 @@ function render_share_group( array $items ): void {
 }
 
 function share_group_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_share_group', '_llq_group_nonce' );
 	$pages = share_group_items( output_recent_report() );
 	$stage = maintenance_input( $_POST, 'stage' );
@@ -87,7 +87,7 @@ function share_group_submit(): void {
 		}
 	} elseif ( 'apply' === $stage ) {
 		$p = get_transient( $key );
-		$chosen = $_POST['formats'] ?? array();
+		$chosen = filter_var( wp_unslash( $_POST['formats'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FORMATS );
 		if ( empty( $p['values'] ) || ! hash_equals( $p['token'], $input ) || ! hash_equals( $p['ticket'], $ticket ) || ! is_array( $chosen ) || ! $chosen ) { $reject(); }
 		$selected = array();
 		foreach ( $chosen as $id => $names ) {

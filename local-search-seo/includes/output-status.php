@@ -155,10 +155,11 @@ function render_output_restore( array $report, array $settings ): void {
 
 function restore_output_submit(): void {
 	global $wpdb;
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '需要站点管理权限。', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'llq_inspect' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 恢复输出前需核对数据库中原始序列化字节以检测并发配置变动。
 	$stored = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name=%s", 'llq_output_settings' ) );
 	$settings = (array) maybe_unserialize( $stored );
 	$report = output_recent_report();
@@ -167,7 +168,7 @@ function restore_output_submit(): void {
 		wp_die( '设置或复检报告已被更新，请刷新页面并重新核对。', '', array( 'response' => 409, 'back_link' => true ) );
 	}
 	$eligible = output_restore_candidates( $report, $settings );
-	$selected = array_unique( array_filter( (array) ( $_POST['restore_fields'] ?? array() ), 'is_string' ) );
+	$selected = array_unique( array_filter( (array) ( filter_var( wp_unslash( $_POST['restore_fields'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS ) ), 'is_string' ) );
 	if ( '1' !== maintenance_input( $_POST, 'confirm_restore' ) || ! $selected || array_diff( $selected, array_keys( $eligible ) ) ) {
 		wp_die( '请选择当前可以恢复的字段并确认影响范围。', '', array( 'response' => 400, 'back_link' => true ) );
 	}
@@ -175,6 +176,7 @@ function restore_output_submit(): void {
 	foreach ( $selected as $field ) { $ids += $eligible[$field]; }
 	$settings['external'] = array_values( array_diff( $settings['external'], $selected ) );
 	// 比较原始字节。一并防止其他请求在检查与写入之间覆盖该配置。
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 以原始配置字节为写入条件，成功后清理设置缓存。
 	$changed = $wpdb->query( $wpdb->prepare(
 		"UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND HEX(option_value)=%s",
 		maybe_serialize( $settings ), 'llq_output_settings', strtoupper( bin2hex( (string) $stored ) )

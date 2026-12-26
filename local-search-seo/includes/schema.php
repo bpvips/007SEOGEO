@@ -147,6 +147,7 @@ function schema_graph( int $id, string $url, bool $front ): array {
 			$graph[] = array( '@type' => 'ImageObject', 'url' => $image, 'contentUrl' => $image ) + $ref;
 		}
 	}
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 已有结构化数据适配器依赖此过滤器。
 	return schema_unique_nodes( (array) apply_filters( 'llq_seo_schema_graph', $graph, $id, $url ), $url );
 }
 

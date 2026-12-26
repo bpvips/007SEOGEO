@@ -15,22 +15,32 @@ function maintenance_install() {
 	global $wpdb;
 	if ( maintenance_ready() && '2' === get_option( 'llq_route_state_schema' ) ) { return true; }
 	$p = $wpdb->prefix . 'llq_seo_';
-	$charset = $wpdb->get_charset_collate();
-	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (id char(36) NOT NULL PRIMARY KEY, actor bigint unsigned NOT NULL, created bigint NOT NULL, undone bigint NOT NULL DEFAULT 0, payload longtext NOT NULL, KEY time_order (created)) ENGINE=InnoDB {$charset}", $p . 'batches' ) ) ) { return maintenance_error(); }
-	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (path_key char(64) NOT NULL PRIMARY KEY, path text NOT NULL, target bigint unsigned NOT NULL, created bigint NOT NULL, enabled tinyint unsigned NOT NULL DEFAULT 1, http_code smallint unsigned NOT NULL DEFAULT 301, extra_enabled tinyint unsigned NOT NULL DEFAULT 0, rule_rev char(36) NOT NULL DEFAULT '', KEY time_order (created)) ENGINE=InnoDB {$charset}", $p . 'routes' ) ) ) { return maintenance_error(); }
-	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (path_key char(64) NOT NULL PRIMARY KEY, path text NOT NULL, hits bigint unsigned NOT NULL, last_seen bigint NOT NULL, KEY last_seen (last_seen)) ENGINE=InnoDB {$charset}", $p . 'not_found' ) ) ) { return maintenance_error(); }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- 按站点前缀首次创建批次事务表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (id char(36) NOT NULL PRIMARY KEY, actor bigint unsigned NOT NULL, created bigint NOT NULL, undone bigint NOT NULL DEFAULT 0, payload longtext NOT NULL, KEY time_order (created)) ENGINE=InnoDB", $p . 'batches' ) . ' ' . $wpdb->get_charset_collate() ) ) { return maintenance_error(); }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- 按站点前缀首次创建跳转规则表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (path_key char(64) NOT NULL PRIMARY KEY, path text NOT NULL, target bigint unsigned NOT NULL, created bigint NOT NULL, enabled tinyint unsigned NOT NULL DEFAULT 1, http_code smallint unsigned NOT NULL DEFAULT 301, extra_enabled tinyint unsigned NOT NULL DEFAULT 0, rule_rev char(36) NOT NULL DEFAULT '', KEY time_order (created)) ENGINE=InnoDB", $p . 'routes' ) . ' ' . $wpdb->get_charset_collate() ) ) { return maintenance_error(); }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- 按站点前缀首次创建 404 计数表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+	if ( false === $wpdb->query( $wpdb->prepare( "CREATE TABLE IF NOT EXISTS %i (path_key char(64) NOT NULL PRIMARY KEY, path text NOT NULL, hits bigint unsigned NOT NULL, last_seen bigint NOT NULL, KEY last_seen (last_seen)) ENGINE=InnoDB", $p . 'not_found' ) . ' ' . $wpdb->get_charset_collate() ) ) { return maintenance_error(); }
 	$routes = $p . 'routes';
-	if ( ! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE 'enabled'", $routes ) ) &&
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 迁移自有规则表前须确认启停列当前是否存在。
+	if ( ! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'enabled' ) ) &&
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- 仅补齐旧版规则缺失的启停列，保留已有启用状态。
 		false === $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN enabled tinyint unsigned NOT NULL DEFAULT 1', $routes ) ) &&
-		! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i LIKE 'enabled'", $routes ) ) ) { return maintenance_error(); }
+		! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'enabled' ) ) ) { return maintenance_error(); }
 	update_option( 'llq_maintenance_schema', '1', false );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 迁移前检查实际响应码列，避免重复新增。
 	if ( ! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'http_code' ) ) &&
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- 旧规则新增响应码列并延用 301 默认值。
 		false === $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN http_code smallint unsigned NOT NULL DEFAULT 301", $routes ) ) &&
 		! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'http_code' ) ) ) { return maintenance_error(); }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 实时读取规则表结构，核对扩展状态列。
 	if ( ! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'extra_enabled' ) ) &&
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- 为旧规则补齐扩展状态列，默认不启用。
 		false === $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN extra_enabled tinyint unsigned NOT NULL DEFAULT 0", $routes ) ) &&
 		! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'extra_enabled' ) ) ) { return maintenance_error(); }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 添加并发版本标记前核对实际表结构。
 	if ( ! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'rule_rev' ) ) &&
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- 为旧规则添加版本列以保护并发编辑。
 		false === $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN rule_rev char(36) NOT NULL DEFAULT ''", $routes ) ) &&
 		! $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM %i WHERE Field = %s", $routes, 'rule_rev' ) ) ) { return maintenance_error(); }
 	update_option( 'llq_route_state_schema', '2', false );
@@ -72,6 +82,7 @@ function route_public_post( int $id ): bool {
 
 function route_lookup( string $path ) {
 	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 404 跳转必须遵守刚停用或变更的规则，按路径主键实时读取。
 	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}llq_seo_routes WHERE path_key = %s", hash( 'sha256', $path ) ), ARRAY_A );
 }
 
@@ -99,13 +110,23 @@ function route_create( string $raw, string $target, ?array $previous = null, int
 	if ( url_to_postid( $origin ) ) { return new \WP_Error( 'live', '来源已有内容，请选择实际失效的旧路径。' ); }
 	// WordPress 原生旧别名优先；只比较同一永久链接目录的历史文章别名。
 	$old = basename( untrailingslashit( $path ) );
-	$formerly = get_posts( array( 'post_type' => managed_post_types(), 'post_status' => 'publish', 'meta_key' => '_wp_old_slug', 'meta_value' => sanitize_title( rawurldecode( $old ) ), 'numberposts' => -1 ) );
-	foreach ( $formerly as $post ) {
-		$now = untrailingslashit( wp_parse_url( get_permalink( $post ), PHP_URL_PATH ) ?: '/' );
-		if ( ! is_post_type_hierarchical( $post->post_type ) && dirname( $now ) === dirname( untrailingslashit( $path ) ) && basename( $now ) === $post->post_name ) {
-			return new \WP_Error( 'native', 'WordPress 已记录这个旧别名，请先核对原生跳转。' );
+	$old_slug = sanitize_title( rawurldecode( $old ) );
+	$page = 1;
+	do {
+		$formerly = get_posts( array(
+			'post_type' => managed_post_types(), 'post_status' => 'publish',
+			'numberposts' => 50, 'paged' => $page++, 'orderby' => 'ID', 'order' => 'ASC',
+			'update_post_meta_cache' => false, 'update_post_term_cache' => false,
+			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- WordPress stores historical slugs in postmeta. Only checked during explicit redirect validation.
+			'meta_key' => '_wp_old_slug', 'meta_value' => $old_slug,
+		) );
+		foreach ( $formerly as $post ) {
+			$now = untrailingslashit( wp_parse_url( get_permalink( $post ), PHP_URL_PATH ) ?: '/' );
+			if ( ! is_post_type_hierarchical( $post->post_type ) && dirname( $now ) === dirname( untrailingslashit( $path ) ) && basename( $now ) === $post->post_name ) {
+				return new \WP_Error( 'native', 'WordPress 已记录这个旧别名，请先核对原生跳转。' );
+			}
 		}
-	}
+	} while ( 50 === count( $formerly ) );
 	$key = hash( 'sha256', $path );
 	if ( null !== $previous ) {
 		$current = route_lookup( $path );
@@ -114,6 +135,7 @@ function route_create( string $raw, string $target, ?array $previous = null, int
 		}
 		if ( ( $current['rule_rev'] ?? '' ) !== ( $previous['rev'] ?? '' ) ) { return new \WP_Error( 'changed', '规则已变更，请刷新。' ); }
 		$active = route_is_active( $current );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 写入须匹配自有规则的原始目标和版本，防止覆盖并发编辑。
 		$ok = $wpdb->update( $wpdb->prefix . 'llq_seo_routes', route_storage( $id, $code, $active ),
 			array( 'path_key' => $key, 'target' => $previous['target'], 'created' => $previous['created'], 'rule_rev' => $current['rule_rev'] ) );
 		return 1 === $ok ? true : new \WP_Error( 'changed', '规则未更新，请刷新后核对目标。' );
@@ -121,6 +143,7 @@ function route_create( string $raw, string $target, ?array $previous = null, int
 	if ( route_lookup( $path ) ) { return new \WP_Error( 'exists', '此旧路径已有规则。' ); }
 	$row = array( 'path_key' => $key, 'path' => $path, 'created' => time() ) + route_storage( $id, $code, $active );
 	if ( $preview ) { return $row; }
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 依靠自有规则表的路径唯一键阻止并发重复创建。
 	return false === $wpdb->insert( $wpdb->prefix . 'llq_seo_routes', $row ) ? maintenance_error() : true;
 }
 
@@ -135,8 +158,8 @@ function route_storage( int $target, int $code, bool $active ): array {
 }
 
 function maintenance_request_path(): string {
-	if ( ! is_404() || ! in_array( $_SERVER['REQUEST_METHOD'] ?? '', array( 'GET', 'HEAD' ), true ) || is_admin() || wp_doing_ajax() || is_preview() || is_feed() || isset( $_GET['rest_route'] ) ) { return ''; }
-	return maintenance_path( explode( '?', wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), 2 )[0] );
+	if ( ! is_404() || ! in_array( request_http_method(), array( 'GET', 'HEAD' ), true ) || is_admin() || wp_doing_ajax() || is_preview() || is_feed() || query_has_marker( 'rest_route' ) ) { return ''; }
+	return maintenance_path( explode( '?', (string) filter_var( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^\/[^\x00-\x1f]{0,8191}$/D' ) ) ), 2 )[0] );
 }
 
 function request_route_response(): array {
@@ -203,18 +226,20 @@ function record_not_found(): void {
 	if ( 404 !== http_response_code() || ! get_option( 'llq_log_404' ) || ! maintenance_ready() ) { return; }
 	$path = maintenance_request_path();
 	if ( ! $path ) { return; }
-	$stamp = $_SERVER['HTTP_X_LLQ_LINK_CHECK'] ?? '';
+	$stamp = sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_LLQ_LINK_CHECK'] ?? '' ) );
 	if ( is_string( $stamp ) && '' !== $stamp ) {
 		$slot = intdiv( time(), 60 );
 		if ( hash_equals( link_probe_stamp( $path, $slot ), $stamp ) || hash_equals( link_probe_stamp( $path, $slot - 1 ), $stamp ) ) { return; }
 	}
 	$table = $wpdb->prefix . 'llq_seo_not_found';
-	$wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (path_key,path,hits,last_seen) VALUES (%s,%s,1,%d) ON DUPLICATE KEY UPDATE hits=hits+1,last_seen=VALUES(last_seen)", hash( 'sha256', $path ), $path, time() ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按路径主键原子累加 404 计数，避免并发请求丢失更新。
+	$wpdb->query( $wpdb->prepare( "INSERT INTO %i (path_key,path,hits,last_seen) VALUES (%s,%s,1,%d) ON DUPLICATE KEY UPDATE hits=hits+1,last_seen=VALUES(last_seen)", $table, hash( 'sha256', $path ), $path, time() ) );
 }
 
 function purge_old_404(): bool {
 	global $wpdb;
 	if ( maintenance_ready() ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按滚动保留期限清理自有 404 日志，以数据库返回的结果为准。
 		return false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}llq_seo_not_found WHERE last_seen < %d", time() - 30 * DAY_IN_SECONDS ) );
 	}
 	return true;

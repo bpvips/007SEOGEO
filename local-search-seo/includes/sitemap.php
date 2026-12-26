@@ -101,6 +101,7 @@ function register_sitemap(): void {
 		if ( ! empty( $args['include'] ) ) {
 			$args['include'] = array_values( array_diff( wp_parse_id_list( $args['include'] ), $ids ) ) ?: array( 0 );
 		} else {
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- WordPress 分类地图分页前应用管理员明确指定的排除编号。
 			$args['exclude'] = array_merge( wp_parse_id_list( $args['exclude'] ?? array() ), $ids );
 		}
 		return $args;
@@ -131,6 +132,7 @@ function sitemap_metadata_exclusions( string $post_type, array $clause, callable
 				'post_type'              => $post_type,
 				'post_status'            => 'publish',
 				'has_password'           => false,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- 地图仅分批选择存在相应 SEO 字段的内容编号，避免加载全站正文。
 				'meta_query'             => array( $clause ),
 				'posts_per_page'         => $batch,
 				'paged'                  => $paged,
@@ -191,6 +193,7 @@ function sitemap_query_args( array $args, string $post_type ): array {
 			$included         = array_diff( $args['post__in'], $excluded );
 			$args['post__in'] = $included ? array_values( $included ) : array( 0 );
 		} else {
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- 由核心地图查询先排除 noindex 和非首选地址，再进行计数与分页。
 			$args['post__not_in'] = array_merge( $args['post__not_in'] ?? array(), $excluded );
 		}
 	}

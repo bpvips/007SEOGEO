@@ -20,7 +20,7 @@ function seo_history_add( int $id, array $old ): void {
 	$items = seo_history_entries( $id );
 	$record = array(
 		'key' => wp_generate_uuid4(), 'user' => get_current_user_id(), 'time' => time(),
-		'editor' => 'llq_builder_seo' === maintenance_input( $_POST, 'action' ) ? '构造器' : '原生编辑器',
+		'editor' => doing_action( 'wp_ajax_llq_builder_seo' ) ? '构造器' : '原生编辑器',
 		'old' => array_intersect_key( $old, $diff ), 'new' => $diff,
 	);
 	if ( strlen( serialize( $record ) ) > 65536 ) { return; }
@@ -63,13 +63,13 @@ function render_seo_history( int $id ): void {
 	echo '<p><a href="' . esc_url( get_edit_post_link( $id, 'raw' ) ) . '">返回编辑</a></p></section>';
 }
 
-function history_preview() {
-	$id = absint( maintenance_input( $_POST, 'post_id' ) );
-	$fields = array_map( 'sanitize_key', array_filter( (array) wp_unslash( $_POST['fields'] ?? array() ), 'is_string' ) );
+function history_preview( array $request ) {
+	$id = absint( maintenance_input( $request, 'post_id' ) );
+	$fields = array_map( 'sanitize_key', array_filter( (array) wp_unslash( $request['fields'] ?? array() ), 'is_string' ) );
 	if ( $id && bulk_eligible( $id ) && $fields ) {
 		foreach ( seo_history_entries( $id ) as $item ) {
-			if ( $item['key'] !== maintenance_input( $_POST, 'event' ) ) { continue; }
-			if ( ! hash_equals( seo_history_stamp( $id, $item ), maintenance_input( $_POST, 'stamp' ) ) ) { break; }
+			if ( $item['key'] !== maintenance_input( $request, 'event' ) ) { continue; }
+			if ( ! hash_equals( seo_history_stamp( $id, $item ), maintenance_input( $request, 'stamp' ) ) ) { break; }
 			$values = array_intersect_key( $item['old'], array_flip( $fields ), transfer_fields() );
 			if ( count( $values ) !== count( $fields ) ) { break; }
 			return transfer_plan( array( 'kind' => 'seo', 'rows' => array( array( 'id' => $id, 'url' => get_permalink( $id ), 'values' => $values ) ) ), false );

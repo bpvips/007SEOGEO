@@ -181,6 +181,7 @@ function geo_page_report( string $html, array $settings, array $context, bool $p
 			$findings[] = geo_finding( $found ? '通过' : '待核对', geo_brand_fields()[$key], ( $found ? '正文可定位档案值：' : '正文未定位档案值：' ) . $value, 'edit', $row['source'] ?? '' ) + array( 'rule' => 'brand:' . $key );
 		}
 	}
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 已发布的 LLQ 内容检测扩展接口。
 	$additional = apply_filters( 'llq_seo_geo_findings', array(), $context, $body, $public );
 	foreach ( (array) $additional as $row ) {
 		if ( ! is_string( $row['label'] ?? null ) || ! is_string( $row['evidence'] ?? null ) ) { continue; }

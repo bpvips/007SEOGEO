@@ -1,0 +1,134 @@
+﻿目录包路径,代码行,规则,保留依据
+includes/audit-evidence.php,117,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",完成扫描后从同批有效报告中按类型选出抽样候选。
+includes/audit-screen.php,177,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",使用当前编辑队列标记报告中需要重新核对的行。
+includes/audit-screen.php,306,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按当前快照的实际行数决定是否分段以控制内存。
+includes/audit-screen.php,318,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",只取本段的编号，避免全表结果挤占报告页内存。
+includes/audit.php,22,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",首次检查或升级时建立本站游标表，依赖 InnoDB 行锁。
+includes/audit.php,37,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",按批次与页面建立报告表及重复项索引，保留历史行。
+includes/audit.php,53,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",建立同批次链接索引，与报告表在同一事务内提交。
+includes/audit.php,59,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",只插入缺失的控制行，避免并发覆盖已有游标。
+includes/audit.php,62,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",读取报告表当前列，决定是否需要迁移。
+includes/audit.php,66,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",只为缺列的旧报告补充检查位，并在并发迁移后复核。
+includes/audit.php,72,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",旧版缺少描述索引列，迁移失败时重新检查列名。
+includes/audit.php,78,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按当前快照确定哪一批开始具备链接数据。
+includes/audit.php,82,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",原子停止旧版未完成批次并递增规则版本。
+includes/audit.php,99,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",控制行和队列必须使用同一时刻的数据，避免复用过期游标。
+includes/audit.php,121,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",规则变化时原子递增版本，避免读改写竞争。
+includes/audit.php,145,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",同一连接必须原子更新游标、报告行和链接索引。
+includes/audit.php,151,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",写入锁定本站控制行，必须在读取最新游标之前执行。
+includes/audit.php,158,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",提交本批全部写入，提交失败仍需回滚。
+includes/audit.php,165,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",控制行、页面或链接写入失败时撤回同一事务。
+includes/audit.php,235,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",仅在持锁时清理目标批次链接，不触碰其他快照。
+includes/audit.php,237,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",删除相同批次的旧报告，避免新扫描沿用残留页面。
+includes/audit.php,245,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",以批次和页面联合主键覆盖结果或删除已退出检查范围的行。
+includes/audit.php,253,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在提交检查事务前同步保存控制行和处理进度。
+includes/audit.php,264,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",一次读取当前公开内容的编号上界和总数，保证进度分母一致。
+includes/audit.php,299,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",逐批估算当前正文与元数据字节，不能先把大对象读进缓存。
+includes/audit.php,345,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按本次锁定的游标分页，须即时排除已转私密或加密的页面。
+includes/audit.php,404,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",每次保存必须换队列标识，以免旧批次误删新编辑。
+includes/audit.php,429,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在控制行锁内取得仍有效的待检查编号和版本标记。
+includes/audit.php,448,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",仅删除与读取时版本标记仍匹配的队列项。
+includes/audit.php,480,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",发布状态变更后一次重算已处理和总页数，避免进度漂移。
+includes/audit.php,503,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",跨报告行比较同一快照的标题和描述，仅返回本页标记。
+includes/audit.php,514,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",从当前链接索引核对重点页缺失的正文入口。
+includes/audit.php,547,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",联表读取当前快照及未缓存的入链、标题与正文分组。
+includes/bulk.php,97,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",批次状态决定能否撤回，须读自有批次表的当前值。
+includes/bulk.php,111,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",每次写入前核实相关表仍使用支持事务的引擎。
+includes/bulk.php,118,WordPress.DB.DirectDatabaseQuery.DirectQuery,批次快照与字段写入必须在同一事务提交。
+includes/bulk.php,123,WordPress.DB.DirectDatabaseQuery.DirectQuery,以自有批次表主键去重，并发重试不能重复写入。
+includes/bulk.php,129,WordPress.DB.DirectDatabaseQuery.DirectQuery,同一批次已在其他事务提交，释放本次事务锁。
+includes/bulk.php,133,WordPress.DB.DirectDatabaseQuery.DirectQuery,通过自有批次表主键取得行锁，避免执行与撤回交错。
+includes/bulk.php,136,WordPress.DB.DirectDatabaseQuery.DirectQuery,批次不存在，退出前回滚事务。
+includes/bulk.php,139,WordPress.DB.DirectDatabaseQuery.DirectQuery,并发撤回已生效，释放本次事务锁。
+includes/bulk.php,176,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在事务中核对发布状态及密码，不能使用旧文章缓存。
+includes/bulk.php,184,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在同一事务中复核原插件字段的签名，避免迁移覆盖新编辑。
+includes/bulk.php,191,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",需读取实际行号和重复行，按原值执行条件写入。
+includes/bulk.php,198,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",撤回前核实同一事务内的最新编辑标记及行号。
+includes/bulk.php,206,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",持锁新增单条字段记录，提交后清理文章缓存。此处没有元数据筛选。
+includes/bulk.php,209,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",按主键和预期原值删除单行，原值用于并发保护。
+includes/bulk.php,212,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",按主键和预期原值更新单行，提交后清理文章缓存。
+includes/bulk.php,218,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",按主键写入撤回标记，提交后清理文章缓存。
+includes/bulk.php,220,"WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",新增标记与字段写入同一事务，不执行元数据搜索。
+includes/bulk.php,233,WordPress.DB.DirectDatabaseQuery.DirectQuery,批次结果和撤回时间必须随字段写入一起提交。
+includes/bulk.php,237,WordPress.DB.DirectDatabaseQuery.DirectQuery,任一写入失败时回滚批次及已写入的字段。
+includes/content-relations.php,76,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",从最新链接索引反查正文入链，来源允许跨报告分段。
+includes/content-relations.php,121,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",取同一批的指纹核对缓存摘要，单页复查可改变原批次内容。
+includes/content-relations.php,154,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",直接限制正文长度与当前可见性，避免载入超大文章和元数据。
+includes/content-relations.php,213,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber",仅取当前快照可见页面的候选编号，每个短语均由 esc_like 处理并绑定一个 %s。
+includes/core/entities.php,31,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,保留已发布的 LLQ 实体类型注册接口。
+includes/core/entities.php,82,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,现有站点适配器通过此接口分配页面类型。
+includes/core/entities.php,115,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,保留既有外部事实提供方的扩展点。
+includes/coverage.php,38,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",每段仅读取当前可公开的内容编号，避免预载正文或误采刚设为受保护的页面。
+includes/entry-suggestions.php,52,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",仅提取候选页面的标题与别名，按当前公开状态排除密码保护页面。
+includes/frontend.php,73,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,兼容已有页头和分享标签监听器。
+includes/frontend.php,137,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,复用 WordPress 核心标题分隔符过滤器。
+includes/frontend.php,140,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,使预览与核心 wp_get_document_title 的最终过滤器一致。
+includes/geo-detection.php,185,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,已发布的 LLQ 内容检测扩展接口。
+includes/image-bulk.php,96,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在批次事务中读最新正文及可见性，防止覆盖后续编辑。
+includes/image-bulk.php,119,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",保存后核对数据库实际正文，发现过滤器改写时回滚事务。
+includes/image-bulk.php,140,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",从自有检查快照按缺失 Alt 位和页码读取当前候选，避免全表载入。
+includes/incoming.php,40,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在快照事务内删除当前来源的旧链接，防止复查残留。
+includes/incoming.php,69,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber",同一事务内分组写入链接索引，一个表名及每条四个值均使用对应占位符。
+includes/incoming.php,81,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按本页键值与最新快照联表匹配真实来源和相同正文。
+includes/item-status.php,62,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",列表只查可见编号，重复项和入链须与全站同一快照比较。
+includes/item-status.php,98,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按游标核实同组不同网址，限制每次读取量并避开旧快照。
+includes/lifecycle.php,90,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",仅按已确认的清理策略卸载白名单中的本站自有表。
+includes/lifecycle.php,96,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",卸载时完整枚举当前插件字段名，再通过元数据接口删除。
+includes/lifecycle.php,105,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",卸载时只枚举本站前缀的草稿键，防止清除其他站点数据。
+includes/lifecycle.php,116,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",卸载时查询本站残留的缓存与锁名称，逐项校验归属后清理。
+includes/maintenance-admin.php,117,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按自有规则的版本和原目标条件删除，避免移除已修改的规则。
+includes/maintenance-admin.php,126,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按规则版本切换状态，须立即识别并发变更。
+includes/maintenance-admin.php,317,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",从自有批次表读取实时撤回状态，不能复用旧操作记录。
+includes/maintenance-admin.php,403,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",读取自有规则表升序页，编辑表单必须使用最新规则版本。
+includes/maintenance-admin.php,409,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",读取自有规则表降序页，编辑表单必须使用最新规则版本。
+includes/maintenance-admin.php,439,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按自有 404 日志的实时次数和最近访问时间分页。
+includes/maintenance.php,19,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",按站点前缀首次创建批次事务表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+includes/maintenance.php,21,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",按站点前缀首次创建跳转规则表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+includes/maintenance.php,23,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange",按站点前缀首次创建 404 计数表，字符集子句仅由 wpdb::get_charset_collate() 提供。
+includes/maintenance.php,26,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",迁移自有规则表前须确认启停列当前是否存在。
+includes/maintenance.php,28,WordPress.DB.DirectDatabaseQuery.SchemaChange,仅补齐旧版规则缺失的启停列，保留已有启用状态。
+includes/maintenance.php,32,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",迁移前检查实际响应码列，避免重复新增。
+includes/maintenance.php,34,WordPress.DB.DirectDatabaseQuery.SchemaChange,旧规则新增响应码列并延用 301 默认值。
+includes/maintenance.php,37,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",实时读取规则表结构，核对扩展状态列。
+includes/maintenance.php,39,WordPress.DB.DirectDatabaseQuery.SchemaChange,为旧规则补齐扩展状态列，默认不启用。
+includes/maintenance.php,42,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",添加并发版本标记前核对实际表结构。
+includes/maintenance.php,44,WordPress.DB.DirectDatabaseQuery.SchemaChange,为旧规则添加版本列以保护并发编辑。
+includes/maintenance.php,86,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",404 跳转必须遵守刚停用或变更的规则，按路径主键实时读取。
+includes/maintenance.php,121,"WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",WordPress stores historical slugs in postmeta. Only checked during explicit redirect validation.
+includes/maintenance.php,139,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",写入须匹配自有规则的原始目标和版本，防止覆盖并发编辑。
+includes/maintenance.php,147,WordPress.DB.DirectDatabaseQuery.DirectQuery,依靠自有规则表的路径唯一键阻止并发重复创建。
+includes/maintenance.php,236,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按路径主键原子累加 404 计数，避免并发请求丢失更新。
+includes/maintenance.php,243,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按滚动保留期限清理自有 404 日志，以数据库返回的结果为准。
+includes/modules/product-sources.php,74,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,商品资料适配器使用的公开 LLQ 接口。
+includes/modules/taxonomies.php,120,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,已公开的 LLQ 分类负责方接口，改名会导致重复输出。
+includes/modules/taxonomies.php,157,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,复用构造器与主题的现有过滤器，必须与主题的钩子同名。
+includes/modules/taxonomies.php,190,WordPress.DB.SlowDBQuery.slow_db_query_meta_key,只选择含本插件收录配置的分类 ID，避免读取全部分类详情。
+includes/modules/taxonomies.php,193,WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude,合并上游已有的核心地图排除项，确保页数和条目一致。
+includes/output-status.php,163,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",恢复输出前需核对数据库中原始序列化字节以检测并发配置变动。
+includes/output-status.php,180,WordPress.DB.DirectDatabaseQuery.DirectQuery,以原始配置字节为写入条件，成功后清理设置缓存。
+includes/output.php,29,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,保留现有站点的输出分工，不能使第三方重复输出。
+includes/product-groups.php,22,"WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value",仅为显式分组商品查询同组变体。只选 ID，超过 20 个变体即停止。
+includes/public-content.php,85,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,保留公开 HTML 复检扩展点。
+includes/public-links.php,149,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",在当前自有快照按哈希批量定位公开链接，单页重查可更新同一快照。
+includes/quick-setup.php,203,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",提交前重新检查设置和元数据表的事务支持。
+includes/quick-setup.php,216,WordPress.DB.DirectDatabaseQuery.DirectQuery,将快速配置与撤回凭据纳入同一事务。
+includes/quick-setup.php,220,WordPress.DB.DirectDatabaseQuery.DirectQuery,事务内按固定顺序锁定配置行，阻止预览后的并发覆盖。
+includes/quick-setup.php,225,WordPress.DB.DirectDatabaseQuery.DirectQuery,按文章和字段行锁定确认范围，再核对当前预览签名。
+includes/quick-setup.php,238,WordPress.DB.DirectDatabaseQuery.DirectQuery,仅在新状态可签名时提交整组变更。
+includes/quick-setup.php,241,WordPress.DB.DirectDatabaseQuery.DirectQuery,核验或写入失败时回滚全部设置及字段。
+includes/recommendations.php,84,WordPress.DB.SlowDBQuery.slow_db_query_meta_query,仅在管理员打开补全列表时查询缺失或留空的目标词，每页 20 项。
+includes/request.php,22,WordPress.Security.NonceVerification.Recommended,Read-only screen filters have no nonce.
+includes/request.php,28,WordPress.Security.NonceVerification.Recommended,"Presence only, not an authorization decision."
+includes/schema-rules.php,103,WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in,管理员预览需要排除指定页面后再统计命中总量，仅读取五个样本。
+includes/schema-rules.php,105,WordPress.DB.SlowDBQuery.slow_db_query_tax_query,按一个分类精确预览规则，不展开子分类。
+includes/schema.php,151,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound,已有结构化数据适配器依赖此过滤器。
+includes/seo-filter.php,48,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按游标只读取自有快照中的当前编号，避免按过期状态错误筛选。
+includes/seo-migration.php,83,WordPress.DB.SlowDBQuery.slow_db_query_meta_query,仅由管理员主动盘点指定插件的源字段，每页 20 项。
+includes/site-links.php,190,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按自有链接快照核对当前参与分析的页面，复查后编号集合可能变化。
+includes/sitemap-inspection.php,66,WordPress.WP.AlternativeFunctions.curl_curl_setopt_array,Only configure the WordPress transport handle. Never issue a separate cURL request.
+includes/sitemap.php,105,WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude,WordPress 分类地图分页前应用管理员明确指定的排除编号。
+includes/sitemap.php,136,WordPress.DB.SlowDBQuery.slow_db_query_meta_query,地图仅分批选择存在相应 SEO 字段的内容编号，避免加载全站正文。
+includes/sitemap.php,197,WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in,由核心地图查询先排除 noindex 和非首选地址，再进行计数与分页。
+includes/transfer.php,47,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",导出当前自有规则分段，须反映最近的停用和撤回操作。
+includes/transfer.php,126,"WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",按导入时的完整行条件撤回，后续修改过的规则不会被删除。
+includes/transfer.php,133,WordPress.DB.DirectDatabaseQuery.DirectQuery,事务内依靠自有规则表唯一键阻止重复导入。

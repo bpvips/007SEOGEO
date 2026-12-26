@@ -25,6 +25,7 @@ function output_responsibility( string $field, int $id, array $settings ): array
 	}
 	$providers = output_seo_providers();
 	$provider = implode( ' + ', $providers );
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 保留现有站点的输出分工，不能使第三方重复输出。
 	$after_manual = $automatic ? 'external' : ( count( $providers ) > 1 ? 'unknown' : ( $provider ?: apply_filters( 'llq_seo_output_owner', 'local', $field, $id ) ) );
 	return array(
 		'owner' => $manual ? 'external' : $after_manual,

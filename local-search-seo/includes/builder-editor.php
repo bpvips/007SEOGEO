@@ -90,8 +90,8 @@ function builder_editor_panel(): void {
 
 /** Explicit metadata-only write. Neither the canvas nor the builder document is submitted. */
 function builder_editor_save(): void {
-	$id = absint( maintenance_input( $_POST, 'id' ) );
-	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] || ! builder_allowed( $id ) ) { wp_send_json_error( '没有编辑此内容的权限。', 403 ); }
+	$id = isset( $_POST['id'] ) && is_string( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
+	if ( 'POST' !== request_http_method() || ! builder_allowed( $id ) ) { wp_send_json_error( '没有编辑此内容的权限。', 403 ); }
 	check_ajax_referer( 'llq_builder_save_' . $id, 'nonce' );
 	require_once ABSPATH . 'wp-admin/includes/post.php';
 	if ( wp_check_post_lock( $id ) ) { wp_send_json_error( '另一位编辑正在编辑此页，请稍后再保存。', 409 ); }
@@ -101,10 +101,10 @@ function builder_editor_save(): void {
 	}
 	$next = array();
 	foreach ( $old as $key => $previous ) {
-		if ( ! isset( $_POST[$key] ) || ! is_string( $_POST[$key] ) || strlen( $_POST[$key] ) > 16384 ) {
+		$raw = isset( $_POST[$key] ) ? filter_var( wp_unslash( $_POST[$key] ), FILTER_VALIDATE_REGEXP, REQUEST_TEXT ) : false;
+		if ( ! is_string( $raw ) || strlen( $raw ) > 16384 ) {
 			wp_send_json_error( '请核对字段类型或长度。', 400 );
 		}
-		$raw = wp_unslash( $_POST[$key] );
 		if ( $raw === $previous ) { continue; }
 		$value = trim( $raw );
 		if ( 'related' === $key ) {

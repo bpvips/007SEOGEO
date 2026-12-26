@@ -199,6 +199,7 @@ function quick_setup_commit( string $token, array $state ): bool {
 	$sqlite = ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE ) || ( defined( 'DATABASE_TYPE' ) && 'sqlite' === DATABASE_TYPE );
 	if ( ! $sqlite ) {
 		foreach ( array( $wpdb->options, $wpdb->postmeta ) as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 提交前重新检查设置和元数据表的事务支持。
 			$row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS WHERE Name=%s', $table ), ARRAY_A );
 			if ( ! in_array( strtolower( $row['Engine'] ?? '' ), array( 'innodb', 'xtradb' ), true ) ) { return false; }
 		}
@@ -211,13 +212,16 @@ function quick_setup_commit( string $token, array $state ): bool {
 		foreach ( $names as $name ) { wp_cache_delete( $name, 'options' ); }
 		foreach ( $ids as $id ) { clean_post_cache( $id ); }
 	};
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 将快速配置与撤回凭据纳入同一事务。
 	if ( false === $wpdb->query( 'START TRANSACTION' ) ) { return false; }
 	try {
 		if ( false === ( $sqlite
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 事务内按固定顺序锁定配置行，阻止预览后的并发覆盖。
 			? $wpdb->query( "SELECT option_id FROM {$wpdb->options} WHERE option_name IN ('llq_site_profile','llq_output_settings','llq_geo_brand') ORDER BY option_id" )
 			: $wpdb->query( "SELECT option_id FROM {$wpdb->options} WHERE option_name IN ('llq_site_profile','llq_output_settings','llq_geo_brand') ORDER BY option_id FOR UPDATE" ) ) ) { throw new \RuntimeException(); }
 		foreach ( $ids as $id ) {
 			if ( false === ( $sqlite
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 按文章和字段行锁定确认范围，再核对当前预览签名。
 				? $wpdb->query( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID=%d", $id ) )
 				: $wpdb->query( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $id ) ) )
 				|| false === ( $sqlite
@@ -230,8 +234,10 @@ function quick_setup_commit( string $token, array $state ): bool {
 			|| ! quick_setup_write( $state['changes'], $undo ) ) { throw new \RuntimeException(); }
 		$state['phase'] = $undo ? 'done' : 'undo';
 		$state['stamp'] = quick_setup_stamp( $state['changes'] );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 仅在新状态可签名时提交整组变更。
 		if ( ! $state['stamp'] || false === $wpdb->query( 'COMMIT' ) ) { throw new \RuntimeException(); }
 	} catch ( \Throwable $error ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 核验或写入失败时回滚全部设置及字段。
 		$wpdb->query( 'ROLLBACK' );
 		$invalidate();
 		return false;
@@ -248,9 +254,9 @@ function quick_setup_commit( string $token, array $state ): bool {
 }
 
 function quick_setup_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '需要管理员权限。', '', array( 'response' => 403 ) ); }
-	$phase = maintenance_input( $_POST, 'phase' );
-	$token = maintenance_input( $_POST, 'ticket' );
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '需要管理员权限。', '', array( 'response' => 403 ) ); }
+	$phase = sanitize_text_field( wp_unslash( $_POST['phase'] ?? '' ) );
+	$token = sanitize_text_field( wp_unslash( $_POST['ticket'] ?? '' ) );
 	check_admin_referer( 'llq_quick_' . $phase . '_' . $token );
 	$stop = static function ( string $message ) {
 		wp_die( esc_html( $message ) . ' <a href="' . esc_url( quick_setup_url() ) . '">重新核对</a>', '快速配置', array( 'back_link' => true, 'response' => 409 ) );

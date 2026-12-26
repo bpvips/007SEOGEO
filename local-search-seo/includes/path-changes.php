@@ -51,18 +51,18 @@ function path_change_probe( string $path ): int {
 	return is_wp_error( $result ) ? 0 : (int) wp_remote_retrieve_response_code( $result );
 }
 
-function path_change_handle( string $cmd ) {
+function path_change_handle( string $cmd, array $request ) {
 	$items = path_changes();
-	$key = maintenance_input( $_POST, 'key' );
+	$key = maintenance_input( $request, 'key' );
 	$item = $items[$key] ?? null;
-	if ( ! $item || ! hash_equals( $item['token'], maintenance_input( $_POST, 'token' ) ) ) {
+	if ( ! $item || ! hash_equals( $item['token'], maintenance_input( $request, 'token' ) ) ) {
 		return new \WP_Error( 'changed', '提醒已变更或过期，请重新核对。' );
 	}
 	if ( 'path_dismiss' === $cmd ) {
 		unset( $items[$key] );
 	} else {
 		$target = route_destination( (int) $item['post'] );
-		if ( ! $target || ! same_url( $target, maintenance_input( $_POST, 'destination' ) ) || route_lookup( $item['path'] ) ) {
+		if ( ! $target || ! same_url( $target, maintenance_input( $request, 'destination' ) ) || route_lookup( $item['path'] ) ) {
 			return new \WP_Error( 'changed', '目标已变化或旧路径已有规则，请核对当前地址。' );
 		}
 		if ( 'path_apply' === $cmd && ( 404 !== ( $item['code'] ?? null ) || time() - ( $item['checked'] ?? 0 ) > 1800 || $target !== ( $item['destination'] ?? '' ) ) ) {

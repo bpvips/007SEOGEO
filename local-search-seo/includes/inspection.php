@@ -312,12 +312,12 @@ function inspection_url( array $args = array() ): string {
 }
 
 function inspect_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_die( '需要站点管理权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '需要站点管理权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_inspect' );
 	$mode = maintenance_input( $_POST, 'mode' );
 	if ( 'restore_fields' === $mode ) { restore_output_submit(); }
 	if ( 'reset' === $mode ) {
-		confirm_write( '清除本页历史自动让权记录？', inspection_url() );
+		confirm_write( '清除本页历史自动让权记录？', inspection_url(), wp_unslash( $_POST ) );
 		$id = absint( maintenance_input( $_POST, 'page_id' ) );
 		if ( $id ) { delete_post_meta( $id, '_llq_foreign_output' ); } else { delete_option( 'llq_foreign_home' ); }
 		wp_safe_redirect( inspection_url( array( 'ids' => $id ) ), 303 ); exit;

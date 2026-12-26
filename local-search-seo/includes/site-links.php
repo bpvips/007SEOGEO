@@ -186,6 +186,7 @@ function site_link_report( array $state ): array {
 	$ready = false;
 	if ( is_array( $orphans ) ) {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 按自有链接快照核对当前参与分析的页面，复查后编号集合可能变化。
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT source_id FROM {$wpdb->prefix}local_search_seo_links WHERE run_id=%d AND wanted=3", $audit['snapshot'] ) );
 		if ( ! $wpdb->last_error ) {
 			$saved = array_fill_keys( $ids, true );
@@ -246,7 +247,7 @@ function link_health_step( array $state, string $command, string $run, int $curs
 }
 
 function link_health_submit(): void {
-	if ( 'POST' !== $_SERVER['REQUEST_METHOD'] || ! current_user_can( 'manage_options' ) ) { wp_send_json_error( '需要站点管理员权限。', 403 ); }
+	if ( 'POST' !== request_http_method() || ! current_user_can( 'manage_options' ) ) { wp_send_json_error( '需要站点管理员权限。', 403 ); }
 	check_admin_referer( 'llq_link_health', '_llq_health_nonce' );
 	$state = coverage_state();
 	$cursor = audit_screen_value( $_POST, 'cursor' );

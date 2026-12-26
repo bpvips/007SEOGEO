@@ -4,10 +4,10 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 /** Call only after the endpoint's normal capability, method and nonce checks. */
-function confirm_write( string $message, string $back ): void {
-	$data = wp_unslash( $_POST );
-	$token = maintenance_input( $_POST, '_llq_approved' );
-	$prepare = '1' === maintenance_input( $_POST, '_llq_prepare' );
+function confirm_write( string $message, string $back, array $data ): void {
+	// Hash the same unslashed fields the nonce-checked handler will use.
+	$token = is_string( $data['_llq_approved'] ?? null ) ? trim( $data['_llq_approved'] ) : '';
+	$prepare = '1' === ( $data['_llq_prepare'] ?? '' );
 	unset( $data['_llq_approved'], $data['_llq_prepare'], $data['_wp_http_referer'], $data['submit'] );
 	ksort( $data );
 	$binding = wp_hash( serialize( array( get_current_blog_id(), get_current_user_id(), wp_get_session_token(), $data ) ) );

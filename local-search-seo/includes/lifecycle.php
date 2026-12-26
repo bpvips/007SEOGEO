@@ -36,7 +36,7 @@ function lifecycle_cleanup_enabled(): bool {
 }
 
 function lifecycle_policy_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_die( '仅管理员可设置卸载策略。', '', array( 'response' => 403 ) );
 	}
 	check_admin_referer( 'llq_uninstall_policy' );
@@ -86,11 +86,13 @@ function lifecycle_uninstall_site(): void {
 	$check();
 	foreach ( array( 'local_search_seo_audit_state', 'local_search_seo_audit_rows', 'local_search_seo_links',
 		'llq_seo_batches', 'llq_seo_routes', 'llq_seo_not_found' ) as $table ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- 仅按已确认的清理策略卸载白名单中的本站自有表。
 		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
 		$check();
 	}
 	delete_metadata( 'term', 0, '_llq_term_search', '', true );
 	$check();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 卸载时完整枚举当前插件字段名，再通过元数据接口删除。
 	$post_keys = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
 		$wpdb->esc_like( '_local_search_seo_' ) . '%' ) );
 	$check();
@@ -99,6 +101,7 @@ function lifecycle_uninstall_site(): void {
 		$check();
 	}
 	// Shared user metadata only permits cleaning drafts attributable to this site.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 卸载时只枚举本站前缀的草稿键，防止清除其他站点数据。
 	$drafts = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM {$wpdb->usermeta} WHERE meta_key LIKE %s",
 		$wpdb->esc_like( geo_draft_key_prefix() ) . '%' ) );
 	$check();
@@ -109,6 +112,7 @@ function lifecycle_uninstall_site(): void {
 		}
 	}
 	$transients = array( 'llq_inspection_', 'llq_title_sample_', 'llq_title_observations_', 'llq_sitemap_', 'llq_preview_', 'local_seo_invalid_' );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 卸载时查询本站残留的缓存与锁名称，逐项校验归属后清理。
 	$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
 		$wpdb->esc_like( '_transient_llq_' ) . '%', $wpdb->esc_like( '_transient_timeout_llq_' ) . '%',
 		$wpdb->esc_like( '_transient_local_seo_invalid_' ) . '%', $wpdb->esc_like( '_transient_timeout_local_seo_invalid_' ) . '%',

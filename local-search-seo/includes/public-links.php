@@ -145,9 +145,10 @@ function public_link_sources( int $run, array $records ) {
 	}
 	$table = $wpdb->prefix . 'local_search_seo_links';
 	foreach ( array_chunk( array_keys( $index ), 400 ) as $keys ) {
-		$list = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在当前自有快照按哈希批量定位公开链接，单页重查可更新同一快照。
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT source_id,link_key FROM {$table} WHERE run_id=%d AND wanted=3 AND link_key IN ($list)", array_merge( array( $run ), $keys )
+			'SELECT source_id,link_key FROM %i WHERE run_id=%d AND wanted=3 AND link_key IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')',
+			array_merge( array( $table, $run ), $keys )
 		), ARRAY_A );
 		if ( $wpdb->last_error ) { return audit_db_error(); }
 		foreach ( $rows as $row ) {
@@ -180,7 +181,7 @@ function render_public_sources( array $sources, array $records ): void {
 
 /** Each step loads one anonymous source, with a short-lived continuation bound to this admin. */
 function public_link_step(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { wp_send_json_error( '需要管理员权限。', 403 ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_send_json_error( '需要管理员权限。', 403 ); }
 	check_ajax_referer( 'llq_link_scan', 'nonce' );
 	$key = 'llq_inspection_run_' . get_current_user_id();
 	$token = maintenance_input( $_POST, 'token' );

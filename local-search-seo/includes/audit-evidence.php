@@ -113,6 +113,7 @@ function audit_queue_samples( array $state ): string {
 
 function audit_sample_targets( int $run ): array {
 	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 完成扫描后从同批有效报告中按类型选出抽样候选。
 	$types = $wpdb->get_results( $wpdb->prepare(
 		"SELECT content_type, MAX(post_id) AS id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d AND conflict='' GROUP BY content_type ORDER BY content_type",
 		$run
@@ -158,7 +159,7 @@ function audit_sample_next( string $token, int $position ) {
 }
 
 function audit_sample_ajax(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) {
 		wp_send_json_error( '没有抽查权限。', 403 );
 	}
 	check_ajax_referer( 'local_search_seo_audit', '_llq_audit_nonce' );

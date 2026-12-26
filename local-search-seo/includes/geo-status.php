@@ -94,7 +94,7 @@ function geo_light_result( \WP_Post $post, array $samples ): array {
 /** 按当前可见行分批只读计算，不保存评分，不发起公开请求。 */
 function geo_light_ajax(): void {
 	check_ajax_referer( 'llq_geo_lights', 'nonce' );
-	$ids = $_POST['ids'] ?? array();
+	$ids = filter_var( wp_unslash( $_POST['ids'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_IDS );
 	if ( ! is_array( $ids ) || ! $ids || count( $ids ) > 8 ) { wp_send_json_error( null, 400 ); }
 	$types = audit_content_types();
 	$posts = array();

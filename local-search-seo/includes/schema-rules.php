@@ -24,7 +24,7 @@ function schema_policy_kind( \WP_Post $post, array $rules ): string {
 }
 
 function schema_policy_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_schema_policy', '_llq_policy_nonce' );
 	$old = schema_policies();
 	$action = maintenance_input( $_POST, 'operation' );
@@ -89,17 +89,19 @@ function render_schema_policies(): void {
 	$rules = schema_policies();
 	echo '<section class="llq-panel" data-llq-tab-panel="profile" id="llq-schema-policies"><h2>结构化数据模板</h2>';
 	echo '<p>只设置图谱类型。单页手填优先，其次为直接所属分类，再按内容类型。相同范围保存会替换旧规则。同级多种模板冲突时回到原判断。首页除外。</p>';
-	if ( ! empty( $_GET['template_saved'] ) ) { workspace_message( '模板已保存，建议复检匹配页面。', 'success' ); }
+	if ( '1' === query_value( 'template_saved' ) ) { workspace_message( '模板已保存，建议复检匹配页面。', 'success' ); }
 	if ( empty( get_option( 'llq_output_settings', array() )['schema'] ) || ! owns_output( 'schema', 0 ) ) { echo '<p>请先核对公开输出分工。模板不会开启图谱或接管其他组件。</p>'; }
 	foreach ( $rules as $index => $rule ) {
 		policy_form( 'remove', $rules );
 		echo '<p>' . esc_html( policy_label( $rule ) ) . '　<button name="remove" class="button-link" value="' . esc_attr( $index ) . '">预览移除</button></p></form>';
 	}
 	$p = get_transient( 'llq_preview_policies_' . get_current_user_id() );
-	if ( ! empty( $p['key'] ) && $p['key'] === maintenance_input( $_GET, 'policy_preview' ) && $p['stamp'] === wp_hash( serialize( array( $rules, get_current_blog_id(), get_current_user_id() ) ) ) ) {
+	if ( ! empty( $p['key'] ) && $p['key'] === query_value( 'policy_preview' ) && $p['stamp'] === wp_hash( serialize( array( $rules, get_current_blog_id(), get_current_user_id() ) ) ) ) {
 		$item = $p['item'];
 		$query = array( 'post_type' => $item['type'], 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 5,
+			// phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- 管理员预览需要排除指定页面后再统计命中总量，仅读取五个样本。
 			'ignore_sticky_posts' => true, 'post__not_in' => array_merge( $item['exclude'], array( (int) get_option( 'page_on_front' ) ) ) );
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- 按一个分类精确预览规则，不展开子分类。
 		if ( $item['tax'] ) { $query['tax_query'] = array( array( 'taxonomy' => $item['tax'], 'terms' => array( $item['term'] ), 'include_children' => false ) ); }
 		$sample = new \WP_Query( $query );
 		echo '<div class="llq-review-changes"><strong>' . esc_html( ( 'remove' === $p['action'] ? '移除 ' : '应用 ' ) . policy_label( $item ) ) . '</strong>';

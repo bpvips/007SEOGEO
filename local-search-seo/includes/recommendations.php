@@ -64,9 +64,9 @@ function render_focus_choices( int $id ): void {
 
 function render_focus_batch(): void {
 	$types = audit_content_types();
-	$type = maintenance_input( $_GET, 'kind' );
-	$search = maintenance_input( $_GET, 'query' );
-	$pg = max( 1, min( 100000, absint( maintenance_input( $_GET, 'pg' ) ) ) );
+	$type = query_value( 'kind' );
+	$search = query_value( 'query' );
+	$pg = max( 1, min( 100000, absint( query_value( 'pg' ) ) ) );
 	$url = maintenance_url( 'bulk', array( 'mode' => 'suggest', 'kind' => $type, 'query' => $search ) );
 	echo '<section class="llq-panel"><h2>推荐核心目标词</h2><p>只列出尚未填写的公开内容。先勾选，再核对候选词。保存后可从批次历史撤回。</p>';
 	echo '<form method="get" class="llq-actions"><input type="hidden" name="page" value="local-search-seo-bulk"><input type="hidden" name="mode" value="suggest">';
@@ -80,6 +80,7 @@ function render_focus_batch(): void {
 	$q = new \WP_Query( array(
 		'post_type' => in_array( $type, $types, true ) ? $type : $types, 'post_status' => 'publish', 'has_password' => false,
 		'posts_per_page' => 20, 'paged' => $pg, 'ignore_sticky_posts' => true, 's' => $search, 'orderby' => 'ID', 'order' => 'DESC',
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- 仅在管理员打开补全列表时查询缺失或留空的目标词，每页 20 项。
 		'meta_query' => array( 'relation' => 'OR', array( 'key' => $key, 'compare' => 'NOT EXISTS' ), array( 'key' => $key, 'value' => '' ) ),
 	) );
 	maintenance_form( 'focus_preview' );
