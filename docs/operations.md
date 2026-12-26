@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.9.9.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.9.9.2. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## Find the right record
 

@@ -22,7 +22,18 @@ function is_wp_error( $result ) { return $result instanceof WP_Error; }
 function wp_strip_all_tags( $s ) { return strip_tags( $s ); }
 function esc_html( $s ) { return htmlspecialchars( $s ); }
 function get_site_transient( $k ) { return $GLOBALS['cache'][ $k ] ?? false; }
-function set_site_transient( $k, $value, $ttl ) { $GLOBALS['cache'][ $k ] = $value; }
+function set_site_transient( $k, $value, $ttl = 0 ) { $GLOBALS['cache'][ $k ] = $value; }
+function wp_doing_cron() { return ! empty( $GLOBALS['in_cron'] ); }
+function current_user_can( $cap ) { return 'update_plugins' === $cap && ! empty( $GLOBALS['can_update'] ); }
+function add_action( $hook, $callback, $priority = 10 ) { $GLOBALS['actions'][ $hook ] = $callback; }
+function add_filter( $hook, $callback, $priority = 10, $args = 1 ) { $GLOBALS['filters'][ $hook ] = $callback; }
+function check_admin_referer( $action ) {
+	if ( 'llq_check_update' !== $action || empty( $GLOBALS['nonce_valid'] ) ) { throw new RuntimeException( 'bad nonce' ); }
+}
+function wp_die( $message, $title, $args ) { throw new RuntimeException( 'denied', $args['response'] ); }
+function network_admin_url( $page ) { return $page; }
+function add_query_arg( $key, $value, $url ) { return $url . '?' . $key . '=' . $value; }
+function wp_safe_redirect( $url ) { throw new RuntimeException( $url ); }
 function wp_remote_retrieve_response_code( $r ) { return $r['status']; }
 function wp_remote_retrieve_body( $r ) { return $r['body']; }
 function wp_tempnam( $name ) { return tempnam( sys_get_temp_dir(), 'llq' ); }
@@ -76,10 +87,29 @@ foreach ( array( 'state' => 'new', 'name' => 'source.zip', 'browser_download_url
 	check_update_probe( ! U\parse_release( $bad ), 'reject asset ' . $key );
 }
 $data = array( 'UpdateURI' => U\REPO );
+U\register( U\FILE );
+check_update_probe( is_callable( $actions['wp_update_plugins'] ) && is_callable( $actions['load-update-core.php'] ), 'native refresh hooks' );
 check_update_probe( 'other' === U\offer( 'other', $data, 'other/other.php' ) && 0 === $calls, 'unrelated GitHub plugin' );
 check_update_probe( false === U\offer( false, array(), U\FILE ) && 0 === $calls, 'foreign update URI' );
+$pagenow = 'plugins.php';
+$can_update = true;
+foreach ( array( 'plugins.php', 'index.php', 'edit.php', 'update-core.php', 'admin-ajax.php' ) as $pagenow ) {
+	check_update_probe( false === U\offer( false, $data, U\FILE ) && 0 === $calls, 'cold admin: ' . $pagenow );
+}
+$actions['wp_update_plugins']();
+$actions['load-update-core.php']();
+check_update_probe( 0 === $calls && empty( $cache ), 'no network or cache writes on ordinary requests' );
+$in_cron = true;
 $offer = U\offer( false, $data, U\FILE );
 check_update_probe( '1.9.9' === $offer['new_version'] && '6.8' === $offer['requires'] && '7.4' === $offer['requires_php'], 'offer' );
+$actions['wp_update_plugins']();
+$in_cron = false;
+check_update_probe( 1 === $calls && $offer === U\offer( false, $data, U\FILE ), 'cron, hook and warm admin share one fetch' );
+unset( $cache[ U\CACHE ] );
+check_update_probe( 1 === $calls && $offer === U\offer( false, $data, U\FILE ) && 1 === $calls, 'retain valid update after expiry' );
+$cache['update_plugins']->response[ U\FILE ]->package = 'https://example.invalid/unrelated.zip';
+check_update_probe( false === U\offer( false, $data, U\FILE ) && 1 === $calls, 'ignore stale third-party package' );
+$cache[ U\CACHE ] = U\parse_release( $fixture );
 $details = U\details( false, 'plugin_information', (object) array( 'slug' => U\SLUG ) );
 check_update_probe( false === strpos( $details->sections['changelog'], '<script>' ) && 1 === $calls, 'safe cached details' );
 check_update_probe( false === U\details( false, 'query_plugins', (object) array() ), 'other plugin APIs' );
@@ -110,4 +140,51 @@ check_update_probe( is_wp_error( U\validate_source( '007SEOGEO-main/', '', null,
 check_update_probe( is_wp_error( U\validate_source( '007SEOGEO-main/', '', null, $ajax ) ), 'AJAX rejects wrong root' );
 $status = 403;
 check_update_probe( ! U\latest( true ) && ! U\latest(), 'failed refresh and cooldown' );
+$before = $calls;
+$in_cron = true;
+$actions['wp_update_plugins']();
+check_update_probe( $before === $calls, 'negative cache prevents duplicate scheduled requests' );
+$status = 200;
+unset( $cache[ U\CACHE ] );
+$cache['update_plugins'] = (object) array( 'last_checked' => 123, 'response' => array( 'another' => true ) );
+$actions['wp_update_plugins']();
+check_update_probe( $before + 1 === $calls && 123 === $cache['update_plugins']->last_checked
+	&& $cache['update_plugins']->response['another'] && '1.9.9' === $cache['update_plugins']->response[ U\FILE ]->new_version, 'native cron fills a missing offer without touching peers' );
+$in_cron = false;
+$before = $calls;
+$_GET['force-check'] = '1';
+$pagenow = 'update-core.php';
+$can_update = false;
+$actions['load-update-core.php']();
+check_update_probe( $before === $calls, 'core refresh needs capability' );
+$can_update = true;
+$pagenow = 'plugins.php';
+U\offer( false, $data, U\FILE );
+check_update_probe( $before === $calls, 'unrelated query does not force a check' );
+$pagenow = 'update-core.php';
+U\offer( false, $data, U\FILE );
+$actions['load-update-core.php']();
+check_update_probe( $before + 1 === $calls, 'core force-check bypasses cache exactly once' );
+unset( $_GET['force-check'] );
+$pagenow = 'admin-post.php';
+$before = $calls;
+foreach ( array( 'denied', 'bad nonce', 'plugins.php?llq_update=available' ) as $expected ) {
+	$can_update = 'denied' !== $expected;
+	$nonce_valid = 'bad nonce' !== $expected;
+	try {
+		$actions['admin_post_llq_check_update']();
+	} catch ( RuntimeException $error ) {
+		check_update_probe( $expected === $error->getMessage() && $before + ( $can_update && $nonce_valid ? 1 : 0 ) === $calls, 'manual refresh ' . $expected );
+	}
+}
+$bytes = 'sample';
+unset( $cache[ U\CACHE ] );
+$before = $calls;
+$path = U\download( false, $offer['package'], null, $ajax );
+check_update_probe( $before + 2 === $calls && is_string( $path ) && $bytes === file_get_contents( $path ), 'cold AJAX download refreshes and verifies digest' );
+unlink( $path );
+define( 'WP_CLI', true );
+unset( $cache[ U\CACHE ] );
+$before = $calls;
+check_update_probe( $offer === U\offer( false, $data, U\FILE ) && $before + 1 === $calls, 'WP-CLI can refresh' );
 echo "Update probes: $passed passed\n";

@@ -4,6 +4,24 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.9.9.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.2) · 2026-12-26
+
+升级前备份插件和数据库。升级后请到「SEO 优化 → 网站检查」重新检查一次。旧报告会标为待重查，升级不会自动扫描全站。检查不会修改文章正文。
+
+- 按剩余内存和内容大小限制单批读取量，缩短写锁占用时间。大报告按段查看，站内重复判断仍使用全站索引。
+- 普通后台冷缓存不再同步等待 GitHub。保留 WordPress 定时更新和手动检查。首页可见性在展开详情时检查，地图页数在主动检测时计算。
+- 站内扫描先完成，公开抽查由浏览器逐页发起，最多三页。遇到读取失败或页面隐藏时停止后续抽查。
+- 识别正文首个标题为 H3–H6、向下跳级和 H1 后置，提供数量、筛选和位置。公开复检核对模板与构造器渲染的正文。正常返回上级章节不提示。
+
+Back up the site and run a new site audit after updating. Existing reports are marked for review. The plugin does not rescan automatically on activation or edit article content.
+
+- Bound scan batches by available memory and stored document size. Large reports use segmented views.
+- Defer GitHub checks to native cron or an explicit check. Load homepage visibility and sitemap details on demand. Public samples run sequentially after the local scan.
+- Review saved and rendered heading order, including deep initial headings, skipped levels and a late H1. Returning to an earlier section remains valid.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.9.9.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.1) · 2026-12-26
 
 - 公开检查区分页面读取结果与缓存时效。已收到 HTML 但缺少回源证据时仍可核对标签，暂不自动消除已有问题。

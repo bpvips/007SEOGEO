@@ -13,6 +13,7 @@ define('ABSPATH', __DIR__ . '/');
 define('PLUGIN_NAME', 'Local SEO test');
 define('HOUR_IN_SECONDS', 3600);
 define('DAY_IN_SECONDS', 86400);
+define('MB_IN_BYTES',1048576);
 
 function esc_html__($value,$domain) { return esc_html($value); }
 function esc_html_e($value,$domain) { echo esc_html($value); }
@@ -1065,6 +1066,56 @@ $contracts = [
         LocalSearchSEO\geo_compare_pages($items,$pairs);
         return array_map(static function($row){return count($row['geo_findings']);},$items)===[1,1,2];
     },
+    'heading_levels_allow_siblings_and_returning_to_ancestors' => static function () {
+        foreach ([[0,1],[0,2],[2,2],[2,3],[3,4],[4,5],[5,6],[6,2],[4,3],[1,1]] as [$before,$next]) {
+            if (''!==LocalSearchSEO\heading_gap_label($before,$next)) return false;
+        }
+        foreach ([3,4,5,6] as $first) {
+            if (!contains('首个标题 H'.$first,LocalSearchSEO\heading_gap_label(0,$first))) return false;
+        }
+        return LocalSearchSEO\heading_gap_label(2,4)==='H2 → H4'
+            && LocalSearchSEO\heading_gap_label(1,3)==='H1 → H3'
+            && contains('主标题后置',LocalSearchSEO\heading_gap_label(2,1));
+    },
+    'public_outline_reaches_coverage_and_website_review_without_overwriting_h1' => static function () {
+        $html='<body><main><article><h1>Guide</h1><h2>Chapters</h2>'
+            .'<div class="elementor-widget-heading"><h4><em>Installation</em></h4></div>'
+            .'<h6>Details</h6><h2>Appendix</h2></article></main></body>';
+        $context=['kind'=>'post'];
+        [$fields]=LocalSearchSEO\inspection_parse($html,[],get_permalink(34),$xpath);
+        $checks=LocalSearchSEO\public_content_report($xpath,$fields,get_permalink(34),$context)['checks'];
+        $by_rule=array_column($checks,null,'rule');
+        $outline=$by_rule['public_headings'];
+        $sample=['id'=>34,'time'=>time(),'observed_html'=>true,'status'=>'未验证','audit_only'=>true,'content_checks'=>$checks];
+        $rows=LocalSearchSEO\audit_screen_rows([34=>['id'=>34,'issues'=>[]]],[$sample],['pending'=>0,'stale'=>false]);
+        $review=LocalSearchSEO\coverage_review($xpath,$fields,$context,$checks);
+        return $by_rule['public_h1']['status']==='提示' && $outline['count']===2
+            && contains('第 3 个标题 · H2 → H4「Installation」',$outline['detail'])
+            && contains('H4 → H6',$outline['detail']) && !contains('H6 → H2',$outline['detail'])
+            && $review['heading']===$outline['detail']
+            && LocalSearchSEO\coverage_priority(['fresh'=>true,'title'=>['count'=>1],'review'=>$review])==='review'
+            && LocalSearchSEO\public_audit_flags($sample)===['public_headings'] && $rows[34]['status']==='review'
+            && LocalSearchSEO\audit_row_matches($rows[34],['audit_issue'=>'public_headings']);
+    },
+    'public_outline_ignores_navigation_recommendations_and_hidden_sections' => static function () {
+        $html='<body><header><h5>Site</h5></header><main><h1>Guide</h1><h2>Chapters</h2>'
+            .'<aside><h5>Other</h5></aside><nav><h6>Links</h6></nav><section class="related products"><h6>More</h6></section>'
+            .'<div hidden><h5>A</h5></div><template><h6>B</h6></template><section aria-hidden="true"><h6>C</h6></section>'
+            .'<h5 style="display: none !important">D</h5><h3>Part</h3><h2>More</h2><footer><h6>Footer</h6></footer>'
+            .'</main></body>';
+        [$fields]=LocalSearchSEO\inspection_parse($html,[],get_permalink(34),$xpath);
+        $checks=LocalSearchSEO\public_content_report($xpath,$fields,get_permalink(34),['kind'=>'page'])['checks'];
+        return !in_array('public_headings',array_column($checks,'rule'),true);
+    },
+    'public_outline_caps_examples_and_skips_archive_cards' => static function () {
+        $html='<body><main><h4>First</h4><h1>Late</h1>'.str_repeat('<h2>Parts</h2><h4>Item</h4>',5).'</main></body>';
+        [$fields]=LocalSearchSEO\inspection_parse($html,[],get_permalink(34),$xpath);
+        $checks=LocalSearchSEO\public_content_report($xpath,$fields,get_permalink(34),['kind'=>'static_home'])['checks'];
+        $outline=array_column($checks,null,'rule')['public_headings'];
+        $archive=LocalSearchSEO\public_content_report($xpath,$fields,get_permalink(34),['kind'=>'post_type_archive'])['checks'];
+        return $outline['count']===7 && contains('首个标题 H4',$outline['detail']) && contains('主标题后置',$outline['detail'])
+            && contains('仅列前四处',$outline['detail']) && !in_array('public_headings',array_column($archive,'rule'),true);
+    },
     'public_heading_distinguishes_template_body_and_hidden_nodes' => static function () {
         $html='<article><h1>Notice</h1><div class="elementor-widget-heading"><h1>Notice</h1></div>'
              .'<div hidden><h1>Hidden</h1></div><div aria-hidden="true"><h1>X</h1></div><template><h1>Y</h1></template>'
@@ -1360,6 +1411,24 @@ $contracts = [
             && ''===LocalSearchSEO\public_description_advice(array_merge($short,$short),'external')
             && ''===LocalSearchSEO\public_description_advice([['value'=>str_repeat('A',20)]],'external')
             && ''===LocalSearchSEO\public_description_advice([],'external');
+    },
+    'scan_batch_limits_preserve_order_and_cursor' => static function(){
+        $ids=range(101,150);
+        $sizes=array_fill_keys($ids,(object)['bytes'=>350000]);
+        $chunk=LocalSearchSEO\audit_batch_prefix($ids,$sizes,14*MB_IN_BYTES);
+        $seen=[];
+        while($ids){
+            $batch=LocalSearchSEO\audit_batch_prefix($ids,$sizes,14*MB_IN_BYTES);
+            if(!is_array($batch)||!$batch||count($batch)>10)return false;
+            $seen=array_merge($seen,$batch);$ids=array_slice($ids,count($batch));
+        }
+        return $seen===range(101,150) && $chunk===array_slice($seen,0,count($chunk));
+    },
+    'oversize_post_pauses_instead_of_being_skipped' => static function(){
+        $sizes=[2=>(object)['bytes'=>32*MB_IN_BYTES]];
+        return LocalSearchSEO\audit_batch_prefix([1,2,3],$sizes,16*MB_IN_BYTES)===[1]
+            && is_wp_error(LocalSearchSEO\audit_batch_prefix([2,3],$sizes,16*MB_IN_BYTES))
+            && LocalSearchSEO\audit_batch_prefix([2,3],$sizes,128*MB_IN_BYTES)===[2];
     },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');

@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.9.9.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.9.9.2。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.9.9.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.9.9.2. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,7 +13,7 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.9.9.1.zip
+python tests/build-release.py 007SEOGEO-1.9.9.2.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -83,9 +83,15 @@ add_filter(
 5. Exercise the block and classic editors and supported builders. Check that changing a preview cannot publish the canvas or content.
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
-1.9.9.1 的自托管包保留 Update URI 头，本站请求使用 WordPress HTTP API 并通过 cURL 传输钩子固定连接地址。这两处仍有目录审核提示。维护者应在单独评估更新渠道与请求安全后处理。公开仓库不包含客户站点资料、内部测试环境、个人报告或凭据。
+1.9.9.2 的自托管包保留 Update URI 头，本站请求使用 WordPress HTTP API 并通过 cURL 传输钩子固定连接地址。这两处仍有目录审核提示。维护者应在单独评估更新渠道与请求安全后处理。公开仓库不包含客户站点资料、内部测试环境、个人报告或凭据。
 
-## 1.9.9.1 兼容验证 · Compatibility
+## 1.9.9.2 扫描回归 · Scan regression
+
+在隔离的 WordPress 站上准备 240 篇已发布且正文以 H3 起始的历史文章，前 50 篇各含约 350 KB 的构造器元数据。启用站点可见性，限制单次 PHP 请求为 64 MiB。用独立请求逐批推进，验证进度连续，结束后比较报告、编辑器、公开页面和原文。另测 H2 → H4、H2 → H3 → H4 → H2、外部输出分工、旧进度和失效令牌。避免在生产站批量造数据。
+
+On the isolated WordPress 7.1.4 / PHP 8.3 SQLite fixture, the 1.9.9.1 scan exhausted the 64 MiB limit. Version 1.9.9.2 completed the scan with a peak of 54 MiB per batch. A separate synthetic 85,234-row report exercised the first and last segments. These figures describe the fixture only. They do not establish the cause of an outage on another site.
+
+## 1.9.9.2 兼容验证 · Compatibility
 
 With a theme or catalog using the llq_theme_description_meta_tag filter, test an article with an excerpt and a product with and without an excerpt. Verify one description in anonymous HTML. Retest with manual delegation. Compare core sitemap XML before exclusion, after exclusion and after restoring eligibility. Confirm that the page itself stays indexable. The offline inspection suite also replays 50 conflicting pages, expires the cache and checks that only verified direct responses resolve findings.
 

@@ -3,6 +3,41 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+function public_heading_hidden( \DOMElement $node ): bool {
+	return $node->hasAttribute( 'hidden' ) || 'true' === strtolower( $node->getAttribute( 'aria-hidden' ) )
+		|| in_array( $node->nodeName, array( 'template', 'noscript', 'svg' ), true )
+		|| preg_match( '/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\s*(?:!important)?\s*(?:;|$)/i', $node->getAttribute( 'style' ) );
+}
+
+// Check the rendered article separately from the page-wide H1 count and the saved editor HTML.
+function public_outline_check( \DOMXPath $xpath, \DOMNode $root ): array {
+	$previous = $index = $count = $h1 = 0;
+	$examples = array();
+	foreach ( $xpath->query( './/*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]', $root ) as $node ) {
+		for ( $p = $node; $p instanceof \DOMElement; $p = $p->parentNode ) {
+			if ( public_heading_hidden( $p ) || in_array( $p->nodeName, array( 'nav', 'footer', 'aside', 'form', 'dialog' ), true )
+				|| in_array( strtolower( $p->getAttribute( 'role' ) ), array( 'navigation', 'complementary', 'banner', 'contentinfo' ), true )
+				|| preg_match( '/(?:^|\s)(?:site-header|site-footer|sidebar|widget-area|wp-block-navigation|wp-block-comments|comments-area|elementor-location-(?:header|footer)|related(?:-posts|-products)?|recommendations|upsells|cross-sells)(?:$|\s)/i', $p->getAttribute( 'class' ) ) ) {
+				continue 2;
+			}
+		}
+		++$index;
+		$level = (int) substr( $node->nodeName, 1 );
+		$gap = 1 === $level && ++$h1 > 1 ? '' : heading_gap_label( $previous, $level );
+		$previous = $level;
+		if ( '' === $gap ) { continue; }
+		++$count;
+		if ( $count <= 4 ) {
+			$title = wp_html_excerpt( geo_text( $node->textContent ), 70, '…' );
+			$examples[] = sprintf( '第 %d 个标题 · %s「%s」', $index, $gap, '' !== $title ? $title : '空标题' );
+		}
+	}
+	if ( ! $count ) { return array(); }
+	$detail = implode( '；', $examples ) . ( $count > 4 ? '（仅列前四处）' : '' );
+	$detail .= '。请核对正文与模板。向下逐级使用小标题，返回上级章节可以跨级。';
+	return public_check( '待核对', '公开正文标题层级', $detail ) + array( 'rule' => 'public_headings', 'count' => $count );
+}
+
 /** Structural hints only. We cannot infer computed CSS visibility or the PHP callback from HTML. */
 function public_heading_check( \DOMXPath $xpath ): array {
 	$count = $named = 0;
@@ -10,9 +45,7 @@ function public_heading_check( \DOMXPath $xpath ): array {
 	foreach ( $xpath->query( '//body//h1' ) as $node ) {
 		$source = '';
 		for ( $p = $node; $p instanceof \DOMElement; $p = $p->parentNode ) {
-			if ( $p->hasAttribute( 'hidden' ) || 'true' === strtolower( $p->getAttribute( 'aria-hidden' ) )
-				|| in_array( $p->nodeName, array( 'template', 'noscript', 'svg' ), true )
-				|| preg_match( '/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\s*(?:!important)?\s*(?:;|$)/i', $p->getAttribute( 'style' ) ) ) { continue 2; }
+			if ( public_heading_hidden( $p ) ) { continue 2; }
 			if ( '' !== $source ) {
 				continue;
 			}
@@ -48,7 +81,7 @@ function public_heading_check( \DOMXPath $xpath ): array {
 }
 
 function public_audit_labels(): array {
-	return array( 'public_h1' => '公开页 H1 待核对', 'public_html' => '公开输出待核对' );
+	return array( 'public_h1' => '公开页 H1 待核对', 'public_headings' => '公开正文标题层级待核对', 'public_html' => '公开输出待核对' );
 }
 
 /** Keep public evidence separate from stored-body rule flags and the recovery workflow. */
@@ -57,7 +90,7 @@ function public_audit_flags( array $sample ): array {
 	$flags = array();
 	foreach ( (array) ( $sample['content_checks'] ?? array() ) as $check ) {
 		if ( ! in_array( $check['status'] ?? '', array( '待处理', '待核对' ), true ) ) { continue; }
-		$code = 'public_h1' === ( $check['rule'] ?? '' ) ? 'public_h1' : 'public_html';
+		$code = in_array( $check['rule'] ?? '', array( 'public_h1', 'public_headings' ), true ) ? $check['rule'] : 'public_html';
 		$flags[$code] = true;
 	}
 	if ( inspection_report_strings( $sample['errors'] ?? null ) ) { $flags['public_html'] = true; }
@@ -67,6 +100,9 @@ function public_audit_flags( array $sample ): array {
 function public_audit_note( array $sample, array $flags ): string {
 	$text = '已验证' === $sample['status'] ? '公开实测' : '公开观测，时效未验证';
 	foreach ( $sample['content_checks'] ?? array() as $check ) {
+		if ( in_array( 'public_headings', $flags, true ) && 'public_headings' === ( $check['rule'] ?? '' ) ) {
+			return $text . ' · 正文标题层级有 ' . (int) ( $check['count'] ?? 0 ) . ' 处待核对';
+		}
 		if ( in_array( 'public_h1', $flags, true ) && 'public_h1' === ( $check['rule'] ?? '' ) ) {
 			return $text . ' · ' . (int) ( $check['count'] ?? 0 ) . ' 个 H1，请核对模板与正文';
 		}

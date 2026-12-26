@@ -52,14 +52,14 @@ function editor_check_locations( string $html ): array {
 			if ( $tags->is_tag_closer() ) { continue; }
 			$level = (int) $m[1];
 			++$heading;
-			$code = '';
-			if ( $previous && $level > $previous + 1 ) { $code = 'headings'; }
+			$gap = heading_gap_label( $previous, $level );
+			$code = '' !== $gap ? 'headings' : '';
 			if ( 1 === $level && ++$h1 > 1 ) { $code = 'many_h1'; }
 			if ( $code && 1 === ++$counts[$code] ) {
 				$active = $code;
 				$points[$code] = array(
 					'kind' => 'heading', 'index' => $heading, 'level' => $level, 'text' => '',
-					'label' => "第 {$heading} 个标题 · " . ( 'headings' === $code ? "H{$previous} → " : '' ) . $tag,
+					'label' => "第 {$heading} 个标题 · " . ( 'headings' === $code ? $gap : $tag ),
 				);
 			}
 			$previous = $level;

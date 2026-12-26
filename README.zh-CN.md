@@ -1,6 +1,6 @@
 # 007SEOGEO · 凌凌漆 SEO + GEO
 
-[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.9.1 安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.1/007SEOGEO-1.9.9.1.zip) · [更新记录](https://github.com/bpvips/007SEOGEO/releases)
+[English](README.md) · [文档中心](docs/README.md) · [下载 1.9.9.2 安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.2/007SEOGEO-1.9.9.2.zip) · [更新记录](https://github.com/bpvips/007SEOGEO/releases)
 
 用于 WordPress 的站内优化插件。后台提供优化总览、SEO 优化、GEO 优化和系统设置。当前 1.x 版本重点完善 SEO。核心功能使用本站数据，不需要填写 AI API 密钥。
 
@@ -27,7 +27,7 @@
 - 1.9.7 及更早版本需上传一次新版安装包，1.9.8 用户也建议先核对摘要并上传本版，选择替换现有插件并保持启用。从 1.9.8.1 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
 - 通过 GitHub Releases 分发，尚未通过 WordPress.org 目录检查。详见[更新来源和网络请求](docs/updates.md)。
 
-## 1.9.9.1 的常用入口
+## 1.9.9.2 的常用入口
 
 - 文章或页面的 SEO 面板、兼容构造器、分类编辑页和首页设置可切换 Google / 百度、桌面 / 手机预览。字数与截断提示只用于编辑。请使用公开复检核对真实输出。
 - 编辑器的「内链建议」按保存的正文对照本地内容。先保存未提交的编辑再预览插入。管理员可从单篇进入 SEO 修改历史，选择字段生成恢复预览。历史仅覆盖版本升级之后的基础元数据改动，保留最近 12 次，每次不超过 64 KiB。

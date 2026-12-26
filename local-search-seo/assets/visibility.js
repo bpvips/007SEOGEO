@@ -146,14 +146,13 @@
 				for(const id of ids) report(id,'unknown','未能验证本站响应（连接、跳转、超时或内容格式），请手动核对。');
 			}
 		}
-		await Promise.all([
-			task(['home'],async()=>{
+		await task(['home'],async()=>{
 				const {res,text}=await read(box.dataset.home,2097152);
 				if(res.status!==200) return report('home','fail','首页返回 HTTP '+res.status+'。');
 				const {blocked}=inspectHead(res,text);
 				report('home',blocked?'fail':'pass',blocked?'首页响应含不索引指令。':'首页返回 HTTP 200，未发现适用的不索引指令。');
-			}),
-			task(['google','baidu','openai'],async()=>{
+			});
+		await task(['google','baidu','openai'],async()=>{
 				const {res,text}=await read(box.dataset.robots,512000);
 				if(res.status!==200 && res.status!==404 && res.status!==410) throw Error();
 				if(res.status===200 && (/^\s*</.test(text)||/text\/html/i.test(res.headers.get('content-type')||''))) throw Error();
@@ -162,12 +161,21 @@
 					const ok=robotsAllows(text,agent,url.pathname+url.search);
 					report(id,ok?'pass':(id==='openai'?'blocked':'fail'),res.status!==200?'未设置 robots.txt（HTTP '+res.status+'）。':(ok?'规则允许抓取首页路径。':'规则禁止抓取首页路径。'));
 				}
-			})
-		]);
+			});
 		const visible=['public','home','google','baidu'].map(k=>states[k]);
 		badge(overall,visible.includes('fail')?'fail':visible.includes('unknown')?'unknown':'pass');
 		again.disabled=false;
 	}
 	again.addEventListener('click',run);
-	run();
+	const panel = box.closest('details');
+	if (panel && !panel.open) {
+		const start = () => {
+			if (!panel.open) return;
+			panel.removeEventListener('toggle', start);
+			run();
+		};
+		panel.addEventListener('toggle', start);
+	} else {
+		run();
+	}
 })();

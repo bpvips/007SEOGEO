@@ -79,6 +79,8 @@ function review_observations( array $item ): array {
 			$states['link:' . hash( 'sha256', $row['target'] )] = array( $row['status'], '链接 · ' . wp_html_excerpt( $row['label'], 60, '…' ) . ' · ' . wp_html_excerpt( (string) wp_parse_url( $row['target'], PHP_URL_PATH ), 120, '…' ) );
 		} elseif ( 'public_h1' === ( $row['rule'] ?? '' ) ) {
 			$states['public_h1'] = array( '提示' === $row['status'] ? '通过' : $row['status'], '公开页 H1' );
+		} elseif ( 'public_headings' === ( $row['rule'] ?? '' ) ) {
+			$states['public_headings'] = array( $row['status'], '公开正文标题层级' );
 		} elseif ( '公开图片' === $row['label'] ) {
 			$states['alt'] = array( '提示' === $row['status'] ? '通过' : $row['status'], '图片 Alt 属性' );
 		}

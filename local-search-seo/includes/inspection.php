@@ -338,11 +338,11 @@ function inspect_submit(): void {
 	exit;
 }
 
-function inspection_collect( array $tokens, string $override = '', bool $check_links = false, bool $check_index = false ): array {
+function inspection_collect( array $tokens, string $override = '', bool $check_links = false, bool $check_index = false, int $seconds = 12 ): array {
 	$report = $page_parameters = $targets = array();
 	$config = (array) get_option( 'llq_output_settings' );
 	$profile = geo_brand_profile( $config );
-	$deadline = microtime( true ) + 12;
+	$deadline = microtime( true ) + max( 1, min( 12, $seconds ) );
 	$manual = '' !== $override;
 	if ( $manual ) { $tokens = array( '0' ); }
 	foreach ( array_unique( $tokens ) as $token ) {

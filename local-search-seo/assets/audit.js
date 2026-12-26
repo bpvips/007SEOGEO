@@ -217,6 +217,39 @@
 	}
 
 	const controls = document.getElementById('llq-audit-controls');
+	const sample = controls && controls.querySelector('[data-sample-token]');
+	if (sample && window.fetch && window.URLSearchParams) {
+		const token = sample.dataset.sampleToken;
+		window.history.replaceState(null, '', controls.dataset.report);
+		(async () => {
+			let message = '抽查未完成，可稍后单独复检。';
+			try {
+				for (let i = 0; i < 3; i++) {
+					if (document.hidden) break;
+					sample.textContent = '站内检查已完成，正在抽查第 ' + (i + 1) + ' 页…';
+					const body = new URLSearchParams({
+						action: 'llq_audit_sample', token, position: String(i),
+						_llq_audit_nonce: controls.querySelector('[name="_llq_audit_nonce"]').value
+					});
+					const response = await fetch(controls.dataset.url, {method: 'POST', credentials: 'same-origin', body});
+					const result = await response.json();
+					if (!response.ok || !result.success || !result.data.read) break;
+					if (!result.data.more) {
+						message = '已抽查 ' + (i + 1) + ' 页。';
+						break;
+					}
+					await new Promise(resolve => setTimeout(resolve, 350));
+				}
+			} catch (error) {
+				message = '抽查连接中断。';
+			}
+			const link = document.createElement('a');
+			link.href = controls.dataset.report;
+			link.textContent = '刷新结果';
+			sample.textContent = message + ' ';
+			sample.appendChild(link);
+		})();
+	}
 	if (!controls || controls.dataset.auto !== '1' || !window.fetch || !window.URLSearchParams) {
 		return;
 	}
@@ -261,7 +294,9 @@
 				}
 				const state = result.data;
 				if (state.status !== 'running' || Number(state.run) !== run) {
-					window.location.replace(controls.dataset.report);
+					const target = new URL(controls.dataset.report, location.href);
+					if (state.sample_token) target.searchParams.set('sample_token', state.sample_token);
+					window.location.replace(target.href);
 					return;
 				}
 				const done = Math.min(state.processed, state.total);
@@ -272,6 +307,7 @@
 				if (meter) meter.value = value;
 				if (!paused) {
 					progress.textContent = '检查中';
+					await new Promise(resolve => setTimeout(resolve, 180));
 				}
 			}
 			progress.textContent = '检查已暂停，进度已保存。';

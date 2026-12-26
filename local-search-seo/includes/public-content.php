@@ -26,6 +26,10 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	$root = geo_public_body( $xpath ) ?? $xpath->query( '//body' )->item( 0 );
 	$area = 'not(ancestor-or-self::*[@hidden or @aria-hidden="true" or self::template or self::noscript])';
 	$checks[] = public_heading_check( $xpath );
+	if ( $root && in_array( $context['kind'] ?? '', array( 'post', 'page', 'static_home' ), true ) ) {
+		$outline = public_outline_check( $xpath, $root );
+		if ( $outline ) { $checks[] = $outline; }
+	}
 	$description_advice = public_description_advice( $fields['description'] ?? array(), isset( $context['content_id'] ) ? output_owner( 'description', (int) $context['content_id'] ) : 'unknown' );
 	if ( '' !== $description_advice ) {
 		$checks[] = public_check( '提示', '公开描述较简短', $description_advice ) + array( 'rule' => 'public_brief' );

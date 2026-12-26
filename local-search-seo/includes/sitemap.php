@@ -114,8 +114,8 @@ function register_sitemap(): void {
  */
 function sitemap_alternate_ids( string $post_type ): array {
 	if ( output_seo_provider() || output_is_manually_delegated( 'canonical', (array) get_option( 'llq_output_settings' ) ) ) { return array(); }
-	return sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'canonical' ), 'compare' => 'EXISTS' ), static function ( $post ) {
-		return has_local_alternate_canonical( $post->ID, (string) get_permalink( $post ) );
+	return sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'canonical' ), 'compare' => 'EXISTS' ), static function ( $id ) {
+		return has_local_alternate_canonical( $id, (string) get_permalink( $id ) );
 	} );
 }
 
@@ -126,7 +126,7 @@ function sitemap_metadata_exclusions( string $post_type, array $clause, callable
 	$paged    = 1;
 
 	do {
-		$posts = get_posts(
+		$ids = get_posts(
 			array(
 				'post_type'              => $post_type,
 				'post_status'            => 'publish',
@@ -136,17 +136,36 @@ function sitemap_metadata_exclusions( string $post_type, array $clause, callable
 				'paged'                  => $paged,
 				'orderby'                => 'ID',
 				'order'                  => 'ASC',
-				'update_post_meta_cache' => true,
-				'update_post_term_cache' => meta_key( 'canonical' ) === $clause['key'],
+				'fields'                 => 'ids',
+				'cache_results'          => false,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
 			)
 		);
-		foreach ( $posts as $post ) {
-			if ( $exclude( $post ) ) {
-				$excluded[] = $post->ID;
+		// WordPress loads all meta for a single key, including large builder documents.
+		// Keep the ID query efficient, but hydrate only a small group at a time.
+		foreach ( array_chunk( $ids, 16 ) as $chunk ) {
+			$release = array();
+			if ( ! wp_using_ext_object_cache() ) {
+				$release['post_meta'] = array_keys( wp_cache_get_multiple( $chunk, 'post_meta' ), false, true );
+			}
+			if ( meta_key( 'canonical' ) === $clause['key'] ) {
+				if ( ! wp_using_ext_object_cache() ) {
+					$release['posts'] = array_keys( wp_cache_get_multiple( $chunk, 'posts' ), false, true );
+				}
+				_prime_post_caches( $chunk, true, false );
+			}
+			update_postmeta_cache( $chunk );
+			foreach ( $chunk as $id ) {
+				if ( $exclude( (int) $id ) ) { $excluded[] = (int) $id; }
+			}
+			// Never evict data already cached by another component or a persistent backend.
+			foreach ( $release as $group => $new_ids ) {
+				if ( $new_ids ) { wp_cache_delete_multiple( $new_ids, $group ); }
 			}
 		}
 		++$paged;
-	} while ( count( $posts ) === $batch );
+	} while ( count( $ids ) === $batch );
 
 	return $excluded;
 }
@@ -161,8 +180,8 @@ function sitemap_query_args( array $args, string $post_type ): array {
 	}
 	$excluded = array_merge( sitemap_alternate_ids( $post_type ), $rules['posts'] ?? array() );
 	if ( ! output_seo_provider() && ! output_is_manually_delegated( 'robots', (array) get_option( 'llq_output_settings' ) ) ) {
-		$noindex = sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'noindex' ), 'value' => '1' ), static function ( $post ) {
-			return has_local_noindex( $post->ID );
+		$noindex = sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'noindex' ), 'value' => '1' ), static function ( $id ) {
+			return has_local_noindex( $id );
 		} );
 		$excluded = array_merge( $excluded, $noindex );
 	}

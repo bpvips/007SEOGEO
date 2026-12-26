@@ -99,14 +99,20 @@ function coverage_responsibility( array $context, string $field ): string {
 }
 
 /** Optional observations are separate from tag errors and retain the sample's freshness. */
-function coverage_review( \DOMXPath $document, array $fields, array $context ): array {
+function coverage_review( \DOMXPath $document, array $fields, array $context, array $checks = array() ): array {
 	$review = array();
-	$heading = public_heading_check( $document );
+	$headings = array_column( $checks, null, 'rule' );
+	$heading = $headings['public_h1'] ?? public_heading_check( $document );
 	if ( '待核对' === $heading['status'] ) {
 		$review['heading'] = $heading['detail'];
 	} elseif ( ! empty( $context['taxonomy'] ) && '' !== $heading['single'] ) {
 		$review['term_heading'] = $heading['single'];
 		$review['taxonomy'] = $context['taxonomy'];
+	}
+	if ( isset( $headings['public_headings'] ) ) {
+		// Keep the established heading key so priority and the coverage filter agree.
+		$review['heading_label'] = isset( $review['heading'] ) ? '主标题和层级待核对' : '标题层级待核对';
+		$review['heading'] = ( isset( $review['heading'] ) ? $review['heading'] . ' ' : '' ) . $headings['public_headings']['detail'];
 	}
 	if ( isset( $context['content_id'] ) ) {
 		$missing = share_missing_fields( $fields );
@@ -169,7 +175,7 @@ function coverage_sample( array $entry, float $deadline ): array {
 		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }
 	}
 	$row['anchors'] = site_link_sample( $document, $final, $context );
-	$row['review'] = coverage_review( $document, $fields, $context );
+	$row['review'] = coverage_review( $document, $fields, $context, $row['public_checks'] );
 	$row['crawl'] = crawl_observations( $document, $fields, $final, $row['chain'] );
 	$row['home'] = same_url( $url, home_url( '/' ) );
 	$row['alternate'] = false;

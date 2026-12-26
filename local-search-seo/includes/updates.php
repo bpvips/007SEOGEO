@@ -18,6 +18,9 @@ function register( string $file ): void {
 		return;
 	}
 	add_filter( 'update_plugins_github.com', __NAMESPACE__ . '\offer', 10, 3 );
+	// Reuse the native twice-daily event, even if WordPress.org was unreachable.
+	add_action( 'wp_update_plugins', __NAMESPACE__ . '\background_check', 20 );
+	add_action( 'load-update-core.php', __NAMESPACE__ . '\core_check', 20 );
 	add_filter( 'plugins_api', __NAMESPACE__ . '\details', 10, 3 );
 	add_filter( 'upgrader_pre_download', __NAMESPACE__ . '\download', 10, 4 );
 	add_filter( 'upgrader_source_selection', __NAMESPACE__ . '\validate_source', 10, 4 );
@@ -97,12 +100,48 @@ function payload( array $release ): array {
 	);
 }
 
+function background_context(): bool {
+	return wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+}
+
+function core_refresh_requested(): bool {
+	global $pagenow;
+	return 'update-core.php' === $pagenow && '1' === ( $_GET['force-check'] ?? '' ) && current_user_can( 'update_plugins' );
+}
+
+// Core can check during both admin_init and load-update-core.php in one request.
+function forced_release(): array {
+	static $release;
+	if ( null === $release ) {
+		$release = latest( true );
+	}
+	return $release;
+}
+
 function offer( $previous, $plugin, $file ) {
 	if ( FILE !== $file || REPO !== ( $plugin['UpdateURI'] ?? '' ) ) {
 		return $previous;
 	}
-	$release = latest();
-	return $release ? payload( $release ) : false;
+	if ( core_refresh_requested() ) {
+		$release = forced_release();
+	} else {
+		// A regular admin page must never wait for GitHub, including on a cold cache.
+		$release = background_context() ? latest() : get_site_transient( CACHE );
+	}
+	if ( is_array( $release ) && $release ) {
+		return payload( $release );
+	}
+	// Keep the existing update notice until the next check. download() still
+	// independently checks the current release, package URL and digest.
+	$known = get_site_transient( 'update_plugins' )->response[ FILE ] ?? null;
+	if ( REPO === ( $known->id ?? '' ) && FILE === ( $known->plugin ?? '' )
+		&& is_string( $known->version ?? null ) && preg_match( '/^[0-9]+(?:\.[0-9]+){2,3}$/D', $known->version )
+		&& $known->version === ( $known->new_version ?? '' ) && version_compare( $known->version, PLUGIN_VERSION, '>' )
+		&& package_url( $known->version ) === ( $known->package ?? '' )
+		&& is_string( $known->llq_sha256 ?? null ) && preg_match( '/^[a-f0-9]{64}$/D', $known->llq_sha256 ) ) {
+		return (array) $known;
+	}
+	return false;
 }
 
 function details( $result, $action, $args ) {
@@ -137,13 +176,20 @@ function check_link( $links ) {
 	return $links;
 }
 
-// Refresh only this plugin, including on sites where the WordPress.org check timed out.
-function manual_check(): void {
-	if ( ! current_user_can( 'update_plugins' ) ) {
-		wp_die( '没有更新插件的权限。', '', array( 'response' => 403 ) );
+function background_check(): void {
+	if ( background_context() ) {
+		store_release( latest() );
 	}
-	check_admin_referer( 'llq_check_update' );
-	$release = latest( true );
+}
+
+function core_check(): void {
+	if ( core_refresh_requested() ) {
+		store_release( forced_release() );
+	}
+}
+
+// Change only this plugin's entry, leaving the core timestamp and other plugins intact.
+function store_release( array $release ): string {
 	$status  = 'error';
 	if ( $release ) {
 		$updates = get_site_transient( 'update_plugins' );
@@ -158,6 +204,15 @@ function manual_check(): void {
 		set_site_transient( 'update_plugins', $updates );
 		$status = $newer ? 'available' : 'current';
 	}
+	return $status;
+}
+
+function manual_check(): void {
+	if ( ! current_user_can( 'update_plugins' ) ) {
+		wp_die( '没有更新插件的权限。', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'llq_check_update' );
+	$status = store_release( latest( true ) );
 	wp_safe_redirect( add_query_arg( 'llq_update', $status, network_admin_url( 'plugins.php' ) ) );
 	exit;
 }

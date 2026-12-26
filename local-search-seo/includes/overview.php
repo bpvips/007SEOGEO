@@ -11,8 +11,10 @@ function render_overview(): void {
 	}
 	$state = audit_state();
 	$ready = $state['snapshot'] && ! $state['run'] && ! $state['stale'] && ! $state['pending'];
-	$issues = $ready ? audit_results() : null;
+	$segments = $ready ? audit_segment_count( $state ) : 0;
+	$issues = $ready && ! $segments ? audit_results() : null;
 	if ( is_array( $issues ) ) {
+		$outline_rows = $issues;
 		$issues = array_filter( $issues, static function ( $row ) { return (bool) audit_task_codes( $row['issues'] ); } );
 		uasort( $issues, static function ( $a, $b ) {
 			return audit_task_rank( $a['issues'] ) <=> audit_task_rank( $b['issues'] );
@@ -67,8 +69,8 @@ function render_overview(): void {
 						<?php audit_scan_button( $state ); ?>
 					<?php elseif ( $state['stale'] || $state['pending'] || is_wp_error( $issues ) ) : ?>
 						<?php if ( $state['stale'] ) : ?>
-							<h2>设置有变化，请重新检查网站</h2>
-							<p>现有报告基于旧设置。</p>
+							<h2>检查规则或设置有变化，请重新检查网站</h2>
+							<p>现有报告不会自动重扫。重新检查后可查看历史文章的标题层级建议。</p>
 							<?php audit_scan_button( $state ); ?>
 						<?php else : ?>
 							<h2><?php echo $state['pending'] ? '有页面刚刚修改过' : '暂时无法读取检查结果'; ?></h2>
@@ -81,7 +83,12 @@ function render_overview(): void {
 						<a class="button button-primary" href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">查看阅读设置</a>
 						<a class="button" href="<?php echo esc_url( audit_screen_url() ); ?>"><?php esc_html_e( '查看完整报告', 'local-search-seo' ); ?></a>
 					<?php else : ?>
-						<?php render_overview_tasks( $state, $issues ); ?>
+						<?php if ( $segments ) : ?>
+							<h2>检查已完成</h2><p>报告分为 <?php echo (int) $segments; ?> 段，按段查看问题和标题结构建议。</p>
+							<a class="button button-primary" href="<?php echo esc_url( audit_screen_url() ); ?>">查看网站检查</a>
+						<?php else : ?>
+							<?php render_overview_tasks( $state, $issues ); render_outline_counts( $outline_rows, array() ); ?>
+						<?php endif; ?>
 					<?php endif; ?>
 				</section>
 				<?php if ( ! $first ) { render_next_actions(); } ?>
@@ -92,7 +99,7 @@ function render_overview(): void {
 				<section class="llq-discovery">
 					<div>
 						<h2><?php esc_html_e( '首页搜索可见性', 'local-search-seo' ); ?></h2>
-						<a href="#llq-overview-visibility" data-llq-visibility-summary><?php echo get_option( 'blog_public' ) ? '正在检查首页…' : '站点建议不索引'; ?></a>
+						<a href="#llq-overview-visibility" data-llq-visibility-summary><?php echo get_option( 'blog_public' ) ? '展开检查首页' : '站点建议不索引'; ?></a>
 					</div>
 					<?php ui_figure( 'globe' ); ?>
 				</section>
@@ -263,7 +270,7 @@ function render_visibility(): void {
 	<section class="llq-visibility" aria-labelledby="llq-visibility-title" data-home="<?php echo esc_url( home_url( '/' ) ); ?>" data-public="<?php echo get_option( 'blog_public' ) ? '1' : '0'; ?>"
 		data-robots="<?php echo esc_url( \WP_Http::make_absolute_url( '/robots.txt', home_url( '/' ) ) ); ?>"
 		data-map="<?php echo $server->sitemaps_enabled() ? esc_url( $server->index->get_index_url() ) : ''; ?>">
-		<div class="llq-panel-heading llq-heading"><h2 id="llq-visibility-title">搜索可见性自动测试</h2><strong data-overall role="status">等待测试</strong></div>
+		<div class="llq-panel-heading llq-heading"><h2 id="llq-visibility-title">搜索可见性自动测试</h2><strong data-overall role="status">展开检查首页</strong></div>
 		<p>匿名读取首页和 robots.txt。抓取权限不能证明实际收录或引用。</p>
 		<div class="llq-audit-table"><table class="widefat striped"><thead><tr><th scope="col">检查项</th><th scope="col">检测依据</th><th scope="col" class="llq-result">结果</th></tr></thead><tbody>
 		<?php foreach ( $tests as $key => $label ) : ?>

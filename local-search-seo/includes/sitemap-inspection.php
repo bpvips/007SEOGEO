@@ -248,7 +248,16 @@ function sitemap_inspection_submit(): void {
 		if ( ! $tax->_builtin && ! $tax->hierarchical ) { $preferred[] = 'taxonomies-' . $tax->name; }
 	}
 	list( $sources, , $inventory ) = sitemap_sample_bundle( array_slice( $preferred, 0, 2 ) );
-	set_transient( 'llq_sitemap_' . get_current_user_id(), array( 'time' => time(), 'sources' => $sources, 'pages' => map_probe_pages( $inventory ), 'scope' => get_option( 'llq_map_exclusions', array() ), 'cross' => sitemap_cross_occurrences( $inventory ) ), HOUR_IN_SECONDS );
+	// The provider may scan an entire post type just to count pages. Only do that on explicit inspection.
+	$report = array(
+		'time'     => time(),
+		'sources'  => $sources,
+		'pages'    => map_probe_pages( $inventory ),
+		'scope'    => get_option( 'llq_map_exclusions', array() ),
+		'cross'    => sitemap_cross_occurrences( $inventory ),
+		'children' => sitemap_links()['children'],
+	);
+	set_transient( 'llq_sitemap_' . get_current_user_id(), $report, HOUR_IN_SECONDS );
 	wp_safe_redirect( admin_url( 'admin.php?page=local-search-seo-settings#llq-sitemap-status' ), 303 );
 	exit;
 }
@@ -381,7 +390,7 @@ function render_sitemap_inspection(): void {
 		if ( ! $stale ) { $sources = $previous; }
 	}
 	list( $primary, $groups ) = sitemap_overview( $sources );
-	$maps = sitemap_links();
+	$children = $stale ? array() : (array) ( $report['children'] ?? array() );
 	$label = sitemap_result_label( $groups[$primary]['result'] ?? array() );
 	?>
 	<div id="llq-sitemap-status">
@@ -428,11 +437,13 @@ function render_sitemap_inspection(): void {
 				<?php foreach ( $groups as $url => $group ) { render_map_address( (string) $url, $group ); } ?>
 			</details>
 		<?php endif; ?>
-		<?php if ( $maps['children'] ) : ?>
+		<?php if ( ! empty( $sources['core']['enabled'] ) && ( $stale || ! isset( $report['children'] ) ) ) : ?>
+			<p class="description">可直接打开核心地图索引。点击上方检测按钮后，这里会列出各内容类型的子地图。</p>
+		<?php elseif ( $children ) : ?>
 			<details class="llq-map-more"><summary>WordPress 按内容类型生成的子地图</summary>
-				<p class="description">每种类型列出第一页。完整列表请打开 WordPress 地图索引。</p>
+				<p class="description">以下为最近检测时各类型的第一页。实时列表请打开 WordPress 地图索引。</p>
 				<table class="widefat striped"><thead><tr><th>内容类型</th><th>子地图地址</th><th>操作</th></tr></thead>
-				<tbody><?php foreach ( $maps['children'] as $name => $url ) { render_sitemap_link( $name, $url ); } ?></tbody></table>
+				<tbody><?php foreach ( $children as $name => $url ) { render_sitemap_link( $name, $url ); } ?></tbody></table>
 			</details>
 		<?php endif; ?>
 		<span class="screen-reader-text" id="local-seo-copy-status" role="status" aria-live="polite"></span>

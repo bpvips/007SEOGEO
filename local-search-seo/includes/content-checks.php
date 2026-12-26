@@ -8,7 +8,7 @@ function content_rules(): array {
 	return array(
 		'empty_title' => array( 1, '缺少搜索标题', '填写能说明本页主题的搜索标题，并复检公开标题。' ),
 		'image_alt' => array( 2, '图片缺少文字说明（Alt）', '检查正文图片。对有信息的图片写明图意；装饰图片可保留明确的空 alt。' ),
-		'headings' => array( 4, '小标题跳过了一级', '检查正文中相邻标题的层级，例如二级标题后宜接三级而非四级。' ),
+		'headings' => array( 4, '标题层级需核对', '先核对模板是否提供了 H1。正文通常从 H2 开始，向下每次深入一级，返回上级章节时可以跨级。' ),
 		'many_h1' => array( 8, '正文有多个一级标题（H1）', '核对页面主标题，将从属章节改用适当的小标题。' ),
 		'desc_brief' => array( 1024, '描述较简短', '少于 20 个非空白字符。请核对是否说清本页的用途和区别；已表达清楚可保留。这是编辑建议。' ),
 		'desc_title' => array( 256, '页面介绍与搜索标题相同', '描述里补充能帮助读者选择本页的具体信息，避免只重复标题。' ),
@@ -125,6 +125,13 @@ function brief_description( string $text ): bool {
 	return $length > 0 && $length < 20;
 }
 
+// 正文可以省略模板提供的 H1。返回上级章节或连续使用同级标题均合法。
+function heading_gap_label( int $previous, int $level ): string {
+	if ( 0 === $previous ) { return $level > 2 ? "首个标题 H{$level}" : ''; }
+	if ( 1 === $level && $previous > 1 ) { return "H{$previous} → H1（主标题后置）"; }
+	return $level > $previous + 1 ? "H{$previous} → H{$level}" : '';
+}
+
 function content_findings( $post, string $title, string $description, ?string $focus = null ): int {
 	$rules = content_rules();
 	$bits = '' === seo_title_key( $title ) ? $rules['empty_title'][0] : 0;
@@ -162,13 +169,12 @@ function content_findings( $post, string $title, string $description, ?string $f
 			$bits |= $rules['image_alt'][0];
 		} elseif ( preg_match( '/^H([1-6])$/D', $tag, $m ) ) {
 			$level = (int) $m[1];
-			if ( $previous && $level > $previous + 1 ) {
+			if ( 1 === $level && ++$h1 > 1 ) {
+				$bits |= $rules['many_h1'][0];
+			} elseif ( '' !== heading_gap_label( $previous, $level ) ) {
 				$bits |= $rules['headings'][0];
 			}
 			$previous = $level;
-			if ( 1 === $level && ++$h1 > 1 ) {
-				$bits |= $rules['many_h1'][0];
-			}
 		}
 	}
 	return $bits;

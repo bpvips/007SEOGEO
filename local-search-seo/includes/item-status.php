@@ -77,12 +77,29 @@ function item_status_rows( array $ids, array $state, ?array $recent = null ) {
 	$keys = array_unique( array_filter( array_column( $matches, 'duplicate_key' ) ) );
 	$peers = array();
 	if ( $keys ) {
-		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
-		$peers = $wpdb->get_results( $wpdb->prepare(
-			"SELECT post_id,content_type,title_key AS duplicate_key FROM {$items} WHERE run_id=%d AND title_key IN ({$placeholders})",
-			array_merge( array( $run ), array_values( $keys ) )
-		), ARRAY_A );
-		if ( $wpdb->last_error ) { return audit_db_error(); }
+		// A broken title template can put an entire catalog in the same group.
+		// Keep at most two distinct, non-layout permalinks per candidate key.
+		$wanted = array_fill_keys( $keys, true );
+		$cursor = -1;
+		$seen = array();
+		do {
+			$placeholders = implode( ',', array_fill( 0, count( $wanted ), '%s' ) );
+			$batch = $wpdb->get_results( $wpdb->prepare(
+				"SELECT post_id,content_type,title_key AS duplicate_key FROM {$items} WHERE run_id=%d AND post_id>%d AND title_key IN ({$placeholders}) ORDER BY post_id LIMIT 500",
+				array_merge( array( $run, $cursor ), array_keys( $wanted ) )
+			), ARRAY_A );
+			if ( $wpdb->last_error ) { return audit_db_error(); }
+			foreach ( $batch as $peer ) {
+				$cursor = (int) $peer['post_id'];
+				$key = $peer['duplicate_key'];
+				if ( ! isset( $wanted[$key] ) || is_layout_type( $peer['content_type'] ) ) { continue; }
+				$url = seo_title_url_key( (string) ( $cursor ? get_permalink( $cursor ) : home_url( '/' ) ) );
+				if ( '' === $url || isset( $seen[$key][$url] ) ) { continue; }
+				$seen[$key][$url] = true;
+				$peers[] = $peer;
+				if ( count( $seen[$key] ) >= 2 ) { unset( $wanted[$key] ); }
+			}
+		} while ( $wanted && count( $batch ) === 500 );
 	}
 	$pending = array_fill_keys( array_filter( array_column( $matches, 'queued' ) ), true );
 	$report  = audit_format_results( $matches, true, $peers );

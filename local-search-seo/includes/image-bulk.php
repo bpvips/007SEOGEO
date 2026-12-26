@@ -133,11 +133,14 @@ function render_image_bulk( string $selection ): void {
 			echo '<p>请先完成<a href="' . esc_url( audit_screen_url() ) . '">网站检查</a>，或在检查列表中勾选页面进入。</p>';
 			return;
 		}
-		$report = audit_results();
-		if ( is_wp_error( $report ) ) { workspace_message( $report->get_error_message(), 'error' ); return; }
-		foreach ( $report as $row ) { if ( $row['id'] && in_array( 'image_alt', $row['issues'], true ) ) { $ids[] = $row['id']; } }
-		$next = count( $ids ) > 10 * $page;
-		$ids = array_slice( $ids, 10 * ( $page - 1 ), 10 );
+		global $wpdb;
+		$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d AND post_id>0 AND (findings & %d) <> 0 ORDER BY post_id LIMIT 11 OFFSET %d",
+			$state['snapshot'], content_rules()['image_alt'][0], 10 * ( $page - 1 )
+		) ) );
+		if ( $wpdb->last_error ) { workspace_message( audit_db_error()->get_error_message(), 'error' ); return; }
+		$next = count( $ids ) > 10;
+		$ids = array_slice( $ids, 0, 10 );
 	}
 	echo '<section class="llq-panel"><h2>补充正文图片说明</h2><p>仅补缺少 Alt 属性的正文图片，留空跳过。每批最多 20 张，不改媒体库。</p>';
 	maintenance_form( 'image_preview' );

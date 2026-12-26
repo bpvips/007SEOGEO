@@ -42,6 +42,7 @@ def verify():
     subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
+    subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
     print(f"Verified local-search-seo {header['Version']}")
 
 

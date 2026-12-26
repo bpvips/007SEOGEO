@@ -2,19 +2,19 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.9.9.1 · Self-hosted WordPress release
+适用版本 1.9.9.2 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.9.9.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.1/007SEOGEO-1.9.9.1.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.9.9.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.1/007SEOGEO-1.9.9.1.zip.sha256) | 校验文件 · Checksum file |
-| [v1.9.9.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.1) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.9.9.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.2/007SEOGEO-1.9.9.2.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.9.9.2.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.9.9.2/007SEOGEO-1.9.9.2.zip.sha256) | 校验文件 · Checksum file |
+| [v1.9.9.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.9.9.2) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.9.9.1 升级提示
+### 1.9.9.2 升级提示
 
-升级前请备份数据库及插件文件。1.9.8.1 和 1.9.9 用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
+升级前请备份数据库及插件文件。已启用 1.9.8.1 或更高版本的用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。先前批次生成的报告不包含新的层级判断。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
 
 ### 升级前
 
@@ -29,7 +29,7 @@
 
 1.9.7 及更早版本需上传一次新版安装包，1.9.8 用户也建议先核对摘要并上传本版，选择替换现有插件并保持启用。从 1.9.8.1 起，在「插件 → 已安装插件」点击「检查更新」，发现新正式版后可点「立即更新」。多站点请到网络管理后台操作。升级前备份数据库和插件文件。
 
-WordPress 定期检查时，插件也会查询 GitHub 最新正式版。插件不主动开启自动安装，已有的 WordPress 自动更新策略继续有效。普通检查结果缓存 6 小时，失败后缓存 10 分钟。「检查更新」会直接刷新。无权限、禁用文件修改、目录改名、插件停用或未在网络后台加载插件时，可能没有入口。
+从 1.9.9.2 起，普通后台更新列表只读取本地缓存。WordPress 定时任务或管理员主动检查时查询 GitHub 正式版。禁用 WP-Cron 且未安排替代任务的站点请主动检查。插件不主动开启自动安装，已有的 WordPress 自动更新策略继续有效。普通检查结果缓存 6 小时，失败后缓存 10 分钟。「检查更新」会直接刷新。无权限、禁用文件修改、目录改名、插件停用或未在网络后台加载插件时，可能没有入口。
 
 **网络与校验**　检查时访问 api.github.com，安装时访问 github.com 及 GitHub 下载服务器。GitHub 可见服务器 IP 和更新客户端标识。插件不随请求附加站点网址、正文、配置或登录凭据。安装前核对指定仓库、版本、文件名、大小、GitHub 提供的 SHA-256、插件目录和环境要求。摘要用于校验文件完整性，不能替代独立签名。无法确认新版本时检查网络、TLS 证书或 GitHub 请求限额。校验失败请停止安装，重新检查正式版和文件来源。
 
@@ -64,7 +64,7 @@ Record the homepage mode, active SEO components, field assignments, uninstall po
 
 **Online updates.** For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
-During WordPress update checks, the plugin queries api.github.com for the latest stable release. Successful responses are cached for six hours and failures for ten minutes. The plugin link refreshes immediately. The plugin leaves automatic installation to WordPress policy. Downloads use GitHub and its asset servers. Requests expose the server IP and updater client name, with no site URL, content, settings or credentials added by the updater. If unavailable, check outbound HTTPS and rate limits. Stop on a checksum mismatch. The digest comes from GitHub and is not an independent signature.
+During native scheduled or explicit manual checks, the plugin queries api.github.com for the latest stable release. Successful responses are cached for six hours and failures for ten minutes. The plugin link refreshes immediately. The plugin leaves automatic installation to WordPress policy. Downloads use GitHub and its asset servers. Requests expose the server IP and updater client name, with no site URL, content, settings or credentials added by the updater. If unavailable, check outbound HTTPS and rate limits. Stop on a checksum mismatch. The digest comes from GitHub and is not an independent signature.
 
 **Manual install.** Match the version on the [Releases page](https://github.com/bpvips/007SEOGEO/releases). Download the plugin ZIP and its checksum, then verify the file. Stop if the digest differs. In WordPress, choose **Plugins → Add New Plugin → Upload Plugin** and replace the existing installation in `local-search-seo`. Keep a single active copy. Confirm the version, reopen editors and regenerate previews.
 
@@ -81,7 +81,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.9.9.1.zip'
+$zip = '007SEOGEO-1.9.9.2.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -91,19 +91,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.9.9.1.zip.sha256
+sha256sum -c 007SEOGEO-1.9.9.2.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.9.9.1.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.9.9.2.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-5eabb435a2e03a785117a870b335b11b903ce3b72504c6f15d88d7cbd86a800c
+869d645521d00fd302a6b25d0eb3549f158c1c44bb1e1f2cd80efa28f4b2b7dc
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

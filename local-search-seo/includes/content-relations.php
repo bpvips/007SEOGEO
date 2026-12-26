@@ -67,12 +67,13 @@ function relation_candidates( array $signatures, array $exact ): array {
 	return $pairs;
 }
 
-function relation_orphans( int $run ) {
+function relation_orphans( int $run, array $subset = array() ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_links';
+	$filter = $subset ? ' AND t.source_id IN (' . implode( ',', array_map( 'absint', $subset ) ) . ')' : '';
 	$ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT t.source_id FROM {$table} t LEFT JOIN {$table} l
 		ON l.run_id=t.run_id AND l.wanted=0 AND l.link_key=t.link_key AND l.source_id<>t.source_id
-		WHERE t.run_id=%d AND t.wanted=3 GROUP BY t.source_id HAVING COUNT(l.source_id)=0", $run ) ) );
+		WHERE t.run_id=%d AND t.wanted=3{$filter} GROUP BY t.source_id HAVING COUNT(l.source_id)=0", $run ) ) );
 	if ( $wpdb->last_error ) { return audit_db_error(); }
 	$skip = array( 0 );
 	if ( 'page' === get_option( 'show_on_front' ) ) {
@@ -231,8 +232,8 @@ function relation_ready( array $state ): bool {
 	return $state['snapshot'] && ! $state['stale'] && ! $state['pending'] && ! $state['run'];
 }
 
-function relation_groups( int $run, array $records ): array {
-	$orphans = relation_orphans( $run );
+function relation_groups( int $run, array $records, array $subset = array() ): array {
+	$orphans = relation_orphans( $run, $subset );
 	$sources = public_link_sources( $run, $records );
 	$near = relation_neighbours( $run );
 	$error = is_wp_error( $orphans ) ? $orphans : ( is_wp_error( $sources ) ? $sources : null );

@@ -130,7 +130,7 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 				<small><?php echo esc_html( in_array( $row[$groups[$group]['field']]['owner'], array( '本站插件', '本站可管理' ), true ) ? '请编辑原项，区分不同页面的' . $label . '。' : '请先核对实际输出' . $label . '的组件，避免只改本地设置。' ); ?></small>
 			<?php endforeach; ?>
 			<?php if ( ! empty( $row['review']['heading'] ) ) : ?>
-				<details><summary>主标题待核对</summary><p><?php echo esc_html( $row['review']['heading'] ); ?></p></details>
+				<details><summary><?php echo esc_html( $row['review']['heading_label'] ?? '主标题待核对' ); ?></summary><p><?php echo esc_html( $row['review']['heading'] ); ?></p></details>
 			<?php endif; ?>
 			<?php if ( ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) ) : ?>
 				<details><summary><?php echo ! empty( $row['review']['facts'] ) ? '图谱资料 · ' . esc_html( $row['review']['facts'] ) : '分享建议'; ?></summary>
@@ -179,7 +179,7 @@ function render_coverage_results( array $state ): void {
 	if ( count( $rows ) !== $state['cursor'] ) { workspace_message( '部分样本已失效，当前结果不完整。请重新开始。', 'warning' ); }
 	$levels = coverage_priority_labels();
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
-	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_review' => '图片说明或尺寸' );
+	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_review' => '图片说明或尺寸' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
 	$view = audit_screen_value( $_GET, 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';

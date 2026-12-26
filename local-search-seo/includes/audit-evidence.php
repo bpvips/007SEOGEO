@@ -41,6 +41,7 @@ function audit_record_public( array $report ): void {
 			if ( in_array( $error, $errors, true ) ) { $labels[] = $label; }
 		}
 		if ( in_array( 'public_h1', $flags, true ) ) { $labels[] = 'H1 待核对'; }
+		if ( in_array( 'public_headings', $flags, true ) ) { $labels[] = '标题层级待核对'; }
 		foreach ( $item['content_checks'] ?? array() as $check ) {
 			if ( '公开图片' === ( $check['label'] ?? '' ) && '待核对' === $check['status'] ) { $labels[] = '图片 Alt 待核对'; }
 		}
@@ -101,23 +102,79 @@ function audit_merge_public( array &$rows ): void {
 	}
 }
 
-// Called only after an authorized administrator finishes a new scan. No frontend requests.
-function audit_sample_completed( array $state ): void {
+// Finishing a database scan must not wait for a request back to this same PHP pool.
+function audit_queue_samples( array $state ): string {
+	if ( empty( $state['snapshot'] ) || ! empty( $state['run'] ) || ! empty( $state['stale'] ) || ! get_option( 'blog_public' ) ) { return ''; }
+	$token = wp_generate_uuid4();
+	$value = array( 'token' => $token, 'run' => $state['snapshot'], 'position' => 0 );
+	$key = 'llq_inspection_queue_' . get_current_user_id();
+	return set_transient( $key, $value, 5 * MINUTE_IN_SECONDS ) ? $token : '';
+}
+
+function audit_sample_targets( int $run ): array {
 	global $wpdb;
-	if ( empty( $state['snapshot'] ) || ! empty( $state['run'] ) || ! empty( $state['stale'] ) ) { return; }
 	$types = $wpdb->get_results( $wpdb->prepare(
 		"SELECT content_type, MAX(post_id) AS id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d AND conflict='' GROUP BY content_type ORDER BY content_type",
-		$state['snapshot']
+		$run
 	) );
 	$ids = array( '0' );
 	foreach ( $types as $row ) {
-		if ( ! $row->id || is_layout_type( $row->content_type ) || is_homepage_id( $row->id ) || ! route_public_post( $row->id ) ) { continue; }
+		if ( ! $row->id || is_layout_type( $row->content_type ) || is_homepage_id( (int) $row->id ) ) { continue; }
 		if ( inferred_product_type( $row->content_type ) ) { array_unshift( $ids, (string) $row->id ); }
 		else { $ids[] = (string) $row->id; }
 	}
-	$report = inspection_collect( array_slice( $ids, 0, 3 ) );
+	return array_slice( $ids, 0, 3 );
+}
+
+function audit_sample_next( string $token, int $position ) {
+	$key = 'llq_inspection_queue_' . get_current_user_id();
+	$job = get_transient( $key );
+	if ( ! is_array( $job ) || ! hash_equals( $job['token'], $token ) || $job['position'] !== $position ) {
+		return new \WP_Error( 'expired', '抽查进度已变化。' );
+	}
+	$state = audit_state();
+	if ( $state['snapshot'] !== $job['run'] || $state['run'] || $state['stale'] || ! get_option( 'blog_public' ) ) {
+		delete_transient( $key );
+		return new \WP_Error( 'changed', '检查范围已变化。' );
+	}
+	$ids = $job['ids'] ?? audit_sample_targets( $state['snapshot'] );
+	if ( ! isset( $ids[$position] ) ) { return new \WP_Error( 'expired', '抽查已结束。' ); }
+	$id = (int) $ids[$position];
+	if ( $id && ! route_public_post( $id ) ) { return new \WP_Error( 'changed', '内容已不公开。' ); }
+	$report = inspection_collect( array( (string) $id ), '', false, false, 3 );
 	remember_public_audit( $report );
 	foreach ( $report as $item ) {
 		if ( ! empty( $item['link_sample'] ) ) { remember_link_sample( $item['requested_url'], $item['link_sample'] ); }
 	}
+	$more = isset( $ids[$position + 1] ) && ! empty( $report[0]['observed_html'] );
+	if ( $token === ( get_transient( $key )['token'] ?? '' ) ) {
+		if ( $more ) {
+			$job['ids'] = $ids;
+			$job['position']++;
+			set_transient( $key, $job, 5 * MINUTE_IN_SECONDS );
+		} else { delete_transient( $key ); }
+	}
+	return array( 'more' => $more, 'read' => ! empty( $report[0]['observed_html'] ) );
+}
+
+function audit_sample_ajax(): void {
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+		wp_send_json_error( '没有抽查权限。', 403 );
+	}
+	check_ajax_referer( 'local_search_seo_audit', '_llq_audit_nonce' );
+	$token = audit_screen_value( $_POST, 'token' );
+	$position = audit_screen_value( $_POST, 'position' );
+	if ( ! $token || ! in_array( $position, array( '0', '1', '2' ), true ) ) { wp_send_json_error( '抽查参数无效。', 400 ); }
+	$lock = 'llq_audit_probe_lock';
+	$now = time();
+	$held = (int) get_option( $lock, 0 );
+	if ( $held && $held < $now - 45 ) { delete_option( $lock ); }
+	if ( ! add_option( $lock, $now, '', false ) ) { wp_send_json_error( '已有公开抽查正在进行。', 409 ); }
+	try {
+		$result = audit_sample_next( $token, (int) $position );
+	} finally {
+		if ( (int) get_option( $lock ) === $now ) { delete_option( $lock ); }
+	}
+	if ( is_wp_error( $result ) ) { wp_send_json_error( $result->get_error_message(), 409 ); }
+	wp_send_json_success( $result );
 }

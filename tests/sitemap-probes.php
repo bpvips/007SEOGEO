@@ -108,6 +108,88 @@ $tests['shared_vendor_url_one_verified_entry'] = $primary === $sources['yoast'][
     && LocalSearchSEO\sitemap_result_label($groups[$primary]['result']) === '实测可访问';
 $tests['empty_and_inconclusive_are_distinct'] = LocalSearchSEO\sitemap_result_label(['status'=>'可用','entries'=>0]) === '地图为空'
     && LocalSearchSEO\sitemap_result_label(['status'=>'未确认']) === '暂时无法验证';
+// The settings screen also builds hidden tabs. Merely rendering it must not scan any subtype.
+require ($argv[1] ?? __DIR__ . '/../local-search-seo') . '/includes/sitemap.php';
+function wp_sitemaps_get_server() { return $GLOBALS['server']; }
+function get_current_user_id() { return 7; }
+function get_transient($key) { return $GLOBALS['reports'][$key] ?? false; }
+function get_option($key, $default=false) { return $GLOBALS['options'][$key] ?? $default; }
+function home_url($path) { return $GLOBALS['base'].$path; }
+function admin_url($path) { return home_url('/wp-admin/'.$path); }
+function esc_url($url) { return $url; }
+function esc_html($text) { return $text; }
+function esc_attr($text) { return $text; }
+function wp_kses($text, $tags) { return $text; }
+function wp_kses_post($text) { return $text; }
+function workspace_status($label) { return $label; }
+function ui_icon($name) { return ''; }
+function ui_icon_elements() { return []; }
+function wp_nonce_field($name) {}
+function number_format_i18n($n) { return (string)$n; }
+function render_sitemap_link($name, $url) { echo $name, ' ', $url; }
+function settings_html() {
+    ob_start();
+    LocalSearchSEO\render_sitemap_inspection();
+    return ob_get_clean();
+}
+$server = new class {
+    public $index, $registry, $counts=0;
+    function __construct() { $this->index=$this->registry=$this; }
+    function get_index_url() { return home_url('/wp-sitemap.xml'); }
+    function sitemaps_enabled() { return true; }
+    function get_provider($type) { return $this; }
+    function get_object_subtypes() { return ['post'=>true,'page'=>true]; }
+    function get_max_num_pages($type) { ++$this->counts; return $type==='post'?3:0; }
+    function get_sitemap_url($type, $page) { return home_url("/wp-sitemap-$type-$page.xml"); }
+};
+$before=count($GLOBALS['http']);
+$html=settings_html();
+$tests['settings_only_reads_core_index'] = $server->counts===0 && strpos($html,$server->get_index_url())!==false;
+$links=LocalSearchSEO\sitemap_links();
+$reports['llq_sitemap_7']=['sources'=>LocalSearchSEO\sitemap_inspection_sources(),'children'=>$links['children']];
+$html=settings_html();
+$tests['settings_reuses_inspected_types_and_page_count'] = $server->counts===2 && count($links['children'])===1
+    && strpos($html,'wp-sitemap-post-1.xml')!==false && strpos($html,'共 3 页')!==false;
+$options['llq_map_exclusions']=['types'=>['post']];
+$html=settings_html();
+$tests['stale_subtypes_hidden_without_recount'] = $server->counts===2 && strpos($html,'wp-sitemap-post-1.xml')===false && count($GLOBALS['http'])===$before;
+
+// Exercise ID pagination, local cache release and third-party cache isolation.
+function meta_key($key) { return '_test_'.$key; }
+function wp_using_ext_object_cache() { return $GLOBALS['external']; }
+function get_posts($args) {
+    $GLOBALS['queries'][]=$args;
+    return array_slice(range(1,257),($args['paged']-1)*$args['posts_per_page'],$args['posts_per_page']);
+}
+function wp_cache_get_multiple($ids,$group) {
+    $values=[];
+    foreach ($ids as $id) { $values[$id]=$GLOBALS['runtime'][$group][$id] ?? false; }
+    return $values;
+}
+function wp_cache_delete_multiple($ids,$group) {
+    if (wp_using_ext_object_cache()) { throw new RuntimeException('Shared cache eviction'); }
+    foreach ($ids as $id) { unset($GLOBALS['runtime'][$group][$id]); }
+}
+function _prime_post_caches($ids,$terms,$meta) {
+    if ($meta) { throw new RuntimeException('Unexpected meta hydration'); }
+    $GLOBALS['runtime']['posts']+=array_fill_keys($ids,true);
+}
+function update_postmeta_cache($ids) {
+    $GLOBALS['runtime']['post_meta']+=array_fill_keys($ids,true);
+    $GLOBALS['peak']=max($GLOBALS['peak'],count($GLOBALS['runtime']['post_meta']));
+}
+$external=false;
+$peak=0;
+$runtime=['posts'=>[3=>'warm'],'post_meta'=>[2=>'warm']];
+$prior=$runtime;
+$selected=LocalSearchSEO\sitemap_metadata_exclusions('post',['key'=>meta_key('canonical')],static function($id){
+    return isset($GLOBALS['runtime']['posts'][$id],$GLOBALS['runtime']['post_meta'][$id]) && in_array($id,[2,3,251,257],true);
+});
+$tests['bounded_hydration_preserves_existing_cache_and_page_boundary'] = $selected===[2,3,251,257] && $runtime===$prior
+    && $peak<=17 && count($queries)===2 && $queries[0]['fields']==='ids' && !$queries[0]['update_post_meta_cache'];
+$external=true;
+$selected=LocalSearchSEO\sitemap_metadata_exclusions('post',['key'=>meta_key('noindex')],static function($id){return $id===257;});
+$tests['shared_cache_not_evicted_or_primed_with_unneeded_posts'] = $selected===[257] && $runtime['posts']===$prior['posts'] && count($runtime['post_meta'])===257;
 echo json_encode($tests, JSON_PRETTY_PRINT) . PHP_EOL;
 exit(in_array(false, $tests, true) ? 1 : 0);
 }

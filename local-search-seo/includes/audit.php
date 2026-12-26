@@ -97,8 +97,10 @@ function audit_state(): array {
 	) ) );
 	$state['run']    = $state['run_id'];
 	$state['status'] = $state['run'] ? 'running' : ( $state['snapshot'] ? 'complete' : 'idle' );
-	$state['stale'] = $state['snapshot'] && $state['snapshot_rev'] !== $state['settings_rev'];
-	$state['run_stale'] = $state['run'] && $state['scan_rev'] !== $state['settings_rev'];
+	$first = (int) get_option( 'llq_outline_first_run', 0 );
+	$state['old_outline'] = $state['snapshot'] && ( ! $first || $state['snapshot'] < $first );
+	$state['stale'] = $state['old_outline'] || ( $state['snapshot'] && $state['snapshot_rev'] !== $state['settings_rev'] );
+	$state['run_stale'] = $state['run'] && ( ! $first || $state['run'] < $first || $state['scan_rev'] !== $state['settings_rev'] );
 	return $state;
 }
 
@@ -223,6 +225,8 @@ function audit_start() {
 			return false;
 		}
 		$run     = $state['snapshot'] + 1;
+		// Record the first scan started with the expanded outline rules. Never rescan on activation.
+		if ( ! get_option( 'llq_outline_first_run' ) ) { update_option( 'llq_outline_first_run', $run, false ); }
 		if ( false === $wpdb->delete( $wpdb->prefix . 'local_search_seo_audit_rows', array( 'run_id' => $run ) ) ) {
 			return false;
 		}
@@ -246,6 +250,42 @@ function audit_start() {
 	} );
 }
 
+/**
+ * WordPress primes all metadata for each ID, including unrelated builder documents.
+ * Estimate raw bytes in SQL first, then take a prefix without skipping large posts.
+ */
+function audit_fit_batch( array $ids ) {
+	global $wpdb;
+	if ( ! $ids ) { return array(); }
+	$list = implode( ',', array_map( 'absint', $ids ) );
+	$sizes = $wpdb->get_results(
+		"SELECT p.ID, LENGTH(p.post_content) + LENGTH(p.post_excerpt) + COALESCE(SUM(LENGTH(m.meta_value)),0) + COUNT(m.meta_id)*256 AS bytes
+		 FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID
+		 WHERE p.ID IN ($list) GROUP BY p.ID", OBJECT_K
+	);
+	if ( ! is_array( $sizes ) || $wpdb->last_error ) { return audit_db_error(); }
+	$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+	$free = $limit > 0 ? max( 0, $limit - memory_get_usage( true ) ) : PHP_INT_MAX;
+	return audit_batch_prefix( $ids, $sizes, $free );
+}
+
+function audit_batch_prefix( array $ids, array $sizes, int $free ) {
+	$budget = min( 8 * MB_IN_BYTES, max( 0, intdiv( $free - 4 * MB_IN_BYTES, 3 ) ) );
+	$take = array();
+	foreach ( $ids as $id ) {
+		$cost = (int) ( $sizes[$id]->bytes ?? 0 ) + 16384;
+		if ( $cost > $budget ) {
+			if ( $take ) { break; }
+			if ( 2 * $cost + 4 * MB_IN_BYTES > $free ) {
+				return new \WP_Error( 'audit_memory', sprintf( '当前请求剩余内存不足以检查内容 #%d，已保留进度。请检查该页正文和构造器数据大小或服务器内存上限，再继续检查。', $id ) );
+			}
+		}
+		$take[] = $id;
+		$budget -= $cost;
+	}
+	return $take;
+}
+
 function audit_step() {
 	if ( ! audit_initialized() ) {
 		return audit_state();
@@ -254,15 +294,13 @@ function audit_step() {
 		global $wpdb;
 		if ( $state['pending'] ) {
 			// 手动扫描和无脚本逐批提交也能处理其间发生的文章变更。
-			if ( false === audit_drain_queue( $state ) ) {
-				return false;
-			}
-			$state = audit_state();
+			// Do not process both the pending queue and a scan batch under one lock.
+			return audit_drain_queue( $state );
 		}
 		if ( ! $state['run'] ) {
 			return true;
 		}
-		$size  = 50;
+		$size  = 25;
 		$types = audit_content_types() ?: array( '' );
 		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 		$ids   = $wpdb->get_col( $wpdb->prepare(
@@ -272,10 +310,13 @@ function audit_step() {
 		if ( $wpdb->last_error ) {
 			return false;
 		}
-		$more = count( $ids ) > $size;
-		$ids  = array_slice( $ids, 0, $size );
+		$count = count( $ids );
+		$ids = audit_fit_batch( array_slice( $ids, 0, $size ) );
+		if ( is_wp_error( $ids ) ) { return $ids; }
+		$until = microtime( true ) + 0.8;
+		$done = array();
 		if ( $ids ) {
-			_prime_post_caches( $ids, false, true );
+			_prime_post_caches( $ids, false, false );
 		}
 		$table = $wpdb->prefix . 'local_search_seo_audit_rows';
 		foreach ( $ids as $id ) {
@@ -286,10 +327,13 @@ function audit_step() {
 			if ( false === $stored ) {
 				return false;
 			}
+			$done[] = $id;
+			if ( microtime( true ) >= $until ) { break; }
 		}
+		$more = count( $done ) < $count;
 		$next = array(
-			'cursor_id' => $ids ? (int) end( $ids ) : $state['upper_id'],
-			'processed' => $state['processed'] + count( $ids ),
+			'cursor_id' => $done ? (int) end( $done ) : $state['upper_id'],
+			'processed' => $state['processed'] + count( $done ),
 			'updated'   => time(),
 		);
 		if ( ! $more && ! $state['pending'] ) {
@@ -311,7 +355,8 @@ function audit_recheck( int $id ) {
 		return new \WP_Error( 'audit_no_report', '请先运行一次全站检查，然后复查页面。' );
 	}
 	return audit_transaction( static function ( $state ) use ( $id ) {
-		return audit_refresh_pages( $state, array( $id ) );
+		$ids = audit_fit_batch( array( $id ) );
+		return is_wp_error( $ids ) ? $ids : audit_refresh_pages( $state, $ids );
 	} );
 }
 
@@ -333,20 +378,33 @@ function audit_queue_page( int $id ) {
 /** 仅在独立的后台页面请求或“继续检查”操作中消费一批。 */
 function audit_apply_pending() {
 	$state = audit_state();
-	return $state['pending'] ? audit_transaction( __NAMESPACE__ . '\\audit_drain_queue' ) : $state;
+	if ( ! $state['pending'] ) { return $state; }
+	// Opening an editor should not wait for unrelated imports or trigger a scan.
+	if ( in_array( current_filter(), array( 'load-post.php', 'load-post-new.php' ), true ) ) {
+		$id = isset( $_GET['post'] ) && is_string( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		if ( ! $id || ! current_user_can( 'edit_post', $id ) ) { return $state; }
+		return audit_transaction( static function ( $locked ) use ( $id ) {
+			return audit_drain_queue( $locked, $id );
+		} );
+	}
+	return audit_transaction( __NAMESPACE__ . '\\audit_drain_queue' );
 }
 
-function audit_drain_queue( array $state ) {
+function audit_drain_queue( array $state, int $only = 0 ) {
 	global $wpdb;
 	$table = $wpdb->prefix . 'local_search_seo_audit_rows';
-	$batch = $wpdb->get_results( "SELECT post_id, title_key FROM {$table} WHERE run_id = 0 ORDER BY post_id LIMIT 50", ARRAY_A );
+	$target = $only ? $wpdb->prepare( ' AND post_id = %d', $only ) : '';
+	$batch = $wpdb->get_results( "SELECT post_id, title_key FROM {$table} WHERE run_id = 0{$target} ORDER BY post_id LIMIT 8", ARRAY_A );
 	if ( $wpdb->last_error ) {
 		return false;
 	}
 	if ( ! $batch ) {
 		return true;
 	}
-	if ( false === audit_refresh_pages( $state, array_map( 'intval', array_column( $batch, 'post_id' ) ) ) ) {
+	$ids = audit_fit_batch( array_map( 'intval', array_column( $batch, 'post_id' ) ) );
+	if ( is_wp_error( $ids ) ) { return $ids; }
+	$batch = array_slice( $batch, 0, count( $ids ) );
+	if ( false === audit_refresh_pages( $state, $ids ) ) {
 		return false;
 	}
 	foreach ( $batch as $marker ) {
@@ -369,7 +427,7 @@ function audit_refresh_pages( array $state, array $ids ) {
 		return true;
 	}
 	$table = $wpdb->prefix . 'local_search_seo_audit_rows';
-	_prime_post_caches( array_filter( $ids ), false, true );
+	_prime_post_caches( array_filter( $ids ), false, false );
 	foreach ( $ids as $id ) {
 		$row   = audit_page_record( $id );
 		foreach ( $runs as $run ) {
@@ -489,18 +547,16 @@ function audit_results( bool $include_passed = false, bool $tasks_only = false )
 /** 列表仅查询当前页。标题同组成员只用于判断是否存在不同网址。 */
 function audit_format_results( array $matches, bool $include_passed, ?array $title_peers = null ): array {
 	$results = array();
-	$matches = array_filter( $matches, static function ( $row ) {
-		return ! is_layout_type( $row['content_type'] );
-	} );
 	$title_urls = array();
 	foreach ( $title_peers ?? $matches as $row ) {
-		if ( ! $row['duplicate_key'] ) { continue; }
-		if ( null !== $title_peers && ( is_layout_type( $row['content_type'] ) || count( $title_urls[$row['duplicate_key']] ?? array() ) >= 2 ) ) { continue; }
+		if ( ! $row['duplicate_key'] || is_layout_type( $row['content_type'] ) ) { continue; }
+		if ( null !== $title_peers && count( $title_urls[$row['duplicate_key']] ?? array() ) >= 2 ) { continue; }
 		$url = $row['post_id'] ? get_permalink( (int) $row['post_id'] ) : home_url( '/' );
 		$key = seo_title_url_key( (string) $url );
 		if ( '' !== $key ) { $title_urls[$row['duplicate_key']][$key] = true; }
 	}
 	foreach ( $matches as $row ) {
+		if ( is_layout_type( $row['content_type'] ) ) { continue; }
 		$distinct = count( $title_urls[$row['duplicate_key'] ?? ''] ?? array() );
 		$issues = audit_issue_codes( $distinct > 1, (bool) $row['missing'], '' !== $row['conflict'], (int) $row['findings'], ! empty( $row['shared_desc'] ) );
 		if ( $row['body_group'] ) { $issues[] = 'same_body'; }

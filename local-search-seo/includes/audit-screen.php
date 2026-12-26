@@ -9,6 +9,7 @@ require_once __DIR__ . '/site-links.php';
 require_once __DIR__ . '/site-links-screen.php';
 
 function register_audit_screen() {
+	add_action( 'wp_ajax_llq_audit_sample', __NAMESPACE__ . '\audit_sample_ajax' );
 	add_action( 'admin_post_llq_map_exclusions', __NAMESPACE__ . '\save_map_exclusions' );
 	add_action( 'wp_ajax_llq_link_health', __NAMESPACE__ . '\\link_health_submit' );
 	add_action( 'admin_post_llq_link_health', __NAMESPACE__ . '\\link_health_submit' );
@@ -29,6 +30,8 @@ function audit_screen_value( array $input, string $name ): string {
 
 function audit_view_args( array $input ): array {
 	$args  = array();
+	$segment = absint( audit_screen_value( $input, 'audit_segment' ) );
+	if ( $segment ) { $args['audit_segment'] = $segment; }
 	$issue = audit_screen_value( $input, 'audit_issue' );
 	$kind = audit_screen_value( $input, 'audit_kind' );
 	$search = sanitize_text_field( audit_screen_value( $input, 'audit_q' ) );
@@ -126,7 +129,7 @@ function audit_handle_form() {
 			$result = audit_step();
 		}
 		if ( ! is_wp_error( $result ) && 'complete' === $result['status'] && $ran_step ) {
-			audit_sample_completed( $result );
+			$args['sample_token'] = audit_queue_samples( $result );
 		}
 		if ( ! is_wp_error( $result ) && 'running' === $result['status'] ) {
 			$args['run'] = (int) $result['run'];
@@ -151,7 +154,7 @@ function audit_handle_ajax() {
 	$run   = absint( audit_screen_value( $_POST, 'run' ) );
 	if ( $run && $run === $state['run'] ) {
 		$state = audit_step();
-		if ( ! is_wp_error( $state ) && 'complete' === $state['status'] ) { audit_sample_completed( $state ); }
+		if ( ! is_wp_error( $state ) && 'complete' === $state['status'] ) { $state['sample_token'] = audit_queue_samples( $state ); }
 	}
 	if ( is_wp_error( $state ) ) {
 		wp_send_json_error( array( 'message' => $state->get_error_message() ), 500 );
@@ -291,6 +294,40 @@ function audit_public_review_url( array $row, string $url ): string {
 	return $url ? inspection_url( array( 'target' => $url ) ) : inspection_url();
 }
 
+// Full reports materialize several copies during filtering. Bound memory on larger sites.
+function audit_segment_count( array $state ): int {
+	global $wpdb;
+	if ( ! $state['snapshot'] ) { return 0; }
+	$total = (int) $wpdb->get_var( $wpdb->prepare(
+		"SELECT COUNT(*) FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d", $state['snapshot']
+	) );
+	$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+	$room = $limit > 0 ? $limit - memory_get_usage( true ) : PHP_INT_MAX;
+	$threshold = min( 30000, max( 500, intdiv( $room - 6 * MB_IN_BYTES, 8192 ) ) );
+	return $total > $threshold ? (int) ceil( $total / 500 ) : 0;
+}
+
+function audit_segment_rows( array $state, int $segment, string $item ) {
+	global $wpdb;
+	$ids = ctype_digit( $item ) ? array( (int) $item ) : $wpdb->get_col( $wpdb->prepare(
+		"SELECT post_id FROM {$wpdb->prefix}local_search_seo_audit_rows WHERE run_id=%d ORDER BY post_id LIMIT 500 OFFSET %d",
+		$state['snapshot'], ( $segment - 1 ) * 500
+	) );
+	if ( $wpdb->last_error ) { return audit_db_error(); }
+	// item_status_rows compares each ID with the complete site index.
+	$state['stale'] = false;
+	$rows = item_status_rows( $ids, $state );
+	if ( is_wp_error( $rows ) ) { return $rows; }
+	// Preserve non-post evidence (archives, redirects) on its own detail view or the first segment.
+	if ( 1 === $segment || ( '' !== $item && ! ctype_digit( $item ) ) ) {
+		$extras = array_filter( output_recent_report(), static function ( $sample ) {
+			return ! inspection_report_has_content( $sample ) || empty( $sample['standard'] );
+		} );
+		$rows += audit_screen_rows( array(), $extras, $state, array() );
+	}
+	return $rows;
+}
+
 function render_audit_screen() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	if ( in_array( get_option( 'local_search_seo_audit_schema' ), array( '1', '2' ), true ) ) {
@@ -314,21 +351,38 @@ function render_audit_screen() {
 		render_tasks( array(), '请先完成网站检查或处理待复查的内容，再查看任务。' );
 		return;
 	}
-	$report = audit_results( true, $tracking );
+	$args = audit_view_args( $_GET );
+	$item = audit_screen_value( $_GET, 'audit_item' );
+	$segments = audit_segment_count( $state );
+	if ( $segments && $tracking ) {
+		render_tasks( array(), '为控制内存，本次报告按段显示，不生成不完整的全站趋势。' );
+		return;
+	}
+	if ( $segments ) { $args['audit_segment'] = min( $segments, max( 1, $args['audit_segment'] ?? 1 ) ); }
+	else { unset( $args['audit_segment'] ); }
+	$report = $segments ? audit_segment_rows( $state, $args['audit_segment'], $item ) : audit_results( true, $tracking );
 	$error = is_wp_error( $report );
-	$summary = $error ? array() : audit_review_snapshot( $report, $state );
+	$summary = $error || $segments ? array() : audit_review_snapshot( $report, $state );
 	if ( $tracking ) {
 		render_tasks( $summary, $error ? '读取检查结果失败，请返回网站检查重试。' : ( count( $report ) > TASK_REPORT_LIMIT ? '超过三万页的报告暂不保存趋势。' : '趋势缓存写入失败，请核对缓存容量后重试。' ) );
 		return;
 	}
-	$rows = $error ? array() : audit_screen_rows( $report, public_audit_samples( output_recent_report() ), $state );
-	$args = audit_view_args( $_GET );
-	$item = audit_screen_value( $_GET, 'audit_item' );
+	$rows = $error ? array() : ( $segments ? $report : audit_screen_rows( $report, public_audit_samples( output_recent_report() ), $state ) );
+	$report_size = $error ? 0 : count( $report );
+	unset( $report );
+	if ( $segments && $state['stale'] ) {
+		foreach ( $rows as &$old ) {
+			$old['status'] = 'unknown';
+			$old['basic'] = $old['quality'] = $old['public_label'] = '待重查';
+			$old['note'] = '规则或设置已变化，请重新检查。';
+		}
+		unset( $old );
+	}
 	$mode = $args['audit_issue'] ?? '';
 	$ready = ! $error && relation_ready( $state );
 	$analysis_notice = '';
 	$records = $ready ? public_link_history( true ) : array();
-	$groups = $ready ? relation_groups( $state['snapshot'], $records ) : array();
+	$groups = $ready ? relation_groups( $state['snapshot'], $records, $segments ? array_keys( $rows ) : array() ) : array();
 	if ( $ready && isset( relation_labels()[$mode] ) ) {
 		$matches = $groups[$mode];
 		if ( is_wp_error( $matches ) ) {
@@ -382,13 +436,25 @@ function render_audit_screen() {
 			<?php endif; ?>
 			<?php $layouts = array_filter( managed_post_types(), __NAMESPACE__ . '\is_layout_type' ); ?>
 			<?php render_coverage_link(); ?>
+			<?php if ( $segments ) :
+				$segment = $args['audit_segment'];
+				$base = $args;
+				unset( $base['audit_p'] );
+				?>
+				<p class="description">为控制内存，每段最多 500 条。进度为全站进度，状态统计、搜索和筛选仅针对本段，重复项仍与全站比较。</p>
+				<p><?php if ( $segment > 1 ) : ?><a class="button" href="<?php echo esc_url( audit_screen_url( array( 'audit_segment' => $segment - 1 ) + $base ) ); ?>">上一段</a><?php endif; ?>
+					<?php echo esc_html( sprintf( '第 %d / %d 段', $segment, $segments ) ); ?>
+					<?php if ( $segment < $segments ) : ?><a class="button" href="<?php echo esc_url( audit_screen_url( array( 'audit_segment' => $segment + 1 ) + $base ) ); ?>">下一段</a><?php endif; ?>
+				</p>
+			<?php endif; ?>
 			<details class="llq-audit-rules"><summary>检查范围与计数说明</summary><p>基础进度统计已发布的文章、页面和公开内容类型。分类、标签与类型目录请使用公开网址检查。基础待办按命中问题的页面计。近似正文、正文入链与个人公开采样分别统计，可能重叠，请勿相加。未发现正文入链不等于没有导航或目录入口。</p>
 					<?php if ( $layouts ) : ?><p>模板不计入普通页面待办。已排除 <?php echo esc_html( implode( '、', $layouts ) ); ?>。范围变更后请重新检查全站。</p><?php endif; ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ); ?>">调整内容类型与检查范围</a>
 			</details>
 			<?php if ( $state['run'] || $state['snapshot'] || $rows ) { render_audit_progress( $state, $rows, $error ); } ?>
-			<?php if ( ! $error ) { render_audit_changes( $summary, count( $report ) ); } ?>
-			<p class="description">完成页数只表示站内检查进度。每轮完成后自动抽查最多 3 页，未抽查的页面不代表公开输出正确。“已读取”表示可以检查实际标签。没有回源证据时，暂不确认修改已生效。更多页面请用<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
+			<?php if ( ! $error && ! $state['stale'] ) { render_outline_counts( $rows, $args ); } ?>
+			<?php if ( ! $error && ! $segments ) { render_audit_changes( $summary, $report_size ); } ?>
+			<p class="description">完成页数只表示站内检查进度。每轮完成后由浏览器逐页抽查最多 3 页，离开报告可停止后续抽查，未抽查的页面不代表公开输出正确。“已读取”表示可以检查实际标签。没有回源证据时，暂不确认修改已生效。更多页面请用<a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>。</p>
 			<?php render_relation_tools( $mode, $groups, $records ); ?>
 			<?php if ( ! $ready && isset( relation_labels()[$mode] ) ) : ?><p>完成全站检查后可分析正文。</p><?php endif; ?>
 			<?php if ( $error ) : ?>
@@ -406,12 +472,28 @@ function render_audit_screen() {
 				</div>
 			<?php endif; ?>
 			<details class="llq-audit-rules"><summary><?php echo esc_html( sprintf( '查看 %d 项检查规则与范围', count( audit_rule_labels() ) ) ); ?></summary>
-				<p>标题与摘要写法、标题层级、多个 H1 和目标词仅供参考，不计入站内待办。公开问题来自手动复检，保留当前管理员近一小时内最多 24 页的摘要。过期不代表已解决。</p>
+				<p>标题与摘要写法、标题层级、多个 H1 和目标词仅供参考，不计入站内待办。模板和构造器生成的标题请在公开网址检查中查看。公开问题的详情过期不代表已解决。</p>
 				<ul><?php foreach ( audit_rule_labels() as $rule ) { echo '<li>' . esc_html( $rule ) . '</li>'; } ?></ul>
 			</details>
 		<?php endif; ?>
 	</div>
 	<?php
+}
+
+function render_outline_counts( array $rows, array $args ): void {
+	$totals = array( 'headings' => 0, 'many_h1' => 0, 'public_headings' => 0 );
+	foreach ( $rows as $row ) {
+		foreach ( array_intersect( array_keys( $totals ), array_merge( $row['issues'], $row['public_rules'] ?? array() ) ) as $code ) { ++$totals[$code]; }
+	}
+	if ( ! array_sum( $totals ) ) { return; }
+	$labels = array( 'headings' => '正文层级', 'many_h1' => '正文多个 H1', 'public_headings' => '公开层级' );
+	echo '<p><strong>标题结构建议</strong>';
+	foreach ( $totals as $code => $count ) {
+		if ( ! $count ) { continue; }
+		$url = audit_screen_url( array( 'audit_issue' => $code ) + array_intersect_key( $args, array( 'audit_segment' => true ) ) );
+		echo '　<a href="' . esc_url( $url ) . '">' . esc_html( $labels[$code] . ' · ' . $count . ' 页' ) . '</a>';
+	}
+	echo '</p>';
 }
 
 function render_audit_controls( array $state, array $args ): void {
@@ -421,6 +503,9 @@ function render_audit_controls( array $state, array $args ): void {
 	?>
 	<div id="llq-audit-controls" data-auto="<?php echo $auto ? '1' : '0'; ?>" data-run="<?php echo esc_attr( $state['run'] ); ?>" data-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-report="<?php echo esc_url( audit_screen_url( $args ) ); ?>">
 		<?php audit_scan_button( $state ); ?>
+		<?php if ( ! $running && audit_screen_value( $_GET, 'sample_token' ) ) : ?>
+			<span role="status" class="llq-audit-meta" data-sample-token="<?php echo esc_attr( audit_screen_value( $_GET, 'sample_token' ) ); ?>">站内检查已完成。公开抽查需启用浏览器脚本。</span>
+		<?php endif; ?>
 		<?php if ( $running ) : ?><button type="button" class="button" id="llq-audit-pause" hidden>暂停检查</button><?php endif; ?>
 	</div>
 	<?php
@@ -522,7 +607,7 @@ function render_audit_results( array $rows, array $args ): void {
 	</div>
 	<form method="get" class="llq-audit-toolbar" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
 		<input type="hidden" name="page" value="local-search-seo-audit">
-		<?php foreach ( array( 'audit_group', 'audit_desc_group', 'audit_size' ) as $key ) : ?>
+		<?php foreach ( array( 'audit_group', 'audit_desc_group', 'audit_size', 'audit_segment' ) as $key ) : ?>
 			<?php if ( isset( $args[$key] ) ) : ?><input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $args[$key] ); ?>"><?php endif; ?>
 		<?php endforeach; ?>
 		<?php
@@ -621,7 +706,9 @@ function render_audit_row( array $row, string $key, array $args ): void {
 	$edit = $id ? get_edit_post_link( $id, 'raw' ) : ( 0 === $id ? admin_url( 'admin.php?page=local-search-seo-settings#llq-home-search' ) : '' );
 	$detail = audit_screen_url( $args + array( 'audit_item' => $key ) );
 	$codes = audit_task_codes( $row['issues'] );
-	$rules = array_intersect_key( audit_rule_labels(), array_flip( $codes ?: $row['issues'] ) );
+	$outline = array_intersect( array( 'headings', 'many_h1' ), $row['issues'] );
+	$labels = audit_rule_labels();
+	$rules = array_intersect_key( $labels, array_flip( $outline ) ) + array_intersect_key( $labels, array_flip( $codes ?: $row['issues'] ) );
 	$is_selectable = $id && bulk_eligible( $id );
 	?>
 	<tr>
@@ -747,9 +834,12 @@ function audit_current_body_evidence( $post ): array {
 	}
 	$previous = 0;
 	$jumps = array();
+	$seen_h1 = false;
 	foreach ( $headings as $index => $heading ) {
 		$level = (int) substr( $heading, 1 );
-		if ( $previous && $level > $previous + 1 ) { $jumps[] = '正文第 ' . ( $index + 1 ) . ' 个标题 · H' . $previous . ' → ' . $heading; }
+		$gap = heading_gap_label( $previous, $level );
+		if ( '' !== $gap && ( 1 !== $level || ! $seen_h1 ) ) { $jumps[] = '正文第 ' . ( $index + 1 ) . ' 个标题 · ' . $gap; }
+		if ( 1 === $level ) { $seen_h1 = true; }
 		if ( count( $jumps ) >= 4 ) { break; }
 		$previous = $level;
 	}
