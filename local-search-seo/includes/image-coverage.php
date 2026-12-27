@@ -187,8 +187,12 @@ function image_coverage_enrich( array &$rows ): array {
 	$report = (array) get_transient( 'llq_sitemap_' . get_current_user_id() );
 	$valid = ( $report['time'] ?? 0 ) > time() - HOUR_IN_SECONDS && ( $report['scope'] ?? array() ) === get_option( 'llq_map_exclusions', array() );
 	$digest = $valid ? (array) ( $report['image_map'] ?? array() ) : array();
-	if ( ! image_map_enabled() ) { unset( $digest['complete'] ); }
+	$enabled = image_map_enabled();
+	if ( ! $enabled ) { unset( $digest['complete'] ); }
+	$config = (array) get_option( 'llq_image_map', array() );
+	$mode = $enabled ? 'local' : ( empty( $config['enabled'] ) ? 'off' : 'paused' );
 	$summary = array( 'listed' => 0, 'missing' => 0, 'excluded' => 0, 'unknown' => 0, 'time' => $digest ? $report['time'] : 0 );
+	$summary += array( 'mode' => $mode, 'other_evidence' => ! empty( $digest['listed'] ), 'skipped' => 0 );
 	$summary += array( 'tested' => 0, 'matched' => 0, 'gallery' => 0, 'unnamed' => 0 );
 	foreach ( coverage_finals( $rows ) as $offset ) {
 		$row = $rows[$offset];
@@ -196,6 +200,12 @@ function image_coverage_enrich( array &$rows ): array {
 		$summary['unnamed'] += $row['images']['unnamed_controls'] ?? 0;
 		if ( empty( $row['images']['content_images'] ) || empty( $row['images']['eligibility'] ) || $row['url'] !== $row['final'] ) { continue; }
 		$result = image_coverage_result( $row, $digest );
+		if ( ! $enabled && 'unknown' === $result['state'] && empty( $digest['listed'][image_page_key( $row['final'] )] ) ) {
+			// Don't count an unused feature as an error. Third party hits remain visible.
+			++$summary['skipped'];
+			unset( $rows[$offset]['image_map'] );
+			continue;
+		}
 		$rows[$offset]['image_map'] = $result;
 		++$summary[$result['state']];
 		$summary['tested'] += $result['tested'] ?? 0;
@@ -211,8 +221,26 @@ function render_image_coverage_summary( array $summary ): void {
 	if ( $summary['gallery'] || $summary['unnamed'] ) {
 		echo '<p>' . esc_html( sprintf( '已命名图库操作中的空 Alt %d 处 · 操作名称待核对 %d 处', $summary['gallery'], $summary['unnamed'] ) ) . '</p>';
 	}
+	$local = 'local' === ( $summary['mode'] ?? 'local' );
+	if ( ! $local ) {
+		$message = 'off' === $summary['mode'] ? '本站图片地图未启用' : '本站图片地图已暂停，请核对地图分工和站点可见性';
+		if ( ! empty( $summary['other_evidence'] ) ) {
+			$message .= '。仅展示已采样的 XML 证据，未匹配的网址不判缺失';
+		} else {
+			$message .= '。本轮不计算图片覆盖率，正文图片检查仍可用';
+		}
+		echo '<p>' . esc_html( $message ) . '。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-sitemap-status' ) ) . '">查看地图设置</a></p>';
+		if ( empty( $summary['other_evidence'] ) ) { return; }
+	}
 	if ( ! $total ) { return; }
-	$rate = null === $summary['percent'] ? '暂无法计算' : $summary['percent'] . '%';
+	if ( ! $local || null === $summary['percent'] ) {
+		$line = sprintf( '已匹配 %d 页 · 已排除 %d 页 · 时效或范围待核对 %d 页', $summary['listed'], $summary['excluded'], $summary['unknown'] );
+		echo '<p>' . esc_html( $line ) . '。';
+		if ( $local ) { echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-sitemap-status' ) ) . '">重新抽查图片子地图</a>'; }
+		echo '</p>';
+		return;
+	}
+	$rate = $summary['percent'] . '%';
 	echo '<details class="llq-coverage-help"><summary>' . esc_html( sprintf( '图片地图 · 样本页面覆盖率 %s（%d / %d 页） · 实测未列 %d · 已排除 %d · 未确认 %d',
 		$rate, $summary['listed'], $summary['listed'] + $summary['missing'], $summary['missing'], $summary['excluded'], $summary['unknown'] ) ) . '</summary>';
 	echo '<p>仅对照本轮含图片的内容页，按网址去重。分母为 XML 已列出和完整子地图实测未列的页面，不含排除或未确认项。不能据此判断搜索引擎收录。</p>';

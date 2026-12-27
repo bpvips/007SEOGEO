@@ -2,9 +2,11 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.12.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.12.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
-## Request and cache behavior in 1.12.0
+## Request and cache behavior in 1.12.1
+
+Repeated inspections store bounded, site- and user-specific field digests for up to one hour. Archive previews expire after 15 minutes. They require direct same-site responses and signed fresh rendering evidence. If a proxy removes request headers, verify its configuration before retrying. Do not weaken transport checks.
 
 Mobile comparison is optional. It records sample differences and response details. It only requests your own site. Image maps refresh in small scheduled steps or on map requests. A cold image map may temporarily return HTTP 503. Retry after the indicated interval. Deactivation removes scheduled image refreshes.
 

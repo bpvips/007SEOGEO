@@ -2,17 +2,23 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.12.0. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers 1.12.1. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
-## Reviewing a public response in 1.12.0
+## Reviewing a public response in 1.12.1
 
 Open **公开页面复检**. Check the canonical declaration in HTML and any HTTP Link header separately. Expand crawler instructions to distinguish a global restriction from rules scoped to Googlebot, Baiduspider, Bingbot or Slurp. Use the robots.txt and sitemap option for path evidence. Search engine indexing still requires separate verification.
 
 Select **对比手机与桌面 HTML** to compare server responses, up to one extra anonymous same-site request per page. A redirect, timeout or unclear freshness prevents a verified comparison. Inspect real devices separately. Check **内容核对** in the public URL scan for possible soft 404s, template issues and navigation that depends on interaction. Verify before editing.
 
 Inspect lastmod dates in the sitemap details and nested JSON-LD in the structured data panel. Distinguish inquiry-only pages from purchasable products. Large image catalogs may need several WordPress scheduled runs or map requests before a complete snapshot is available. Recheck after a temporary 503.
+
+## Paginated archives
+
+Open **系统设置 → 公开输出 → 类型目录、分类与标签分页**. Paste the actual second page of a public type or term archive. Enter the real number of pages (2–100). Use this only for one primary listing with unique page content. Leave the tab open for the serial check. The first page must declare itself as canonical. Later pages must have no existing canonical, no indexing block and a verified rendering receipt.
+
+Within 15 minutes confirm the archive, page range and any narrowly scoped handoff. Other ownership settings remain unchanged. Page two is checked again. Review the first, second, last and filtered pages after clearing relevant caches. Use **恢复默认** on the specific rule to undo. Repeated identical public samples do not establish cache freshness. The mobile comparison is in **核对结果 → 正文、图片与设备对照**.
 
 ## Catalogs, images and sharing
 

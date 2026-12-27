@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/archive-pagination.php';
+
 function inspection_context( string $kind, string $label, ?int $object_id = null, ?int $content_id = null, string $key = '' ): array {
 	return compact( 'kind', 'label', 'object_id', 'content_id', 'key' );
 }
@@ -68,6 +70,9 @@ function inspection_context_for_url( string $url ): array {
 	if ( ( $paging[2] ?? 1 ) > 1 && ! in_array( $paging[1], array( '/', 'page', 'paged' ), true ) ) {
 		$base = explode( '?', $url, 2 )[0];
 		$main = inspection_context_for_url( $base );
+		if ( 'unknown' === $main['kind'] && archive_listing_path_key( $base ) !== $base ) {
+			$main = inspection_context_for_url( archive_listing_path_key( $base ) );
+		}
 		$id = (int) ( $main['content_id'] ?? 0 );
 		$listing = $id ? listing_for_url( $id, $url ) : array();
 		if ( $listing ) {
@@ -76,6 +81,17 @@ function inspection_context_for_url( string $url ): array {
 			$main['listing'] = $listing;
 			$main['key'] .= ':page:' . $listing['number'];
 			return $main;
+		}
+		if ( ! $id && ( ! empty( $main['taxonomy'] ) || 'post_type_archive' === $main['kind'] ) ) {
+			$target = archive_listing_target( $main );
+			if ( $target && archive_listing_path_key( $target['base'] ) === archive_listing_path_key( $base ) ) {
+				$main['archive_key'] = $target['key'];
+				$main['paged'] = $paging[2];
+				$main['label'] .= ' · 目录第 ' . $paging[2] . ' 页';
+				$main['key'] .= ':page:' . $paging[2];
+				$main['archive_listing'] = archive_listing_for_url( $target, $url );
+				return $main;
+			}
 		}
 		return inspection_context( 'unknown', '目录分页 · 未确认主列表' ) + array( 'paged' => $paging[2] );
 	}

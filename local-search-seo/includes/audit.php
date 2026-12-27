@@ -297,7 +297,7 @@ function audit_fit_batch( array $ids ) {
 	if ( ! $ids ) { return array(); }
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 逐批估算当前正文与元数据字节，不能先把大对象读进缓存。
 	$sizes = $wpdb->get_results( $wpdb->prepare(
-		"SELECT p.ID, LENGTH(p.post_content) + LENGTH(p.post_excerpt) + COALESCE(SUM(LENGTH(m.meta_value)),0) + COUNT(m.meta_id)*256 AS bytes
+		"SELECT p.ID, 2 * LENGTH(p.post_content) + LENGTH(p.post_title) + LENGTH(p.post_excerpt) + COALESCE(SUM(LENGTH(m.meta_value)),0) + COUNT(m.meta_id)*256 AS bytes
 		 FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON m.post_id=p.ID
 		 WHERE p.ID IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ") GROUP BY p.ID", $ids
 	), OBJECT_K
@@ -305,18 +305,28 @@ function audit_fit_batch( array $ids ) {
 	if ( ! is_array( $sizes ) || $wpdb->last_error ) { return audit_db_error(); }
 	$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
 	$free = $limit > 0 ? max( 0, $limit - memory_get_usage( true ) ) : PHP_INT_MAX;
-	return audit_batch_prefix( $ids, $sizes, $free );
+	return audit_batch_prefix( $ids, $sizes, $free, $limit );
 }
 
-function audit_batch_prefix( array $ids, array $sizes, int $free ) {
-	$budget = min( 8 * MB_IN_BYTES, max( 0, intdiv( $free - 4 * MB_IN_BYTES, 3 ) ) );
+function audit_batch_prefix( array $ids, array $sizes, int $free, int $limit = 0 ) {
+	// Leave at least 2 MiB for the transaction, filters and response. Do not
+	// reserve the whole remaining heap on installations with 4 MiB left.
+	$reserve = min( 4 * MB_IN_BYTES, max( 2 * MB_IN_BYTES, intdiv( $free, 2 ) ) );
+	$room = max( 0, $free - $reserve );
+	$budget = min( 8 * MB_IN_BYTES, intdiv( $room, 3 ) );
 	$take = array();
 	foreach ( $ids as $id ) {
 		$cost = (int) ( $sizes[$id]->bytes ?? 0 ) + 16384;
 		if ( $cost > $budget ) {
 			if ( $take ) { break; }
-			if ( 2 * $cost + 4 * MB_IN_BYTES > $free ) {
-				return new \WP_Error( 'audit_memory', sprintf( '当前请求剩余内存不足以检查内容 #%d，已保留进度。请检查该页正文和构造器数据大小或服务器内存上限，再继续检查。', $id ) );
+			// Large posts previously allowed to run alone keep that option when
+			// there is ample room. Tight requests always require the full margin.
+			if ( $free < 8 * MB_IN_BYTES || $cost > intdiv( $room, 2 ) ) {
+				$memory = $limit > 0 ? sprintf( 'PHP 上限 %.1f MiB，', $limit / MB_IN_BYTES ) : '';
+				return new \WP_Error( 'audit_memory', sprintf(
+					'可用内存不足，已暂停在内容 #%1$d，保留进度和原报告。%2$s本次剩余 %3$.1f MiB。请先检查正文和构造器资料大小或联系主机管理员，再手动继续。',
+					$id, $memory, $free / MB_IN_BYTES
+				) );
 			}
 		}
 		$take[] = $id;

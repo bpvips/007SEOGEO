@@ -246,7 +246,9 @@ function render_sample_overview( array $items ): void {
 		$label = $name ?: ( $item['context']['label'] ?? ( $has_content ? '首页' : '页面对象待确认' ) );
 		echo '<tr><th scope="row">' . esc_html( $label ) . '<br>';
 		if ( is_string( $url ) && '' !== $url ) { echo '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a><br>'; }
-		echo '<time datetime="' . esc_attr( wp_date( DATE_W3C, $item['time'] ) ) . '">' . esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ) . '</time></th>';
+		echo '<time datetime="' . esc_attr( wp_date( DATE_W3C, $item['time'] ) ) . '">' . esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ) . '</time>';
+		render_public_repeat( $item );
+		echo '</th>';
 		foreach ( array( $seo, $geo ) as list( $status, $notes ) ) {
 			echo '<td>' . wp_kses_post( workspace_status( $status ) );
 			if ( $notes && in_array( $status, array( '优先处理', '待处理', '待核对' ), true ) ) {

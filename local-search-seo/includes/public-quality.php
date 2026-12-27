@@ -74,7 +74,20 @@ function quality_evidence( \DOMXPath $dom, \DOMNode $root, array $fields, string
 		$listing = $context['listing'] ?? array();
 		$id = (int) ( $context['content_id'] ?? 0 );
 		$detail = '检测到参数 ' . $parts[1] . '。尚未确认可用的主列表规则。请核对参数、实际总页数和规范网址分工。';
-		if ( $listing && $id ) {
+		if ( ! empty( $context['archive_key'] ) ) {
+			$archive = $context['archive_listing'] ?? array();
+			$detail = '归档分页 · 参数 ' . $parts[1] . '。';
+			if ( $archive ) {
+				$detail .= '已确认本列表的分页规范网址。';
+				if ( ! listing_suffix( $archive ) ) { $detail .= '沿用原有标题，连续分页可以同名。'; }
+				elseif ( false === strpos( $title, listing_suffix( $archive ) ) ) { $detail .= '预期显示页码，实测未见。请核对缓存和标题分工。'; }
+				else { $detail .= '已见预期页码。'; }
+			} elseif ( ! empty( $fields['canonical'] ) ) {
+				$detail .= '已有规范网址，请核对目标。若有偏差，请到原输出组件调整。';
+			} else {
+				$detail .= '未见规范网址。请用本目录第 2 页的真实地址检查归档规则，不要切换全站分工。';
+			}
+		} elseif ( $listing && $id ) {
 			$detail = '已确认主列表。';
 			if ( ! owns_output( 'title', $id ) ) { $detail .= '本站未负责标题，请核对实际输出组件。'; }
 			elseif ( ! listing_suffix( $listing ) ) { $detail .= '未勾选标题页码，连续分页可共用标题。'; }

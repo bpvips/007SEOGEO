@@ -23,9 +23,9 @@ function review_changes( array $before, array $now ): array {
 /** Only compare local inputs. No HTTP calls or parsing the page on admin reads. */
 function review_input_signature( array $item ): string {
 	// Samples parsed under older robots and evidence rules need a fresh check before reuse.
-	$data = array( '1.12.0', output_seo_providers(), site_profile(), home_options() );
+	$data = array( '1.12.1', output_seo_providers(), site_profile(), home_options() );
 	foreach ( array( 'blogname', 'blogdescription', 'blog_public', 'show_on_front', 'page_on_front', 'page_for_posts',
-		'permalink_structure', 'stylesheet', 'llq_schema_policies', 'llq_output_settings', 'llq_foreign_home', 'llq_geo_brand', 'llq_seo_templates', 'llq_listing_rules', 'llq_home_cards', 'llq_social', 'llq_social_home', 'site_icon', 'llq_index_policy' ) as $key ) {
+		'permalink_structure', 'stylesheet', 'llq_schema_policies', 'llq_output_settings', 'llq_foreign_home', 'llq_geo_brand', 'llq_seo_templates', 'llq_listing_rules', 'llq_archive_listing_rules', 'llq_home_cards', 'llq_social', 'llq_social_home', 'site_icon', 'llq_index_policy' ) as $key ) {
 		$data[$key] = get_option( $key );
 	}
 	$ctx = $item['context'] ?? array();

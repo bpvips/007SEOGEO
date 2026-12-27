@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.12.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.12.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.12.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.12.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.12.0.zip
+python tests/build-release.py 007SEOGEO-1.12.1.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.12.1.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,18 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-121"></a>
+
+## 1.12.1 验证与限制 · Validation and limits
+
+Run python tests/verify.py and php tests/seo197-boundary.php. The verification script now includes archive routing, signed preview fixtures, cancellation, cache-sample isolation, disabled image map states and memory pressure.
+
+- Archive pagination only accepts observed single-key page links on a public post type or term archive. The administrative preview validates the first page and every continuation up to the supplied last page. A fresh rendering receipt is bound to the site, archive, parameter and page. Existing canonical tags, HTTP Link declarations, blocking robots directives, competing pagers, mixed filters, unsupported routes and stale previews stop the operation. A preview is never a published grant.
+- The settings page uses sequential anonymous requests to the same site, with one request on the first page and up to two per continuation. Explicit confirmation rechecks page 2 before and after saving. A failed verification triggers a guarded rollback. Recheck after changing the theme, plugin set, routes or page count. No request is issued by the pagination output hook.
+- WordPress 7.1.4 with PHP 8.3.30 and a page builder completed 352 pages at 64 MiB in the SQLite fixture. A deliberately oversized item triggered a resumable 409. WordPress 6.8.3 with PHP 7.4.33 completed a separate 39-page fixture. These results are fixture-specific.
+- Twenty-five isolated anonymous HTTP checks cover the frontend with fixture approvals. The end-to-end approval and rollback tests use controlled HTTP responses. Private loopback requests stay blocked by the production transport. Public cache observations are separate from permissions and proof of a fresh render.
+- Plugin Check 2.2.0 · All 36 registered stable checks on the directory package in new and update modes returned no findings. The GitHub build retains its updater, which is not allowed in the directory build. The existing inline exceptions are described below. No new PHPCS exemptions in this patch.
 
 <a id="checks-112"></a>
 

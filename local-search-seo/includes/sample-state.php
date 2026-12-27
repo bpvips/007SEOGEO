@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/repeat-evidence.php';
+
 /** Display evidence independently of the original verification gates for writes and history. */
 function public_read_state( array $sample ): string {
 	if ( ! empty( $sample['needs_recheck'] ) ) { return 'stale'; }
@@ -68,6 +70,7 @@ function public_next_step( array $row ): string {
 	}
 	if ( 'retry' === $level ) { return '先用无痕窗口打开网址，确认可访问后重试。'; }
 	if ( 'action' === $level ) { return '先查页面源码和输出分工，确认是否有多个组件同时输出。'; }
+	if ( 'review' === $level && ! empty( $row['review']['archive_gap'] ) ) { return '请核对目录标题与列表卡片的层级，共用模板只需调整一次。'; }
 	if ( 'review' === $level && ! empty( $row['review']['heading'] ) ) {
 		return ! empty( $row['review']['taxonomy'] ) ? '优先核对归档模板中的分类名称。' : '在主题或构造器里核对主标题。';
 	}

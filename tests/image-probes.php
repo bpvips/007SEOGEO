@@ -129,6 +129,15 @@ namespace {
 	$GLOBALS['delegated_provider'] = 'third-party';
 	verify_image_test( 0 === L\image_coverage_enrich( $rows )['missing'], 'delegation cannot prove missing' );
 	$GLOBALS['delegated_provider'] = '';
+	$options['llq_image_map'] = array();
+	$record['image_map'] = array();
+	$unknown_rows = $rows;
+	$off = L\image_coverage_enrich( $unknown_rows );
+	verify_image_test( 'off' === $off['mode'] && !$off['unknown'] && !$off['missing'] && 3 === $off['skipped'] && null === $off['percent'], 'disabled map creates no coverage errors' );
+	$record['image_map'] = L\image_map_digest( array( $source_xml => $third_party ), array() );
+	$elsewhere = L\image_coverage_enrich( $unknown_rows );
+	verify_image_test( $elsewhere['other_evidence'] && 1 === $elsewhere['listed'] && 0 === $elsewhere['missing'], 'external positive evidence survives disabled switch' );
+	$options['llq_image_map'] = array( 'enabled' => true );
 	$GLOBALS['social'] = array( 'omit' => '1' );
 	verify_image_test( ! empty( L\image_coverage_context( array( 'content_id' => 1 ) )['reason'] ), 'manual image omission distinguished' );
 	if ( isset( $argv[1] ) ) {

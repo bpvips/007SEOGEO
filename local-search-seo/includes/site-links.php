@@ -250,7 +250,11 @@ function link_health_step( array $state, string $command, string $run, int $curs
 				'Cache-Control' => 'no-cache', 'X-LLQ-Link-Check' => link_probe_stamp( $path, intdiv( time(), 60 ) ),
 			) );
 			$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
-			$stored['checked'][inspection_canonical_key( $url, '' )] = array( 'code' => $code, 'time' => time() );
+			$probe = array( 'code' => $code, 'time' => time() );
+			if ( 200 === $code ) {
+				$probe['empty_term'] = empty_archive_note( inspection_context_for_url( $url ) );
+			}
+			$stored['checked'][inspection_canonical_key( $url, '' )] = $probe;
 			++$stored['cursor'];
 		}
 	} else { return new \WP_Error( 'invalid', '检查已完成或操作无效。' ); }

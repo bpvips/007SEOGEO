@@ -67,11 +67,20 @@ function render_quick_setup_fields( array $changes ): void {
 		foreach ( $sample as $id => $title ) {
 			$object = $id ?: $front;
 			$other = array();
+			$disabled = array();
 			foreach ( array( 'title' => '标题', 'description' => '描述', 'canonical' => '规范网址', 'robots' => '收录设置', 'schema' => '结构化数据' ) as $field => $label ) {
-				if ( ! owns_output( $field, $object ) ) { $other[] = $label; }
+				if ( 'schema' === $field && empty( $output['schema'] ) ) { $disabled[] = $label; }
+				if ( ! owns_output( $field, $object ) ) {
+					$other[output_status_text( $field, $object, $output )][] = $label;
+				}
 			}
-			echo '<p><strong>' . esc_html( $title ) . '</strong><br>' . esc_html( $other ? '本站未负责：' . implode( '、', $other ) : '未见其他负责方，仍需确认实际输出。' ) . '</p>';
+			echo '<p><strong>' . esc_html( $title ) . '</strong>';
+			foreach ( $other as $reason => $labels ) { echo '<br>' . esc_html( implode( '、', $labels ) . ' · ' . $reason ); }
+			if ( $disabled ) { echo '<br>本站结构化数据开关未开启'; }
+			if ( ! $disabled && ! $other ) { echo '<br>由本站负责，仍需核实公开页面。'; }
+			echo '</p>';
 		}
+		echo '<p>已有正确的公开标签时保留现有分工。缺失或重复时，先查实测来源。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看分工</a> · <a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-archive-pages' ) ) . '">检查归档分页</a></p>';
 		render_public_recheck( array( 'ids' => implode( ',', array_keys( $sample ) ) ), '匿名核对上述页面' );
 		echo '</details>';
 	}
@@ -82,7 +91,7 @@ function render_quick_setup_fields( array $changes ): void {
 		<h2>网站主体与品牌</h2>
 		<?php if ( ! $can_preview ) : ?><p>首页尚不可公开访问，请先核对阅读设置。</p>
 		<?php elseif ( $delegated || $missing ) : ?>
-			<?php if ( $delegated ) : ?><p>首页<?php echo esc_html( implode( '、', $delegated ) ); ?>暂不由本站插件输出，请先核对分工。</p><?php endif; ?>
+			<?php if ( $delegated ) : ?><p>首页<?php echo esc_html( implode( '、', $delegated ) ); ?>由其他组件负责或归属待确认。这里保存的资料不会强制替换公开标签。<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>">查看输出分工</a></p><?php endif; ?>
 			<?php if ( $missing ) : ?><p>首页<?php echo esc_html( implode( '、', $missing ) ); ?>还没有可用的预览值。<a target="_blank" rel="noopener" href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-home-search' ) ); ?>">补充首页信息</a></p><?php endif; ?>
 		<?php else : ?><p>已有首页标题和描述预览，留空的字段会沿用自动生成规则。</p><?php endif; ?>
 		<div class="llq-setup-pair">

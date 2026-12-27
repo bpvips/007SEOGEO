@@ -4,6 +4,22 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.12.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1) · 2026-12-27
+
+本次修复 1.12.0 的公开检查和低内存扫描问题，新增按归档单独核对分页规范网址的流程。
+
+- 内容类型目录与分类归档可以沿真实翻页链接逐页核对。管理员确认后只补指定页段缺失的 Canonical，可移除规则。升级不会自动更改全站输出分工。
+- 正常日期保留在检测记录中，不计为待优化项。未启用本站图片地图时不把没有采样的图片算成缺失。
+- 同址两次取样会标出主要标签一致或变化。无法确认缓存时效时，继续保留未验证状态。
+- 共用 H1 和标题跳级按归档模板归类。已链接的空分类与 404、410 分开显示。快速配置会解释谁负责输出。
+- 全站扫描按可用内存缩小批次。遇到超大内容时保留进度并提示如何恢复。
+
+升级前备份数据库和插件。使用 007SEOGEO-1.12.1.zip 或在 WordPress 已安装插件列表检查更新。升级后请重新取样。如需修正归档分页，进入「系统设置 → 公开输出 → 类型目录、分类与标签分页」，粘贴实际第 2 页网址，先检查再确认。
+
+**English.** Review a single archive's verified page range before enabling self-referencing canonicals. Shared headings, zero-count terms, disabled image maps, routine dates and repeated samples now have separate explanations. Site checks adapt to memory pressure and pause with progress intact.
+
+[验证与限制 / Validation and limits](docs/development.md#checks-121)
+
 ## [1.12.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.0) · 2026-12-27
 
 本版合并了抓取与索引诊断、结构化数据验证、内容质量和图片地图性能改进。

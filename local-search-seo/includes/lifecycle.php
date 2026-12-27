@@ -89,6 +89,8 @@ function lifecycle_uninstall_site(): void {
 	delete_option( 'llq_audit_probe_lock' );
 	delete_option( 'llq_share_batch_lock' );
 	delete_option( 'llq_listing_rules' );
+	delete_option( 'llq_archive_listing_rules' );
+	delete_option( 'llq_archive_write.lock' );
 	delete_option( 'local_search_seo_audit_schema' );
 	$check();
 	foreach ( array( 'local_search_seo_audit_state', 'local_search_seo_audit_rows', 'local_search_seo_links',

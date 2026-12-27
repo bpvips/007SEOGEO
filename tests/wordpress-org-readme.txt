@@ -54,6 +54,11 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.12.1 =
+* Verify paginated archives on demand using anonymous requests to the same site before confirming a scoped canonical rule.
+* Compare successive public samples separately from freshness. Separate routine date evidence, disabled image sitemaps, empty terms and shared template issues.
+* Scale site checks to the available PHP memory and retain progress if a page cannot be processed.
+
 = 1.12.0 =
 * Compare crawler directives, HTTP and HTML canonical links, and pagination in WordPress query blocks.
 * Optionally compare mobile and desktop responses with one extra anonymous same-site request per page. Review possible soft 404s, content gaps and dates.

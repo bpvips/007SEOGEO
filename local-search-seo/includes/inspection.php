@@ -57,7 +57,7 @@ function inspection_cache_state( array $headers ): string {
 	return $origin && ! $unknown_age ? 'fresh' : 'unknown';
 }
 
-function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '' ): array {
+function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '', bool $direct_only = false ): array {
 	$chain = $hops = array();
 	for ( $hop = 0; $hop < 4; ++$hop ) {
 		if ( ! inspection_scope( $url ) || ( $directory && ! public_source_url( $url ) ) || ( $coverage && ! coverage_safe_url( $url ) ) || in_array( $url, $chain, true ) ) {
@@ -77,6 +77,9 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		$http_links = canonical_link_headers( (array) wp_remote_retrieve_header( $response, 'link' ) );
 		$hops[] = array( 'url' => $url, 'status' => $code, 'canonical' => $http_links );
 		if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+			if ( $direct_only ) {
+				return array( 'status' => '未验证', 'http_status' => $code, 'note' => '响应发生跳转，未跟随。', 'chain' => $chain, 'hops' => $hops );
+			}
 			if ( 'mobile' === $device ) {
 				return array( 'status' => '未验证', 'http_status' => $code, 'note' => '手机响应发生跳转，未跟随，请核对跳转目标。', 'chain' => $chain, 'hops' => $hops );
 			}
@@ -385,6 +388,10 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 				}
 			}
 		}
+		if ( ! empty( $context['archive_listing']['url'] ) ) {
+			$preview['canonical'] = $context['archive_listing']['url'];
+			$fetched['owners']['canonical'] = 'local';
+		}
 		$fields = $errors = array();
 		if ( isset( $fetched['body'] ) ) {
 			$document = null;
@@ -395,6 +402,7 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 			}
 			if ( $document instanceof \DOMXPath && $fields ) {
 				$fetched['observed_html'] = true;
+				$fetched['repeat'] = public_repeat_sample( (string) $url, $fetched, $fields, $mobile ? 'desktop' : 'default', $errors );
 				if ( $mobile ) { $fetched['desktop'] = device_sample( $document, $fields, $final ); }
 				$fetched['link_sample'] = public_link_sample( $document, $final, $context, '已验证' === $fetched['status'], $fields, $fetched['cache_state'] ?? '' );
 				$fetched['schema_checks'] = array_values( array_unique( array_merge( $fetched['schema_checks'], inspection_schema_advice( $fields, $preview, $context ) ) ) );

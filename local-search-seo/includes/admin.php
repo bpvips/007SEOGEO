@@ -16,6 +16,7 @@ require_once __DIR__ . '/quick-setup.php';
 require_once __DIR__ . '/share-admin.php';
 require_once __DIR__ . '/share-group.php';
 require_once __DIR__ . '/listing-admin.php';
+require_once __DIR__ . '/archive-admin.php';
 require_once __DIR__ . '/social-editor.php';
 require_once __DIR__ . '/transfer.php';
 require_once __DIR__ . '/seo-history.php';
@@ -27,6 +28,8 @@ require_once __DIR__ . '/recommendations.php';
 require_once __DIR__ . '/mapping-check.php';
 
 function register_admin() {
+	add_action( 'wp_ajax_llq_archive_check', __NAMESPACE__ . '\archive_check_ajax' );
+	add_action( 'admin_post_llq_archive_save', __NAMESPACE__ . '\archive_save_submit' );
 	add_action( 'wp_ajax_llq_share_batch', __NAMESPACE__ . '\share_batch_ajax' );
 	add_action( 'admin_post_llq_listing_config', __NAMESPACE__ . '\save_listing_config' );
 	register_builder_editor();
@@ -129,6 +132,7 @@ function add_settings_page() {
 		}
 		if ( $settings === $hook ) {
 			wp_enqueue_script( 'local-search-seo-settings', $assets . 'settings.js', array(), $ui, true );
+			wp_enqueue_script( 'local-search-seo-archive', $assets . 'archive.js', array(), $ui, true );
 		}
 		if ( ( $editor && 'post.php' === $hook ) || $overview === $hook || $inspect === $hook ) {
 			wp_enqueue_script( 'local-search-seo-visibility', $assets . 'visibility.js', array(), $ui, true );
@@ -369,7 +373,7 @@ function render_settings_page() {
 		</section>
 		<?php render_site_tags( (int) $static_home ); ?>
 		<section class="llq-panel" id="llq-output-owner" data-llq-tab-panel="output"><?php render_output_settings(); ?></section>
-		<section class="llq-panel" id="llq-social" data-llq-tab-panel="output"><?php render_social_settings(); render_listing_config(); ?></section>
+		<section class="llq-panel" id="llq-social" data-llq-tab-panel="output"><?php render_social_settings(); render_listing_config(); render_archive_rules(); ?></section>
 		<section class="llq-panel" data-llq-tab-panel="output" id="llq-archive-policy"><?php render_archive_policy(); ?></section>
 		<?php render_seo_templates(); ?>
 		<?php render_site_profile(); render_schema_policies(); render_team_options(); ?>

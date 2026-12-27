@@ -25,6 +25,19 @@ function output_blocked_switches( array $settings ): array {
 
 function render_output_guidance( array $settings, bool $overview = false ): void {
 	$blocked = output_blocked_switches( $settings );
+	if ( ! $overview ) {
+		$front = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
+		$by_owner = array();
+		foreach ( array( 'title' => '标题', 'description' => '描述', 'canonical' => '规范网址', 'robots' => '收录设置' ) as $field => $label ) {
+			$by_owner[output_status_text( $field, $front, $settings )][] = $label;
+		}
+		echo '<details class="llq-question"><summary>首页的标签在哪里修改？</summary>';
+		foreach ( $by_owner as $owner => $fields ) {
+			echo '<p>' . esc_html( implode( '、', $fields ) . ' · ' . $owner ) . '</p>';
+		}
+		echo '<p>分工只说明谁应输出。若实测结果正确，保留当前设置。由其他组件负责时，请先核对主题、构造器或对应 SEO 插件。仅归档分页缺失时，可以单独检查该目录。</p>';
+		echo '<a href="' . esc_url( inspection_url( array( 'ids' => '0' ) ) ) . '">复检首页</a> · <a href="#llq-archive-pages">检查归档分页</a></details>';
+	}
 	$profile = site_profile();
 	$org = ! empty( $settings['schema'] ) && empty( $settings['organization'] ) && 'organization' === $profile['type'];
 	if ( $overview && ! $blocked && ! $org ) { return; }

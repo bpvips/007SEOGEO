@@ -4,7 +4,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/entry-suggestions.php';
-require_once __DIR__ . '/pagination.php';
+require_once __DIR__ . '/archive-pagination.php';
 
 /** Only public, replayable source URLs are shown or retained. Never store query tokens. */
 function public_source_url( string $url ): bool {
@@ -20,7 +20,7 @@ function public_source_url( string $url ): bool {
 function public_paging_parts( string $url ): array {
 	global $wp_rewrite;
 	$base = preg_quote( $wp_rewrite->pagination_base ?? 'page', '~' );
-	$path = rtrim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
+	$path = archive_listing_path_key( rtrim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' ) );
 	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
 	if ( '' !== $query ) {
 		if ( preg_match( '~/' . $base . '/[0-9]+$~D', $path )

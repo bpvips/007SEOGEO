@@ -76,7 +76,7 @@ function render_coverage_actions( array $rows, array $selection, int $page ): vo
 
 function save_coverage_summary( array $state, array $ids ): void {
 	if ( empty( $state['run'] ) || ! $state['cursor'] || $state['cursor'] !== count( $state['queue'] ) ) { return; }
-	$counts = array_map( 'count', array_intersect_key( $ids, array_flip( array( 'action','review','optional','retry','uncertain','all','sharing','crawl','facts' ) ) ) );
+	$counts = array_map( 'count', array_intersect_key( $ids, array_flip( array( 'action','review','optional','retry','uncertain','all','sharing','crawl','facts','same','changed' ) ) ) );
 	if ( count( $state['queue'] ) !== $counts['all'] ) { return; }
 	$key = 'llq_inspection_digest_' . get_current_user_id();
 	$record = array( 'run' => $state['run'], 'counts' => $counts );
@@ -92,6 +92,9 @@ function render_next_actions(): void {
 	} else {
 		$c = $digest['counts'];
 		echo '<p>' . esc_html( sprintf( '公开检查第 %d 段 · %d 项，时效未验证 %d 项。按当前样本列出，同页可能有多种线索。', 1 + (int) ( $state['window'] ?? 0 ), $c['all'], $c['uncertain'] ) ) . '</p>';
+		if ( ! empty( $c['same'] ) || ! empty( $c['changed'] ) ) {
+			echo '<p>' . esc_html( sprintf( '与上次取样对照 · 一致 %d 页 · 变化 %d 页。不能据此确认已回源。', $c['same'] ?? 0, $c['changed'] ?? 0 ) ) . '</p>';
+		}
 		foreach ( array( 'action'=>'先处理冲突','retry'=>'重新读取','review'=>'核对页面问题','crawl'=>'检查抓取线索','facts'=>'核对结构化资料','sharing'=>'检查分享资料' ) as $scope => $label ) {
 			if ( empty( $c[$scope] ) ) { continue; }
 			echo '<a class="llq-action-line" href="' . esc_url( coverage_url( array( 'scope' => $scope ) ) ) . '"><span>' . esc_html( $label ) . '</span><b>' . (int) $c[$scope] . ' →</b></a>';

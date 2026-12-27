@@ -116,8 +116,12 @@ function term_owns_output( string $field, string $taxonomy = '' ): bool {
 	// Terms do not share a numeric post ID or the home page's automatic delegation.
 	$settings = (array) get_option( 'llq_output_settings' );
 	return ! output_seo_provider() && ! output_is_manually_delegated( $field, $settings )
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 已公开的 LLQ 分类负责方接口，改名会导致重复输出。
-		&& 'local' === apply_filters( 'llq_seo_term_owner', 'local', $field, $taxonomy );
+		&& 'local' === term_filtered_owner( $field, $taxonomy );
+}
+
+function term_filtered_owner( string $field, string $taxonomy ) {
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 已公开的 LLQ 分类负责方接口，改名会导致重复输出。
+	return apply_filters( 'llq_seo_term_owner', 'local', $field, $taxonomy );
 }
 
 function term_inspection_preview( array $context ): array {

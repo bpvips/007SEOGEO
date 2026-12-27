@@ -290,6 +290,12 @@
 				});
 				const result = await response.json();
 				if (!response.ok || !result.success) {
+					if (result.data && result.data.code === 'audit_memory') {
+						progress.textContent = result.data.message || '可用内存不足，已保留进度。请核对服务器限额后手动继续。';
+						pause.hidden = true;
+						form.hidden = false;
+						return;
+					}
 					throw new Error(result.data && result.data.message || '连接中断或登录已过期，请刷新后继续。');
 				}
 				const state = result.data;

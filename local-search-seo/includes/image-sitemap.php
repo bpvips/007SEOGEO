@@ -117,6 +117,7 @@ function render_image_map_settings(): void {
 	$server = wp_sitemaps_get_server();
 	$provider = $server->registry->get_provider( 'llqimages' );
 	echo '<h2>图片 XML 地图</h2>';
+	if ( ! $on ) { echo '<p>本站图片地图未启用。常规站点地图和图片说明检查不受影响。已有其他组件提供图片地图时，无需重复开启。</p>'; }
 	if ( 'map' === query_value( 'llq_saved' ) ) { workspace_message( '图片地图设置已保存。' ); }
 	if ( output_seo_provider() || ! $server->sitemaps_enabled() || ! get_option( 'blog_public' ) || ! $server->registry->get_provider( 'posts' ) ) {
 		echo '<p>当前由其他组件管理或核心地图不可用，本站图片地图暂停。请核对地图负责方和站点可见性。</p>';

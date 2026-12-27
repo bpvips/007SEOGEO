@@ -2,21 +2,21 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.12.0 · Self-hosted WordPress release
+适用版本 1.12.1 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.12.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.0/007SEOGEO-1.12.0.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.12.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.0/007SEOGEO-1.12.0.zip.sha256) | 校验文件 · Checksum file |
-| [v1.12.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.0) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.12.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.12.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip.sha256) | 校验文件 · Checksum file |
+| [v1.12.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.12.0 升级提示
+### 1.12.1 升级提示
 
-现有 GitHub 用户请使用上表中的 **007SEOGEO-1.12.0.zip**。目录版使用相同目录名，覆盖安装将切换更新渠道。目录版尚未上架，不会收到本项目的 GitHub 自动更新。
+现有 GitHub 用户请使用上表中的 **007SEOGEO-1.12.1.zip**。目录版使用相同目录名，覆盖安装将切换更新渠道。目录版尚未上架，不会收到本项目的 GitHub 自动更新。
 
-升级前请备份数据库及插件文件。已启用 1.9.8.1 或更高版本的用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。重新抽查目录分页和图片子地图，旧样本不含本版新增的证据。新旧版本使用同一目录和原有字段。检查 WordPress 计划任务是否可运行，图片子地图首次生成可能暂时返回 503。若要回退到 1.11.0，先停用 1.12.0 取消图片刷新任务，再覆盖旧包并启用。不要执行清理卸载。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
+升级前请备份数据库及插件文件。已启用 1.9.8.1 或更高版本的用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。重新抽查目录分页和图片子地图，旧样本不含本版新增的证据。新旧版本使用同一目录和原有字段。检查 WordPress 计划任务是否可运行，图片子地图首次生成可能暂时返回 503。若要回退到 1.12.0，先移除不再需要的归档分页规则，再停用 1.12.1 取消图片刷新任务，再覆盖旧包并启用。不要执行清理卸载。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
 
 ### 升级前
 
@@ -83,7 +83,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.12.0.zip'
+$zip = '007SEOGEO-1.12.1.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -93,19 +93,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.12.0.zip.sha256
+sha256sum -c 007SEOGEO-1.12.1.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.12.0.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.12.1.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-318d3c51deb1e0ebd7f76c1152e05e7bb1e997acf98e4f6c3053594ad0f07d22
+ad8b9787796d824f74d7b37dc395e79c9e83da0e1a5ff4ec497c8e5054c437b7
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

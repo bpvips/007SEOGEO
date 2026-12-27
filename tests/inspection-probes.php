@@ -20,7 +20,7 @@ function esc_html_e($value,$domain) { echo esc_html($value); }
 function __($value, $domain) { return $value; }
 function has_filter($hook) { return isset($GLOBALS['filters'][$hook]); }
 function get_locale() { return 'zh_CN'; }
-function current_user_can($permission) { return $permission === 'manage_options' && $GLOBALS['admin']; }
+function current_user_can($permission) { return ($permission === 'manage_options' || (!empty($GLOBALS['archive_editor']) && in_array($permission,['edit_posts','edit_term'],true))) && $GLOBALS['admin']; }
 function checked($value, $expected, $display = true) {
     $attribute = (string)$value === (string)$expected ? 'checked="checked"' : '';
     if ($display) { echo $attribute; }
@@ -51,15 +51,16 @@ function get_post_meta($id, $key, $single) { return $GLOBALS['meta'][$id][$key] 
 function update_option($key, $value, $autoload = null) {
     $GLOBALS['business_writes'][] = $key;
     $GLOBALS['options'][$key] = $value;
+    return true;
 }
 function update_post_meta($id, $key, $value) {
     $GLOBALS['business_writes'][] = $key;
     $GLOBALS['meta'][$id][$key] = $value;
 }
-function set_transient($key, $value, $expiration) { $GLOBALS['samples'][$key] = $value; }
+function set_transient($key, $value, $expiration) { $GLOBALS['samples'][$key] = $value; return true; }
 function get_bloginfo($key, $filter = 'raw') { return 'Fixture site'; }
 function get_post_type($id) { return $GLOBALS['post_types'][$id] ?? 'post'; }
-function get_post_type_object($type) { return null; }
+function get_post_type_object($type) { return $GLOBALS['post_type_objects'][$type] ?? null; }
 function is_protected_meta($key, $type) { return $key[0]==='_' || $key==='private_key'; }
 class WP_Http {
     public static function make_absolute_url($url, $base) {
@@ -86,6 +87,7 @@ class WP_Error {
 }
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['transport_calls'][] = [$url, $args];
+    if (isset($GLOBALS['archive_transport'])) return $GLOBALS['archive_transport']($url,$args);
     if (isset($GLOBALS['mobile_fixture'][$url]) && strpos($args['user-agent']??'', 'Mobile')!==false) return $GLOBALS['mobile_fixture'][$url];
     if (isset($GLOBALS['http_fixture'][$url])) { return $GLOBALS['http_fixture'][$url]; }
     return ['body' => $GLOBALS['public_pages'][$url], 'headers' => ['content-type' => 'text/html', 'cache-control' => 'no-store']];
@@ -135,6 +137,11 @@ require_once $root.'/includes/audit.php';
 require_once $root.'/includes/share-cards.php';
 foreach (['incoming', 'modules/taxonomies', 'core/entities', 'core/profile-admin', 'metadata', 'schema-fields', 'output', 'output-status', 'content-checks', 'maintenance-admin', 'inspection', 'geo-compose', 'admin', 'overview'] as $dependency) {
     require $root . '/includes/' . $dependency . '.php';
+}
+
+if (in_array('--archive-workflow', $argv, true)) {
+    require __DIR__ . '/archive-workflow.php';
+    exit;
 }
 
 function render($report, bool $admin = true): string {

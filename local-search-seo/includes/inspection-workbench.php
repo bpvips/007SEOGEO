@@ -221,6 +221,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 					<span>采样于 <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ); ?></span>
 					<?php if ( isset( $item['http_status'] ) ) : ?><span>HTTP <?php echo esc_html( $item['http_status'] ); ?></span><?php endif; ?>
 				</p>
+				<?php render_public_repeat( $item ); ?>
 			</header>
 			<?php if ( ! empty( $item['requested_url'] ) && ( $map_label = map_exclusion_label( $item['requested_url'] ) ) ) : ?>
 				<p><?php echo esc_html( $map_label ); ?>。排除不改变 HTTP 状态，是否存在失效引用请查看内链与死链报告。</p>
@@ -374,7 +375,13 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 				$signals[] = $label . ' ' . count( $comparison[$key]['observed'] ?? array() );
 			}
 			echo '<p><strong>访客响应已读取</strong> · ' . esc_html( implode( '，', $signals ) ) . '。</p>';
-			echo '<p>已读取页面，可以核对标签。暂不能据此确认最近修改已生效。</p><details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
+			$repeat = public_repeat_state( $item );
+			if ( $repeat ) {
+				echo '<p>' . esc_html( 'same' === $repeat ? '两次读取的主要标签一致，仍可能来自同一份缓存。' : '两次读取的主要标签有变化，请先核对变化字段和缓存。' ) . '</p>';
+			} else {
+				echo '<p>可先核对已读取的标签。再次复检同一地址可对照近期样本。</p>';
+			}
+			echo '<details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
 			$missing = array();
 			foreach ( array( 'title', 'description', 'canonical', 'schema', 'dateUpdate' ) as $field ) {
 				if ( ! empty( $comparison[$field]['expected'] ) && ! $comparison[$field]['observed'] ) { $missing[] = $comparison[$field]['label']; }
@@ -457,7 +464,13 @@ function render_inspection_page_evidence( array $item, int $id, array $settings 
 function render_inspection_headers( array $item ): void {
 	$headers = array_intersect_key( (array) ( $item['headers'] ?? array() ),
 		array_fill_keys( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-robots-tag' ), true ) );
-	echo '<h3>公开响应头</h3><dl class="llq-inspection-headers">';
+	echo '<h3>公开响应头</h3>';
+	if ( ! empty( $item['observed_html'] ) && empty( $item['needs_recheck'] ) ) {
+		$cache = array( 'cached' => '有缓存命中或副本年龄信号。', 'fresh' => '响应头提供了回源或不存储的线索。' );
+		echo '<p>' . esc_html( $cache[$item['cache_state'] ?? ''] ?? '响应头未提供足够的回源证据。' ) . '</p>';
+		echo '<p class="description">近一小时，同一账号、同一网址、同种请求方式的两次直达样本可对照标题、描述、规范网址、索引标签与响应头、更新时间及 JSON-LD。重复采样只描述标签变化，不能证明已回源或已收录。</p>';
+	}
+	echo '<dl class="llq-inspection-headers">';
 	$shown = 0;
 	foreach ( $item['hops'] ?? array() as $i => $hop ) {
 		foreach ( $hop['canonical'] ?? array() as $value ) {

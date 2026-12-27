@@ -2,7 +2,7 @@
 
 **Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
 
-[中文说明](README.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.0/007SEOGEO-1.12.0.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
+[中文说明](README.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
 
 The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
 
@@ -25,7 +25,7 @@ You changed a page title, but visitors still see the old one. Before editing aga
 ## Install
 
 1. Back up your site files and database. Test the upgrade on a staging site first.
-2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.12.0.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
+2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.12.1.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
 3. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the installable ZIP, and activate it. To install from a checkout, copy only the [local-search-seo](local-search-seo) directory into `wp-content/plugins/`.
 4. In **系统设置 → 公开输出**, check which component owns each SEO field. If another plugin or your theme already emits a tag, review the public output before changing its owner.
 
@@ -45,9 +45,9 @@ Open **SEO 优化 → 公开页面复检**. Enter `0` for the homepage or select
 
 The plugin does not measure rankings or guarantee indexing, AI citations or recommendations.
 
-## What changed in 1.12.0
+## What changed in 1.12.1
 
-Check crawler-specific restrictions and HTTP canonical links, follow WordPress query loop pagination and inspect related structured data. Compare mobile and desktop responses on demand. Large image sitemaps build in batches. [Using the new checks](docs/guide.md).
+Review archive pagination separately from individual pages, compare recent samples without assuming a cache refresh and see which template or output component needs attention. Scans adapt to available PHP memory. [Using the new checks](docs/guide.md).
 
 ## Data and updates
 
@@ -55,7 +55,7 @@ Diagnostic requests go to your own site and may pass through your hosting provid
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first. [Update source and privacy](docs/updates.md). WordPress checks GitHub Releases for this self-hosted plugin. Automatic installation stays under your control.
 
-This release is distributed through GitHub. The separate WordPress.org build omits the GitHub updater. See [validation results and limits](docs/development.md#checks-112). The existing 1.10.0 directory submission is separate from this release.
+This release is distributed through GitHub. The separate WordPress.org build omits the GitHub updater. See [validation results and limits](docs/development.md#checks-121). The existing 1.10.0 directory submission is separate from this release.
 
 ## Verify and build
 
@@ -64,7 +64,7 @@ Run these commands from the repository root with PHP, Python 3 and Node.js on yo
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.0.zip
+python tests/build-release.py 007SEOGEO-1.12.1.zip
 ```
 
 [GitHub Actions](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) runs the syntax and offline checks on PHP 7.4 and 8.3. The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.

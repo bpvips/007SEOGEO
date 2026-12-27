@@ -65,7 +65,7 @@ function site_links_page_row( array $page, array $nodes ): void {
 		<div>
 			<?php if ( $page['indexed'] ) : ?><a href="<?php echo esc_url( audit_screen_url( array( 'audit_item' => $page['post'] ) ) . '#llq-link-advice' ); ?>">补链建议</a><?php endif; ?>
 			<?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">编辑原项</a><?php endif; ?>
-			<a href="<?php echo esc_url( inspection_url( array( 'target' => $page['final'] ) ) ); ?>">单页复检</a>
+			<a href="<?php echo esc_url( inspection_url( array( 'target' => $page['final'] ) ) ); ?>"><?php echo 2 === ( $page['pagination']['number'] ?? 0 ) ? '复检并识别分页类型' : '单页复检'; ?></a>
 		</div>
 	</article>
 	<?php
@@ -83,6 +83,9 @@ function site_links_target_row( array $target, array $nodes ): void {
 			<small><?php echo esc_html( $target['time'] ? wp_date( 'm-d H:i:s', $target['time'] ) : '未发起请求' ); ?></small>
 		</div>
 		<div>
+			<?php if ( ! empty( $target['empty_term'] ) ) : ?>
+				<p><?php echo esc_html( $target['empty_term'] ); ?> <a href="<?php echo esc_url( inspection_url( array( 'target' => $target['url'] ) ) ); ?>">查看公开页面</a></p>
+			<?php endif; ?>
 			<?php if ( '' !== $scope ) : ?>
 				<p><?php echo esc_html( $scope ); ?>。地图排除不移除页面上的链接，请编辑下列来源。</p>
 			<?php endif; ?>
@@ -125,7 +128,7 @@ function render_site_links( array $state ): void {
 	$paging = $report['paging'];
 	$can_assess = ! $paging['incomplete'] && $report['ready'] && null !== $report['home'] && ! $report['limited'] && ! $report['missing'] && ! $state['notes'];
 	$tabs = array( 'pages' => '全部页面', 'paging' => '目录分页', 'orphan' => '疑似孤立', 'map' => '仅网站地图', 'menu' => '仅导航或列表', 'far' => '首页路径 ≥ 3 次', 'unseen' => '未见首页路径',
-		'health' => '链接检查', 'broken' => '死链', 'redirect' => '跳转', 'unknown' => '未验证' );
+		'health' => '链接检查', 'empty_term' => '空分类入口', 'broken' => '死链', 'redirect' => '跳转', 'unknown' => '未验证' );
 	$ids = array_fill_keys( array_keys( $tabs ), array() );
 	foreach ( $nodes as $i => $page ) {
 		$ids['pages'][] = $i;
@@ -150,6 +153,10 @@ function render_site_links( array $state ): void {
 			$ids['redirect'][] = $key;
 		} elseif ( $code >= 200 && $code < 300 ) {
 			$target['status'] = '可访问';
+			if ( ! empty( $probe['empty_term'] ) ) {
+				$target['empty_term'] = $probe['empty_term'];
+				$ids['empty_term'][] = $key;
+			}
 		} else {
 			$target['status'] = null !== $code ? '未验证' : ( $target['probe'] ? '待检查' : '未抽查' );
 			$ids['unknown'][] = $key;
@@ -196,6 +203,7 @@ function render_site_links( array $state ): void {
 				<a <?php if ( $view === $key ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( site_links_url( $key ) ); ?>"><?php echo esc_html( $label . ' ' . ( 'orphan' === $key && ! $can_assess ? '—' : count( $ids[$key] ) ) ); ?></a>
 			<?php endforeach; ?>
 		</nav>
+		<?php if ( 'empty_term' === $view ) : ?><p>只列本轮补查返回 200 且 WordPress 显示直接关联内容数为零的分类或标签，不计入死链。</p><?php endif; ?>
 		<?php if ( 'map' === $view ) : ?><p>仅发现来自疑似 HTML 网站地图的入链。按来源页标题和路径识别，包含该页的导航链接。仍计入可达路径，不算孤立。请核对未采样的分页、筛选和动态入口。</p><?php endif; ?>
 		<?php if ( 'orphan' === $view && $ids[$view] ) : ?><p>这些页面在已保存的正文和本轮公开样本中都未见其他页面链接。先核对未采样的入口，再查看补链建议。</p><?php endif; ?>
 		<?php if ( ! $ids[$view] ) { echo '<p>本轮当前筛选下没有记录。</p>'; } ?>

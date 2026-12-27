@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/coverage-evidence.php';
+
 /** Only enqueue WP objects. The browser can advance a cursor, never supply a fetch URL. */
 function coverage_inventory( int $window = 0 ): array {
 	global $wpdb;
@@ -112,6 +114,12 @@ function coverage_review( \DOMXPath $document, array $fields, array $context, ar
 		$review['term_heading'] = $heading['single'];
 		$review['taxonomy'] = $context['taxonomy'];
 	}
+	if ( ! empty( $context['taxonomy'] ) ) { $review['taxonomy'] = $context['taxonomy']; }
+	if ( isset( $headings['archive_headings'] ) ) {
+		$review['archive_gap'] = true;
+		$review['heading_label'] = '归档模板标题层级';
+		$review['heading'] = ( $review['heading'] ?? '' ) . $headings['archive_headings']['detail'];
+	}
 	if ( isset( $headings['public_headings'] ) ) {
 		// Keep the established heading key so priority and the coverage filter agree.
 		$review['heading_label'] = isset( $review['heading'] ) ? '主标题和层级待核对' : '标题层级待核对';
@@ -170,6 +178,7 @@ function coverage_sample( array $entry, float $deadline ): array {
 		return $row;
 	}
 	$row['fresh'] = '已验证' === $fetch['status'];
+	$row['repeat'] = public_repeat_sample( $url, $fetch, $fields, 'default', $errors );
 	$row['images'] = public_image_report( $document, $final );
 	$row['images']['eligibility'] = image_coverage_context( $context );
 	// Use server-rendered anchors, including catalog grids and recommendations.
@@ -177,11 +186,8 @@ function coverage_sample( array $entry, float $deadline ): array {
 	$row['public_links'] = public_link_sample( $document, $final, $context, $row['fresh'], $fields, $fetch['cache_state'] ?? '' );
 	$row['public_checks'] = public_content_report( $document, $fields, $final, $context, $row['images'] )['checks'];
 	$row['cache_state'] = $fetch['cache_state'] ?? 'unknown';
+	coverage_quality_record( $row, $row['public_checks'] );
 	foreach ( $row['public_checks'] as $check ) {
-		if ( 0 === strpos( $check['rule'] ?? '', 'quality_' ) ) {
-			$row['quality'][] = $check['label'] . ' · ' . $check['detail'];
-			if ( '待核对' === $check['status'] ) { $row['quality_review'] = true; }
-		}
 		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }
 	}
 	$row['anchors'] = site_link_sample( $document, $final, $context );

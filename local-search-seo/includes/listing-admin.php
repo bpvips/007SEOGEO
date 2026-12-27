@@ -99,8 +99,8 @@ function render_listing_config(): void {
 	$default = $rules[$edit] ?? array();
 	?>
 	<details class="llq-audit-rules" id="llq-listing-settings" <?php if ( $edit || query_has_marker( 'listing_preview' ) || query_has_marker( 'listing_saved' ) ) { echo 'open'; } ?>>
-		<summary>动态目录分页 · <?php echo count( $rules ); ?> 条规则</summary>
-		<p>仅用于每页内容不同、只有一个主列表的独立页面。WordPress 原生分页沿用现有设置。混合筛选、排序和多列表请先核对模板。</p>
+		<summary>独立页面中的动态列表 · <?php echo count( $rules ); ?> 条规则</summary>
+		<p>独立页面请填写内容编号。没有内容编号的产品目录、分类或标签请使用下方的归档分页。原生分页、混合筛选和多列表保留原有设置。</p>
 		<?php if ( query_has_marker( 'listing_saved' ) ) { echo '<p role="status">规则已更新。请清理页面缓存并复检第 2 页。</p>'; } ?>
 		<?php if ( query_has_marker( 'listing_preview' ) ) : ?>
 			<?php if ( is_array( $draft ) && hash_equals( $draft['token'], query_value( 'listing_preview' ) ) && listing_can_manage( $draft['id'] ) ) : ?>

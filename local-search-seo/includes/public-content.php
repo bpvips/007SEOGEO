@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/coverage-evidence.php';
+
 require_once __DIR__ . '/audit-public.php';
 require_once __DIR__ . '/image-report.php';
 require_once __DIR__ . '/public-quality.php';
@@ -31,6 +33,12 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	if ( $root && in_array( $context['kind'] ?? '', array( 'post', 'page', 'static_home' ), true ) ) {
 		$outline = public_outline_check( $xpath, $root );
 		if ( $outline ) { $checks[] = $outline; }
+	}
+	if ( in_array( $context['kind'] ?? '', array( 'category', 'tag', 'taxonomy', 'post_type_archive', 'posts_archive' ), true ) ) {
+		$template = archive_outline_check( $xpath );
+		if ( $template ) { $checks[] = $template; }
+		$empty = empty_archive_note( $context );
+		if ( $empty ) { $checks[] = public_check( '待核对', '空分类入口', $empty ) + array( 'rule' => 'quality_term' ); }
 	}
 	$description_advice = public_description_advice( $fields['description'] ?? array(), isset( $context['content_id'] ) ? output_owner( 'description', (int) $context['content_id'] ) : 'unknown' );
 	if ( '' !== $description_advice ) {
@@ -131,14 +139,21 @@ function check_public_targets( array &$report, array $targets, float $deadline )
 function render_public_checks( array $item ): void {
 	$checks = $item['content_checks'];
 	$open = array_intersect( array( '待处理', '待核对' ), array_column( $checks, 'status' ) );
-	echo '<details class="llq-public-checks"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html__( '公开正文、图片与链接', 'local-search-seo' ) . '</summary>';
+	echo '<details class="llq-public-checks"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html__( '正文、图片与设备对照', 'local-search-seo' ) . '</summary>';
 	echo '<ul class="llq-evidence-list">';
 	foreach ( $checks as $row ) {
 		echo '<li>' . wp_kses_post( workspace_status( $row['status'] ) ) . ' <strong>' . esc_html( $row['label'] ) . '</strong> ' . esc_html( $row['detail'] ) . '</li>';
 	}
 	echo '</ul>';
 	if ( in_array( 'quality_pager', array_column( $checks, 'rule' ), true ) ) {
-		echo '<p><a href="' . esc_url( listing_admin_url() ) . '">核对动态目录分页设置</a></p>';
+		if ( ! empty( $item['context']['archive_key'] ) ) {
+			$address = $item['requested_url'] ?? '';
+			$parts = public_paging_parts( $address );
+			$query = 2 === ( $parts[2] ?? 0 ) && public_source_url( $address ) ? array( 'archive_url' => $address ) : array();
+			echo '<p><a href="' . esc_url( archive_admin_url( $query ) ) . '">核对这个归档的分页分工</a></p>';
+		} else {
+			echo '<p><a href="' . esc_url( listing_admin_url() ) . '">核对独立页面的分页设置</a></p>';
+		}
 	}
 	$chain = inspection_report_strings( $item['chain'] ?? null );
 	if ( $chain ) {

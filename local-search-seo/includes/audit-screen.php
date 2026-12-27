@@ -142,6 +142,11 @@ function audit_handle_form() {
 		wp_die( '无法识别检查操作。', '', array( 'response' => 400 ) );
 	}
 	if ( is_wp_error( $result ) ) {
+		if ( 'audit_memory' === $result->get_error_code() ) {
+			// Return to the saved report without an auto-resume token or a false success notice.
+			unset( $args['audit_notice'] );
+			wp_die( esc_html( $result->get_error_message() ) . ' <a href="' . esc_url( audit_screen_url( $args ) ) . '">返回网站检查</a>', '检查已暂停', array( 'response' => 409 ) );
+		}
 		wp_die( esc_html( $result->get_error_message() ), '网站检查', array( 'response' => 'audit_no_report' === $result->get_error_code() ? 409 : 500, 'back_link' => true ) );
 	}
 	wp_safe_redirect( audit_screen_url( $args ), 303 );
@@ -160,7 +165,8 @@ function audit_handle_ajax() {
 		if ( ! is_wp_error( $state ) && 'complete' === $state['status'] ) { $state['sample_token'] = audit_queue_samples( $state ); }
 	}
 	if ( is_wp_error( $state ) ) {
-		wp_send_json_error( array( 'message' => $state->get_error_message() ), 500 );
+		$code = $state->get_error_code();
+		wp_send_json_error( array( 'code' => $code, 'message' => $state->get_error_message() ), 'audit_memory' === $code ? 409 : 500 );
 	}
 	wp_send_json_success( $state );
 }

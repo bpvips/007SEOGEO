@@ -11,8 +11,10 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/pagination.php';
 require_once __DIR__ . '/share-cards.php';
+require_once __DIR__ . '/archive-pagination.php';
 
 function register_frontend() {
+	add_action( 'wp', __NAMESPACE__ . '\setup_archive_pagination', 25 );
 	add_action( 'llq_seo_public_metadata', __NAMESPACE__ . '\output_share_cards' );
 	add_action( 'wp', __NAMESPACE__ . '\\setup_frontend_request' );
 }
