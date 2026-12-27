@@ -86,21 +86,18 @@ function save_coverage_summary( array $state, array $ids ): void {
 function render_next_actions(): void {
 	$state = coverage_state();
 	$digest = get_transient( 'llq_inspection_digest_' . get_current_user_id() );
-	echo '<section class="llq-panel llq-next-actions"><h2>接下来做什么</h2>';
-	if ( ! $state || ! is_array( $digest ) || $state['run'] !== $digest['run'] ) {
-		echo '<p>基础检查读取已保存内容。公开检查另看访客实际收到的页面。</p><a class="button" href="' . esc_url( coverage_url() ) . '">' . ( $state ? '继续检查或查看公开结果' : '检查公开网址' ) . '</a>';
-	} else {
-		$c = $digest['counts'];
-		echo '<p>' . esc_html( sprintf( '公开检查第 %d 段 · %d 项，时效未验证 %d 项。按当前样本列出，同页可能有多种线索。', 1 + (int) ( $state['window'] ?? 0 ), $c['all'], $c['uncertain'] ) ) . '</p>';
-		if ( ! empty( $c['same'] ) || ! empty( $c['changed'] ) ) {
-			echo '<p>' . esc_html( sprintf( '与上次取样对照 · 一致 %d 页 · 变化 %d 页。不能据此确认已回源。', $c['same'] ?? 0, $c['changed'] ?? 0 ) ) . '</p>';
-		}
-		foreach ( array( 'action'=>'先处理冲突','retry'=>'重新读取','review'=>'核对页面问题','crawl'=>'检查抓取线索','facts'=>'核对结构化资料','sharing'=>'检查分享资料' ) as $scope => $label ) {
-			if ( empty( $c[$scope] ) ) { continue; }
-			echo '<a class="llq-action-line" href="' . esc_url( coverage_url( array( 'scope' => $scope ) ) ) . '"><span>' . esc_html( $label ) . '</span><b>' . (int) $c[$scope] . ' →</b></a>';
-		}
-		echo '<p><a href="' . esc_url( coverage_url() ) . '">查看全部公开样本</a></p>';
+	// The dashboard already links to the URL checker and the link report.
+	if ( ! $state || ! is_array( $digest ) || $state['run'] !== $digest['run'] ) { return; }
+	echo '<section class="llq-panel llq-next-actions"><h2>' . wp_kses( ui_icon( 'focus' ), ui_icon_elements() ) . '公开网址检查</h2>';
+	$c = $digest['counts'];
+	echo '<p>' . esc_html( sprintf( '第 %d 段 · %d 项，时效未验证 %d 项。同页可命中多项。', 1 + (int) ( $state['window'] ?? 0 ), $c['all'], $c['uncertain'] ) ) . '</p>';
+	if ( ! empty( $c['same'] ) || ! empty( $c['changed'] ) ) {
+		echo '<p>' . esc_html( sprintf( '较上次一致 %d 页，变化 %d 页。不能据此确认回源。', $c['same'] ?? 0, $c['changed'] ?? 0 ) ) . '</p>';
 	}
-	echo '<a class="llq-action-line" href="' . esc_url( site_links_url() ) . '">查看入口与死链 <span>→</span></a>';
-	echo '<small>未见正文入链的页面仍可能通过导航或列表到达。以上不与基础待办相加。</small></section>';
+	foreach ( array( 'action'=>'先处理冲突','retry'=>'重新读取','review'=>'核对页面问题','crawl'=>'检查抓取线索','facts'=>'核对结构化资料','sharing'=>'检查分享资料' ) as $scope => $label ) {
+		if ( empty( $c[$scope] ) ) { continue; }
+		echo '<a class="llq-action-line" href="' . esc_url( coverage_url( array( 'scope' => $scope ) ) ) . '"><span>' . esc_html( $label ) . '</span><b>' . (int) $c[$scope] . ' →</b></a>';
+	}
+	echo '<p><a href="' . esc_url( coverage_url() ) . '">查看全部公开样本</a></p>';
+	echo '</section>';
 }

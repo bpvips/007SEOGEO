@@ -82,8 +82,8 @@ function render_site_tags( int $home ): void {
 	$data = (array) get_option( 'llq_site_tags', array() );
 	$sample = get_transient( 'llq_preview_verify_' . get_current_user_id() );
 	$current = ( $sample['values'] ?? null ) === $data;
-	echo '<section id="llq-site-tags" data-llq-tab-panel="home" class="llq-panel"><h2>站点验证标签</h2>';
-	echo '<p>选填。只粘贴本人平台提供的 meta 标签 content 值，内容会在首页公开。不要填写密码、密钥或他人提供的代码。留空保存将移除本站对应标签。</p>';
+	echo '<details id="llq-site-tags" data-llq-tab-panel="home" class="llq-panel"' . ( $data || $current ? ' open' : '' ) . '><summary>站点验证标签（选填）</summary>';
+	echo '<p>只填本人平台的 meta 标签 content 值，保存后在首页公开。勿填密码、密钥或他人代码。留空保存会移除对应标签。</p>';
 	if ( $current ) { echo '<p role="status">' . esc_html( wp_date( 'm-d H:i', $sample['time'] ) . ' · ' . $sample['note'] ) . '</p>'; }
 	echo '<form action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" method="post" data-llq-confirm="确认验证值来自你自己的平台账户？保存后会在公开首页显示，随后匿名复检。">';
 	echo '<input type="hidden" name="_llq_site_nonce" value="' . esc_attr( wp_create_nonce( 'llq_site_tags' ) ) . '">';
@@ -94,5 +94,5 @@ function render_site_tags( int $home ): void {
 	echo '<button class="button button-primary" name="intent" value="save">保存并核对首页</button></form>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 	echo '<input type="hidden" name="_llq_site_nonce" value="' . esc_attr( wp_create_nonce( 'llq_site_tags' ) ) . '">';
-	echo '<input type="hidden" name="action" value="llq_site_tags"><input type="hidden" name="stamp" value="' . esc_attr( wp_hash( serialize( array( $data, $home ) ) ) ) . '"><button name="intent" value="test" class="button-link">只检查已保存的验证标签</button></form></section>';
+	echo '<input type="hidden" name="action" value="llq_site_tags"><input type="hidden" name="stamp" value="' . esc_attr( wp_hash( serialize( array( $data, $home ) ) ) ) . '"><button name="intent" value="test" class="button-link">复检已保存的标签</button></form></details>';
 }

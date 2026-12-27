@@ -2,21 +2,30 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.12.1 · Self-hosted WordPress release
+适用版本 1.12.2 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.12.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.12.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip.sha256) | 校验文件 · Checksum file |
-| [v1.12.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.12.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.12.2.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip.sha256) | 校验文件 · Checksum file |
+| [v1.12.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.12.1 升级提示
+### 1.12.2 升级提示
 
-现有 GitHub 用户请使用上表中的 **007SEOGEO-1.12.1.zip**。目录版使用相同目录名，覆盖安装将切换更新渠道。目录版尚未上架，不会收到本项目的 GitHub 自动更新。
+本次更新调整后台界面、信息层级和品牌资源。沿用原插件目录、站点资料及字段分工。无需卸载旧版，也无需重新运行快速配置。准备更新时先备份并阅读下方检查项。
 
-升级前请备份数据库及插件文件。已启用 1.9.8.1 或更高版本的用户可在「插件 → 已安装插件」检查更新。升级后清理页面缓存，重新运行网站检查。重新抽查目录分页和图片子地图，旧样本不含本版新增的证据。新旧版本使用同一目录和原有字段。检查 WordPress 计划任务是否可运行，图片子地图首次生成可能暂时返回 503。若要回退到 1.12.0，先移除不再需要的归档分页规则，再停用 1.12.1 取消图片刷新任务，再覆盖旧包并启用。不要执行清理卸载。已手动交给其他组件的描述仍由原组件负责，请复检后再决定是否调整。
+| 当前情况 | 建议操作 |
+| --- | --- |
+| GitHub 版 1.9.8.1 至 1.12.1 | 在「插件 → 已安装插件」检查更新，或上传上方 ZIP 选择替换 |
+| 已安装同号 1.12.2 预览包 | WordPress 不提示同号更新。先核对原 ZIP 摘要。与本页一致则无需替换，不同且希望采用正式版本时手动覆盖 |
+| 1.9.8 或更早 | 核对摘要后手动覆盖一次，原因见「后台在线更新」 |
+| 目录渠道 | 两个渠道共用目录名。覆盖会切换更新来源。要保留 WordPress 自有更新渠道，请勿使用 GitHub 版覆盖 |
+
+更新后刷新已打开的后台页面。总览右上角可关闭动效。对照一页已保存标题和公开标签，确认原分工仍正确。若只需退回上一版，可从 [1.12.1 的发行页](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1) 获取旧 ZIP 和对应校验文件，并按下文回退顺序操作。
+
+从更早版本跨级升级时，请重新抽查归档分页和图片子地图，检查 WordPress 计划任务能否运行。图片子地图首次生成时可能暂时返回 503。若需回到 1.12.0，先移除不再需要的归档分页规则，停用当前版以取消图片刷新任务，再覆盖旧包并启用。详见[版本沿革](history.zh-CN.md)。
 
 ### 升级前
 
@@ -60,6 +69,8 @@
 
 ## English · Upgrade checklist
 
+**Version 1.12.2.** Existing field assignments and data remain in place. If you already installed a preview with the same version number, compare its ZIP digest below. Identical packages need no action. To replace a different same-number preview, upload the release ZIP manually. WordPress only offers newer versions. Keep your current update channel unless you intend to switch. [Previous release](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1).
+
 **Before updating.** Verify WordPress 6.8+, PHP 7.4+, the required extensions and public connectivity. Keep the current plugin files and a full database backup. CSV and JSON exports cover only selected records. Keep your own old ZIP, particularly for versions predating the first GitHub release.
 
 Record the homepage mode, active SEO components, field assignments, uninstall policy and working sitemap address. Capture the current public output of the homepage, an article, a page and a product or service. Finish active batches and preserve unsaved work. Rehearse on staging.
@@ -76,6 +87,8 @@ During native scheduled or explicit manual checks, the plugin queries api.github
 
 When reverting to 1.9.6.1, allow compressed trend caches to expire if the old version cannot read them, then rescan. Before reverting to a version older than 1.9.5, review and disable incompatible 302, 307 and 410 rules. Preserve new orders and editorial work before restoring any database snapshot. Recheck the same URLs after rollback.
 
+<a id="checksum"></a>
+
 ## 校验安装包 · Verify the installation ZIP
 
 在下载目录运行与你的系统对应的命令。Run the command for your system in the download directory. Use both files from the same release.
@@ -83,7 +96,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.12.1.zip'
+$zip = '007SEOGEO-1.12.2.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -93,19 +106,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.12.1.zip.sha256
+sha256sum -c 007SEOGEO-1.12.2.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.12.1.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.12.2.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-ad8b9787796d824f74d7b37dc395e79c9e83da0e1a5ff4ec497c8e5054c437b7
+0b1ce54da2992b55656fc074811683fbe9305ef7d0a6827fe570688e78f9f13d
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

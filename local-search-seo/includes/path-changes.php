@@ -89,7 +89,8 @@ function path_change_handle( string $cmd, array $request ) {
 function render_path_changes(): void {
 	$items = path_changes();
 	if ( ! $items ) { return; }
-	echo '<section class="llq-panel llq-moved" id="llq-moved"><h2>最近改过的网址</h2><p>仅保留近 30 天最多 40 条提醒。先检测旧地址，再决定是否添加跳转。</p>';
+	$open = 'path_check' === query_value( 'done' ) || 'path_apply' === query_value( 'done' );
+	echo '<details class="llq-panel llq-moved" id="llq-moved"' . ( $open ? ' open' : '' ) . '><summary>网址变更 · ' . count( $items ) . ' 条提醒</summary><p>显示近 30 天最多 40 条。旧网址返回 404 后可添加 301。</p>';
 	foreach ( array_reverse( $items, true ) as $key => $item ) {
 		$target = route_destination( (int) $item['post'] );
 		if ( ! $target ) { continue; }
@@ -97,11 +98,11 @@ function render_path_changes(): void {
 		$existing = route_lookup( $item['path'] );
 		$recent = $target === ( $item['destination'] ?? '' ) && time() - ( $item['checked'] ?? 0 ) <= 1800;
 		$code = $recent ? (int) $item['code'] : null;
-		$note = '尚未检测或结果已过期';
-		if ( $existing ) { $note = '已有规则，请在规则列表核对启停状态'; }
+		$note = '待检测或已过期';
+		if ( $existing ) { $note = '已有规则，请核对启停状态'; }
 		elseif ( $recent ) {
 			$note = $code ? 'HTTP ' . $code . ' · ' : '';
-			if ( 404 === $code ) { $note .= '旧网址已失效，确认新地址后可添加 301'; }
+			if ( 404 === $code ) { $note .= '请核对新网址后添加 301'; }
 			elseif ( $code >= 300 && $code < 400 ) { $note .= '已跳转，请核对现有去向'; }
 			elseif ( $code >= 200 && $code < 300 ) { $note .= '仍可访问，请保留现有内容'; }
 			else { $note .= '未确认 404，请稍后复查'; }
@@ -118,7 +119,7 @@ function render_path_changes(): void {
 		maintenance_form( 'path_dismiss', $fields );
 		submit_button( '忽略提醒', 'secondary', 'submit', false ); echo '</form></article>';
 	}
-	echo '</section>';
+	echo '</details>';
 }
 
 /** Record public paths only. Never fetch or redirect while terms/posts change. */
@@ -184,9 +185,9 @@ function render_old_paths(): void {
 		return ! empty( $row['path'] ) && $row['time'] > time() - 30 * DAY_IN_SECONDS && ! route_lookup( $row['path'] );
 	} );
 	if ( ! $items ) { return; }
-	echo '<details class="llq-panel"><summary>可能失效的旧路径 · ' . count( $items ) . '</summary><p>近 30 天最多 40 条，仅作提醒。父级变更最多核对 20 个直接子页。请先确认当前响应，不要将全部旧路径转到首页。</p>';
+	echo '<details class="llq-panel"><summary>可能失效的旧路径 · ' . count( $items ) . '</summary><p>近 30 天最多 40 条，父级变更最多检查 20 个直接子页。请先验证响应，避免统一跳转到首页。</p>';
 	foreach ( array_reverse( $items ) as $row ) {
-		echo '<p>' . esc_html( $row['reason'] . ' · ' . $row['path'] ) . '　<a href="' . esc_url( maintenance_url( 'paths', array( 'source' => $row['path'] ) ) . '#llq-path-rules' ) . '">带入规则表单</a></p>';
+		echo '<p>' . esc_html( $row['reason'] . ' · ' . $row['path'] ) . '　<a href="' . esc_url( maintenance_url( 'paths', array( 'source' => $row['path'] ) ) . '#llq-path-rules' ) . '">填写规则</a></p>';
 	}
 	echo '</details>';
 }

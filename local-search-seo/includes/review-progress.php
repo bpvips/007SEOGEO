@@ -203,15 +203,12 @@ function render_audit_changes( array $summary, int $size ): void {
 		if ( $size > TASK_REPORT_LIMIT ) { echo '<p class="description">超过三万页，仅展示当前结果，不缓存全站前后对照。</p>'; }
 		return;
 	}
-	if ( ! $summary['previous'] ) {
-		echo '<p class="description">首次检查已完成，下次可对比变化。</p>';
-		return;
-	}
+	if ( ! $summary['previous'] ) { return; }
 	$parts = array();
 	foreach ( $summary['counts'] as $label => $count ) {
 		if ( $count || '范围变化' !== $label ) { $parts[] = $label . ' ' . number_format_i18n( $count ) . ' 项'; }
 	}
-	echo '<details class="llq-review-changes"><summary>站内待办变化 · ' . esc_html( implode( '，', $parts ) ) . '</summary>';
+	echo '<details class="llq-review-changes"><summary>待办变化</summary><p><strong>' . esc_html( implode( '，', $parts ) ) . '</strong></p>';
 	echo '<p class="description">' . esc_html( '对照 ' . wp_date( 'Y-m-d H:i:s T', $summary['previous'] ) . ' 的记录。按规则比较两次都检查的页面。超出范围不算解决，公开结果另行复检。' ) . '</p>';
 	$shown = 0;
 	foreach ( $summary['current'] as $id => $value ) {

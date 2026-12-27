@@ -1,8 +1,8 @@
-# Local Search SEO 1.12.1
+# Local Search SEO 1.12.2
 # Distributed under GPL v3.
 msgid ""
 msgstr ""
-"Project-Id-Version: local-search-seo 1.12.1\n"
+"Project-Id-Version: local-search-seo 1.12.2\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "X-Domain: local-search-seo\n"
 
@@ -299,4 +299,28 @@ msgstr ""
 
 #: includes/modules/taxonomies.php
 msgid "搜索设置"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "对比手机与桌面 HTML"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "每页最多加查 1 次，不执行脚本"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "核对 robots.txt 和站点地图"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "整批最多加查 14 次"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "抽查规范网址和内链"
+msgstr ""
+
+#: includes/inspection-workbench.php
+msgid "整批最多加查 5 次"
 msgstr ""

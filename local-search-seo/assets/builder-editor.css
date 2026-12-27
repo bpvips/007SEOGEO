@@ -1,28 +1,156 @@
+/* Loaded by the Elementor editor shell only. Never style the page canvas. */
 .llq-builder, .llq-builder * { box-sizing: border-box; }
-.llq-builder { font: 14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; color:#1d2327; }
-.llq-builder [hidden], .llq-builder[hidden] { display:none !important; }
-.llq-builder button { border:1px solid #c5d4e2; background:#fff; color:#135e96; font:inherit; font-size:13px; border-radius:5px; padding:5px 10px; cursor:pointer; }
-.llq-builder button:hover { background:#eaf3fb; }
-.llq-builder :focus-visible { outline:2px solid #2271b1; outline-offset:2px; }
-.llq-builder .llq-builder-open, .llq-builder button[data-save] { background:#2271b1; border-color:#2271b1; color:white; padding:9px 15px; font-weight:600; }
-.llq-builder .llq-builder-open { position:fixed; bottom:22px; inset-inline-end:20px; z-index:9998; display:flex; align-items:center; gap:6px; box-shadow:0 2px 7px #112a441f; }
-.llq-builder .llq-builder-open:hover, .llq-builder button[data-save]:hover { background:#135e96; }
-.llq-builder button[data-save]:disabled { background:#ebeff3; color:#646970; border-color:#dcdcde; cursor:default; }
-.llq-builder svg { width:17px; height:17px; }
-.llq-builder aside { position:fixed; top:66px; bottom:14px; inset-inline-end:12px; z-index:9999; width:min(390px,calc(100vw - 24px)); overflow:auto; padding:0 18px; background:white; border:1px solid #dcdcde; border-radius:9px; box-shadow:0 6px 24px #152f4b22; text-align:start; }
-.llq-builder header, .llq-builder footer { position:sticky; z-index:1; background:white; padding:13px 0; }
-.llq-builder header { top:0; display:flex; align-items:center; justify-content:space-between; font-size:16px; border-bottom:1px solid #e5e8eb; }
-.llq-builder footer { bottom:0; border-top:1px solid #e5e8eb; }
-.llq-builder footer p, .llq-builder .llq-builder-info { font-size:12px; color:#526173; margin:8px 0; overflow-wrap:anywhere; }
-.llq-builder footer [role=status]:not(:empty) { margin-bottom:9px; color:#135e96; }
-.llq-builder label { display:block; font-size:13px; font-weight:600; margin:12px 0; }
-.llq-builder label input:not([type=checkbox]), .llq-builder label textarea, .llq-builder label select {
- display:block; width:100%; font-family:inherit; font-weight:400; line-height:1.6; font-size:14px; margin-top:5px; border-radius:5px; border:1px solid #9ba6b1; background:white; color:#1d2327; padding:7px 9px; height:auto;
+.llq-builder {
+	--llq-builder-line: #dce5f1;
+	--llq-builder-blue: #1357ef;
+	--llq-builder-deep: #0c43c9;
+	color: #102749;
+	font: 14px/1.55 "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
 }
-.llq-builder label textarea { resize:vertical; }
-.llq-builder summary { color:#135e96; cursor:pointer; font-size:13px; }
-.llq-builder .llq-builder-advanced { padding:6px 0 14px; }
-.llq-builder .llq-draft-heading { gap:6px; }
-.llq-builder .llq-draft-heading button.button-link { border:0; padding:0; }
-.llq-builder .llq-draft-row .button { font-size:12px; padding:4px 6px; }
-@media(max-height:540px){ .llq-builder footer { position:static; } }
+.llq-builder [hidden], .llq-builder[hidden] { display: none !important; }
+.llq-builder button {
+	background: white;
+	border: 1px solid #becfe7;
+	border-radius: 7px;
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--llq-builder-deep);
+	padding: 6px 11px;
+	cursor: pointer;
+}
+.llq-builder button:hover { background: #edf5ff; }
+.llq-builder :focus-visible { outline: 2px solid var(--llq-builder-blue); outline-offset: 3px; }
+.llq-builder .llq-builder-open {
+	position: fixed;
+	inset-block-end: max(22px, env(safe-area-inset-bottom));
+	inset-inline-end: 20px;
+	z-index: 9998;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	border-radius: 11px;
+	border-color: #b4c9ed;
+	box-shadow: 0 3px 9px #10274914, 0 8px 24px #1b60cb14;
+	padding: 8px 14px 8px 10px;
+	color: #123569;
+	font-size: 14px;
+	font-weight: 700;
+	letter-spacing: .045em;
+}
+.llq-builder .llq-builder-open:hover { background: #f8fbff; color: var(--llq-builder-deep); border-color: var(--llq-builder-blue); }
+.llq-builder .llq-builder-open::before, .llq-builder aside > header strong::before {
+	content: "";
+	width: 29px;
+	height: 25px;
+	flex: none;
+	background: url("brand-mark.svg") center / contain no-repeat;
+}
+.llq-builder button[data-save] {
+	width: 100%;
+	background: var(--llq-builder-blue);
+	color: white;
+	border-color: var(--llq-builder-blue);
+	border-radius: 8px;
+	padding: 10px 12px;
+	font-weight: 600;
+	font-size: 14px;
+}
+.llq-builder button[data-save]:hover { background: var(--llq-builder-deep); }
+.llq-builder button[data-save]:disabled {
+	background: #edf2f9;
+	border-color: var(--llq-builder-line);
+	color: #596d87;
+	cursor: default;
+}
+.llq-builder svg { width: 17px; height: 17px; }
+.llq-builder aside {
+	position: fixed;
+	top: 64px;
+	bottom: max(14px, env(safe-area-inset-bottom));
+	inset-inline-end: 12px;
+	z-index: 9999;
+	width: min(414px, calc(100vw - 24px));
+	padding: 0 18px;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scroll-padding-block: 78px 130px;
+	color: #102749;
+	background: white;
+	border: 1px solid var(--llq-builder-line);
+	border-radius: 14px;
+	box-shadow: 0 6px 16px #10274910, 0 16px 50px #1027491f;
+	text-align: start;
+	overflow-wrap: anywhere;
+}
+.llq-builder aside > :is(header, footer) {
+	position: sticky;
+	z-index: 2;
+	background: white;
+	margin-inline: -18px;
+	padding: 12px 18px;
+}
+.llq-builder aside > header {
+	top: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 16px;
+	border-bottom: 1px solid var(--llq-builder-line);
+}
+.llq-builder aside > header strong { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; }
+.llq-builder [data-close] { color: #435879; border-color: transparent; padding-inline: 8px; flex-shrink: 0; }
+.llq-builder aside > footer { bottom: 0; border-top: 1px solid var(--llq-builder-line); }
+.llq-builder footer p, .llq-builder .llq-builder-info { font-size: 13px; color: #4e6178; margin: 8px 0; overflow-wrap: anywhere; }
+.llq-builder footer p { margin-top: 0; }
+.llq-builder footer [role="status"]:not(:empty) { margin-bottom: 9px; color: var(--llq-builder-deep); }
+.llq-builder label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0; }
+.llq-builder label :is(input:not([type="checkbox"]), textarea, select) {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	font-family: inherit;
+	font-weight: 400;
+	line-height: 1.6;
+	font-size: 14px;
+	margin-top: 5px;
+	border-radius: 7px;
+	border: 1px solid #9caec3;
+	background-color: white;
+	color: #102749;
+	padding: 8px 10px;
+	height: auto;
+}
+.llq-builder label textarea { resize: vertical; min-height: 82px; }
+.llq-builder label :is(input, textarea, select):focus-visible {
+	outline: 2px solid transparent;
+	border-color: var(--llq-builder-blue);
+	box-shadow: 0 0 0 3px #1357ef1c;
+}
+.llq-builder summary, .llq-builder a { color: var(--llq-builder-deep); cursor: pointer; font-size: 13px; }
+.llq-builder a { text-decoration: underline; text-underline-offset: 3px; }
+.llq-builder .llq-builder-advanced { padding: 10px 0 16px; }
+.llq-builder .llq-draft { padding-inline: 12px; }
+.llq-builder .llq-draft-heading { gap: 6px; }
+.llq-builder .llq-draft-heading button.button-link { border: 0; padding: 2px; }
+.llq-builder .llq-draft-row .button { font-size: 12px; padding: 5px 8px; }
+@media (max-width: 450px) {
+	.llq-builder aside { padding-inline: 13px; }
+	.llq-builder aside > :is(header, footer) { margin-inline: -13px; padding-inline: 13px; }
+	.llq-builder label :is(input:not([type="checkbox"]),textarea,select) { font-size: 16px; }
+}
+@media (max-height: 540px) {
+	.llq-builder aside > footer { position: static; }
+	.llq-builder aside { scroll-padding-block-end: 10px; }
+}
+@media (max-height: 325px) {
+	.llq-builder aside > header { position: static; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.llq-builder button { transition: border-color .17s, background-color .17s, color .17s; }
+	.llq-builder .llq-builder-open::before { transition: transform .22s ease; }
+	.llq-builder .llq-builder-open:hover::before { transform: translateY(-2px) rotate(-6deg); }
+	.llq-builder aside:not([hidden]) { animation: llq-builder-enter .22s cubic-bezier(.16,.7,.24,1); }
+}
+@keyframes llq-builder-enter { from { opacity: .72; transform: translateY(9px); } }

@@ -1,74 +1,103 @@
-# 007SEOGEO
+<div align="center">
+  <img src="local-search-seo/assets/brand-mark.svg" width="78" alt="凌凌漆">
+  <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
+  <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
+  <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip"><strong>下载 1.12.2 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+</div>
 
-**Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
+![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
 
-[中文说明](README.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.1/007SEOGEO-1.12.1.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
+*WordPress 隔离测试站实机截图。图中页面、复检样本和数字用于演示，地球动画不表示实时流量。*
 
-The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
+**你已经改了标题，访客为什么还看到旧的？** 打开「SEO 优化 → 公开页面复检」，输入本站网址。把保存的预览、负责输出的组件和匿名请求收到的 HTML 放在一起看，就能判断下一步该查编辑器、主题、其他 SEO 插件还是缓存。
 
-## Why use 007SEOGEO?
+007SEOGEO 适合用 WordPress 运营企业官网、外贸独立站、内容站和商品目录的站长、编辑、开发者及代运营团队。站内分析和问答整理无需 AI 账号或外部 API 密钥。
 
-You changed a page title, but visitors still see the old one. Before editing again, compare the **saved preview**, the **component responsible for the field**, and the **HTML returned to an anonymous request**. If a theme owns the title or the response might be cached, the next step is different.
+## 从你的任务开始
 
-![Google desktop preview in the WordPress editor, using a sample nature school page](docs/images/search-preview.png)
-
-*Editor preview on a test site. Use a public recheck to see what visitors receive.*
-
-| I want to… | Start here |
+| 想解决的问题 | 打开这里 |
 | --- | --- |
-| Check a site without changing its settings | [First audit and user guide](docs/guide.md) |
-| Decide if the plugin fits my site | [Strengths, trade-offs and examples](docs/why.md) |
-| See what changed or upgrade safely | [Changelog](CHANGELOG.md) · [Upgrade and rollback](docs/updates.md) |
-| Investigate a stale result or find an earlier change | [Reports, logs and troubleshooting](docs/operations.md) |
-| Build or integrate the plugin | [Developer guide](docs/development.md) · [Contributing](CONTRIBUTING.md) |
+| 第一次安装，想先检查首页 | [从下载到第一次复检](docs/tutorial.zh-CN.md#install) |
+| 同一页出现两条描述，或设置已保存却没生效 | [核对字段分工](docs/tutorial.zh-CN.md#owner) |
+| 两个页面用了同一个搜索标题 | [跟着实例预览、批改和撤回](docs/tutorial.zh-CN.md#batch) |
+| 想在编辑文章时预览 Google 和百度结果 | [单篇优化与编辑器](docs/tutorial.zh-CN.md#edit) |
+| 网站检查完成，公开输出却未验证 | [区分三种检查](docs/tutorial.zh-CN.md#audit) |
+| 站点地图打不开、分页重复、旧链接失效 | [地图与网址维护](docs/tutorial.zh-CN.md#sitemap) |
+| 想让产品参数、品牌事实和答案更易核对 | [GEO 问答从草稿到公开正文](docs/tutorial.zh-CN.md#geo) |
+| 旧站升级、迁移、排查记录 | [升级与回退](docs/updates.md) · [运行记录与排障](docs/operations.zh-CN.md) |
 
-## Install
+## 四个工作区
 
-1. Back up your site files and database. Test the upgrade on a staging site first.
-2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.12.1.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
-3. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the installable ZIP, and activate it. To install from a checkout, copy only the [local-search-seo](local-search-seo) directory into `wp-content/plugins/`.
-4. In **系统设置 → 公开输出**, check which component owns each SEO field. If another plugin or your theme already emits a tag, review the public output before changing its owner.
-
-Requires WordPress 6.8 or newer and PHP 7.4 or newer. Enable DOM, mbstring and cURL for HTML inspection. Public checks need an HTTPS site that the server can reach at its own public address. No AI account or external API key is required.
-
-## A first check
-
-Open **SEO 优化 → 公开页面复检**. Enter `0` for the homepage or select up to three public content IDs. Compare the saved preview with the measured title, description, canonical URL, robots directives, structured data and sharing tags. If the response does not establish freshness, the report keeps that uncertainty visible.
-
-| Task | What you can do |
+| 工作区 | 主要能力 |
 | --- | --- |
-| Search appearance | Preview desktop and mobile results for Google and Baidu, inspect title length, and check which fields are delegated. Search engines may rewrite snippets. |
-| Site checks | Review duplicate titles, headings, image descriptions, internal links, redirects, 404 records and sitemap output. |
-| Structured data | Set conditional templates, check article and product details, and compare missing fields with published content. |
-| Editing and recovery | Preview changes, review recent SEO field history, import or export UTF-8 CSV, and undo eligible batches. |
-| GEO | Prepare a draft with up to three questions per page, review the evidence, and explicitly confirm insertion into published content. |
+| **优化总览** | 查看进度、优先任务、复检样本和可见性。点击具体问题进入对应页面。 |
+| **SEO 优化** | 网站检查、匿名复检、搜索预览、重复标题与描述、标题层级、内链、图片、结构化数据、分享标签、批量修改、导入导出、跳转及 404。 |
+| **GEO 优化** | 按页面用途核对正文、型号、参数、适用条件和公开出处。每页可整理最多三组问答，先预览，再决定是否写入。 |
+| **系统设置** | 首页与可见性、按字段分配输出、网站主体和机构资料、模板、站点地图、清理策略。 |
 
-The plugin does not measure rankings or guarantee indexing, AI citations or recommendations.
+在 WordPress 原生编辑器及兼容的构造器中，也可以处理单篇内容。支持情况取决于内容类型、字段来源、编辑权限和构造器版本。详见[功能与兼容范围](docs/features.zh-CN.md)。
 
-## What changed in 1.12.1
+## 为什么要把预览、分工和实测分开
 
-Review archive pagination separately from individual pages, compare recent samples without assuming a cache refresh and see which template or output component needs attention. Scans adapt to available PHP memory. [Using the new checks](docs/guide.md).
+- **定位修改入口。** 模板可以生成预览，但最终标签可能由主题、Yoast SEO 或 Rank Math 提供。普通复检只记录证据，不会替你切换负责方。
+- **保留不确定性。** 报告分别说明有没有收到 HTML、缓存时效是否确认、哪些字段可对照。站内检查进度达到 100% 也不能证明每个公开页面都正确。
+- **可以先试一页。** 批量修改先给出逐字段对照。撤回时跳过后续人工改动。GEO 问答只更新插件写入且未被改动的区域。
+- **区分内容质量和平台表现。** 结构化数据、标题预览及出处检查用于发现可修正的问题。插件不提供实时排名、外部 AI 引用监测或收录保证。
 
-## Data and updates
+[适用场景与取舍](docs/why.md) · [中文操作手册](docs/guide.zh-CN.md) · [完整文档中心](docs/README.md)
 
-Diagnostic requests go to your own site and may pass through your hosting provider or CDN. The plugin stores settings, metadata, review records, drafts and change history in WordPress. Review your site's privacy requirements before enabling 404 logging. Uninstall retains data by default. Optional cleanup preserves published page content.
+<details>
+<summary><strong>查看公开复检与手机界面</strong></summary>
 
-For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first. [Update source and privacy](docs/updates.md). WordPress checks GitHub Releases for this self-hosted plugin. Automatic installation stays under your control.
+![公开复检按行展示采样时预览、公开实测和结论](docs/images/1.12.2/recheck.png)
 
-This release is distributed through GitHub. The separate WordPress.org build omits the GitHub updater. See [validation results and limits](docs/development.md#checks-121). The existing 1.10.0 directory submission is separate from this release.
+<p align="center">
+  <img src="docs/images/1.12.2/mobile.png" width="30%" alt="窄屏总览">
+  <img src="docs/images/1.12.2/audit-mobile.png" width="30%" alt="窄屏网站检查">
+  <img src="docs/images/1.12.2/settings-mobile.png" width="30%" alt="窄屏首页设置">
+</p>
 
-## Verify and build
+手机画面采用浏览器窄屏视口，公开复检图来自受控 HTML 样本。
 
-Run these commands from the repository root with PHP, Python 3 and Node.js on your PATH.
+</details>
+
+<a id="install"></a>
+
+## 安装与首次检查
+
+1. 备份站点文件和数据库。下载 [007SEOGEO-1.12.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
+3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
+4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
+
+公开复检需要 DOM、mbstring、cURL 及服务器可访问的本站公开地址。内网开发环境仍可先检查已保存正文。匿名复检不会执行页面 JavaScript。[查看网络要求和排障](docs/operations.zh-CN.md)
+
+## 版本与更新
+
+**1.12.2** 更新品牌、总览和编辑面板，精简重复说明，长证据按需展开。右上角可关闭界面动效，网站访客不会加载总览动画。安装过相同版本号的早期预览包时，如需更换请手动覆盖。
+
+- GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+
+## 数据与隐私
+
+配置、检测记录、草稿和修改历史保存在 WordPress。公开复检访问本站，可能经过主机或 CDN。GitHub 版检查更新和下载安装包时访问 GitHub。启用 404 记录前请核对路径是否含敏感信息。卸载默认保留数据，选择清理也会保留已发布正文。详见[数据去向、保留期限及故障排查](docs/operations.zh-CN.md)。
+
+<a id="verify-and-build"></a>
+
+## 开发与贡献
+
+从仓库根目录执行以下命令，需要 PHP、Node.js 和 Python 3。构建脚本要求输出文件名尚不存在。
 
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.1.zip
+python tests/build-release.py 007SEOGEO-1.12.2.zip
 ```
 
-[GitHub Actions](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) runs the syntax and offline checks on PHP 7.4 and 8.3. The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.
+[开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)
 
-## Attribution
+作者 [凌凌漆](https://bpvips.com/) · [GPL v3](LICENSE)。部分元数据和摘要逻辑改编自 [Slim SEO 4.11.7](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags)，Copyright (C) 2010–2025 Tran Ngoc Tuan Anh。[上游版权说明](local-search-seo/readme.txt)
 
-Parts of the metadata and excerpt logic are adapted from [Slim SEO 4.11.7](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags), Copyright (C) 2010–2025 Tran Ngoc Tuan Anh. See the [upstream notices](local-search-seo/readme.txt) and [license](LICENSE).
+**English** · Audit saved content, compare anonymous HTML with your SEO settings, and review sourced answers in WordPress. [English overview](README.en.md) · [User guide](docs/guide.md) · [Upgrade and rollback](docs/updates.md)

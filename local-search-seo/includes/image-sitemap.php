@@ -117,17 +117,21 @@ function render_image_map_settings(): void {
 	$server = wp_sitemaps_get_server();
 	$provider = $server->registry->get_provider( 'llqimages' );
 	echo '<h2>图片 XML 地图</h2>';
-	if ( ! $on ) { echo '<p>本站图片地图未启用。常规站点地图和图片说明检查不受影响。已有其他组件提供图片地图时，无需重复开启。</p>'; }
 	if ( 'map' === query_value( 'llq_saved' ) ) { workspace_message( '图片地图设置已保存。' ); }
 	if ( output_seo_provider() || ! $server->sitemaps_enabled() || ! get_option( 'blog_public' ) || ! $server->registry->get_provider( 'posts' ) ) {
-		echo '<p>当前由其他组件管理或核心地图不可用，本站图片地图暂停。请核对地图负责方和站点可见性。</p>';
-		if ( ! $on ) { return; }
+		if ( ! $on ) {
+			echo '<p>未启用。当前由其他组件管理，或 WordPress 核心地图不可用。</p>';
+			return;
+		}
+		echo '<p>图片地图已暂停。请核对核心地图、输出分工和站点可见性。</p>';
 	} elseif ( $on && $provider instanceof Image_Provider ) {
 		echo '<p>已启用 · <a href="' . esc_url( $server->index->get_index_url() ) . '" target="_blank" rel="noopener">查看核心地图索引</a>。查找 llqimages 子地图。</p>';
 	} elseif ( $on ) {
 		echo '<p>图片地图未能注册，请检查地图组件。</p>';
+	} else {
+		echo '<p>未启用。其他组件已提供图片地图时，无需重复开启。</p>';
 	}
-	echo '<p>仅列出公开页面及可核对的本站媒体库图片。不会创建附件详情页。各页可在「分享与图片」单独排除。</p>';
+	echo '<details><summary>收录范围</summary><p>仅列出公开页面及可核对的本站媒体库图片。不会创建附件详情页。可在「分享与图片」排除单页。</p><p>此开关不影响常规站点地图和图片说明检查。</p></details>';
 	if ( $on && $provider instanceof Image_Provider ) {
 		foreach ( $provider->get_object_subtypes() as $slug => $subtype ) {
 			$job = get_transient( image_map_cache_key( $slug ) . '_job' );
@@ -140,9 +144,9 @@ function render_image_map_settings(): void {
 		if ( $recent && ! empty( $sample['total'] ) ) {
 			echo '<p>' . esc_html( sprintf( '本次完整读取 %d / %d 份本站图片子地图。', $sample['sampled'], $sample['total'] ) ) . '</p>';
 		} else {
-			echo '<p>请先检测地图，再用「公开网址检查」对照有图页面与实际 XML。</p>';
+			echo '<p>请先检测地图，再核对图片地图覆盖情况。</p>';
 		}
-		echo '<p><a href="' . esc_url( coverage_url() ) . '">查看公开网页与图片地图对照</a></p>';
+		echo '<p><a href="' . esc_url( coverage_url() ) . '">对照页面与图片地图</a></p>';
 	}
 	social_form( 'map', $settings, $on ? '停止将图片子地图列入核心地图？' : '将符合条件的本站图片列入公开 XML 子地图？请确认其他组件没有生成图片地图。' );
 	echo '<input type="hidden" name="images" value="' . ( $on ? 'off' : 'on' ) . '">';

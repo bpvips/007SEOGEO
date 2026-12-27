@@ -6,11 +6,11 @@ Keep changes focused. Preserve compatibility with existing WordPress data, field
 
 Run the [verification commands](README.md#verify-and-build) before opening a pull request. For front-end changes, compare anonymous HTML or sitemap XML before and after the change.
 
-Before reporting an issue, see the [diagnostic checklist](docs/operations.md) and the [developer guide](docs/development.md). For a user-visible change, update both user guides and add a concise entry under **Unreleased** in the [changelog](CHANGELOG.md). Describe any new default, stored data, external request or recovery step.
+Before reporting an issue, see the [diagnostic checklist](docs/operations.md) and the [developer guide](docs/development.md). For a user-visible change, update the [English](docs/guide.md) and [Chinese](docs/guide.zh-CN.md) guides, [walkthrough](docs/tutorial.zh-CN.md) and affected screenshots and add a concise entry under **Unreleased** in the [changelog](CHANGELOG.md). Describe any new default, stored data, external request or recovery step.
 
 ## 中文贡献指南
 
-提交前先查阅[运行记录与排障](docs/operations.zh-CN.md)及[开发者指南](docs/development.md)。面向站长的功能变更请同步更新中英文使用指南，并在[版本日志](CHANGELOG.md)的「尚未发布」下说明默认行为、数据影响和恢复方式。
+提交前先查阅[运行记录与排障](docs/operations.zh-CN.md)及[开发者指南](docs/development.md)。面向站长的功能变更请同步更新中英文使用指南、[图解教程](docs/tutorial.zh-CN.md)及受影响的截图，并在[版本日志](CHANGELOG.md)的「尚未发布」下说明默认行为、数据影响和恢复方式。
 
 ## 复现和修改
 

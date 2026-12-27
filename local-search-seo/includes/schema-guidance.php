@@ -23,11 +23,9 @@ function render_product_record( array $data ): void {
 		echo '</dl></details>';
 	}
 	if ( $data['managed'] ) {
-		echo '<p>商品图谱由商城或其他组件负责，本站跳过重复输出。请在公开页面复检中核对实际结果。</p>';
+		echo '<p>商品结构化数据由其他组件负责，请复检公开页面。</p>';
 	} elseif ( ! $data['model'] && ! $data['conflicts'] && ! $data['store'] ) {
-		echo '<p>尚未确认型号。请在商品资料中填写，或核对公开标题、规格表与字段映射。</p>';
-	} else {
-		echo '<p class="description">这里只展示生成依据。保存后请复检公开页面，确认商品资料与图谱相符。</p>';
+		echo '<p>型号未确认，请检查商品资料、规格表或字段映射。</p>';
 	}
 	foreach ( $data['conflicts'] as $reason ) { echo '<p>' . wp_kses_post( workspace_status( '待核对' ) ) . ' ' . esc_html( $reason ) . '</p>'; }
 	echo '</div>';
@@ -40,44 +38,44 @@ function render_start_guide( array $items, bool $first ): void {
 	$person = 'person' === $profile['type'];
 	$skip = 'none' === $profile['type'];
 	$name = $person ? $profile['name'] : ( $settings['organization'] ?? '' );
-	$publisher = $skip ? '已选择不声明' : ( $name ? ( $person ? '个人 · ' : '组织 · ' ) . $name : '请选择个人或组织，也可以跳过' );
+	$publisher = $skip ? '已选择不声明' : ( $name ? ( $person ? '个人 · ' : '组织 · ' ) . $name : '选择个人或组织，可跳过' );
 	$owner = output_seo_provider();
 	$delegated = output_is_manually_delegated( 'schema', $settings );
-	$schema = $owner ? '已识别 ' . $owner . '，先检查已有图谱' : ( $delegated ? '全站已交给其他组件' : ( empty( $settings['schema'] ) ? '本站未开启图谱' : '本站已开启，逐页核对' ) );
+	$schema = $owner ? '已识别 ' . $owner . '，请核对输出' : ( $delegated ? '其他组件负责' : ( empty( $settings['schema'] ) ? '本站未开启' : '本站已开启，待复检' ) );
 	$types = array();
 	foreach ( managed_post_types() as $type ) {
 		if ( inferred_product_type( $type ) ) { $types[] = $type; }
 	}
-	$catalog = 'off' === ( $profile['modules']['product'] ?? 'auto' ) ? '商品模块已关闭' : ( $types ? '已识别 ' . implode( '、', $types ) : '没有商品时可跳过' );
-	$sample = '用首页和一个代表页面核对输出';
+	$catalog = 'off' === ( $profile['modules']['product'] ?? 'auto' ) ? '商品模块已关闭' : ( $types ? '已识别 ' . implode( '、', $types ) : '无商品可跳过' );
+	$sample = '先检查首页和代表页';
 	if ( $items ) {
 		$verified = count( array_filter( $items, static function ( $item ) { return empty( $item['needs_recheck'] ) && '已验证' === $item['status']; } ) );
-		$sample = sprintf( '最近 %d 页，%d 页已确认响应时效', count( $items ), $verified );
+		$sample = sprintf( '最近 %d 页，已确认时效 %d 页', count( $items ), $verified );
 	}
 	$org_url = $site . '#llq-organization';
 	$subject_url = $site . '#llq-profile';
 	if ( ! $person && ! $skip && ! $name ) {
-		$publisher = 'organization' === $profile['type'] ? '组织名称待填写' : '组织站可填写机构名称，个人站可选署名';
+		$publisher = 'organization' === $profile['type'] ? '组织名称待填写' : '选择机构或个人';
 	}
-	$crumbs = empty( $settings['schema_breadcrumbs'] ) ? '未开启。已有页面导航时只需按需开启图谱' : '已勾选，需复检内页确认实际输出';
+	$crumbs = empty( $settings['schema_breadcrumbs'] ) ? '未开启，按需启用' : '已勾选，待复检内页';
 	if ( ! empty( $settings['schema_breadcrumbs'] ) && ( empty( $settings['schema'] ) || $owner || $delegated ) ) {
-		$crumbs = '已勾选，本站未接管图谱。请核对现有输出';
+		$crumbs = '已勾选，本站未接管';
 	}
 	$steps = array(
 		array( '网站主体', $publisher, ! $person && ! $skip && 'organization' === $profile['type'] ? $org_url : $subject_url ),
-		array( '结构化数据负责方', $schema, $site . '#llq-output-owner' ),
+		array( '结构化数据', $schema, $site . '#llq-output-owner' ),
 		array( '商品来源', $catalog, $site . '#llq-profile' ),
-		array( '栏目路径', $crumbs, $org_url ),
+		array( '面包屑', $crumbs, $org_url ),
 		array( '公开复检', $sample, inspection_url( array( 'ids' => 0 ) ) ),
 	);
-	echo '<details class="llq-panel llq-guide"' . ( $first ? ' open' : '' ) . '><summary>' . wp_kses( ui_icon( 'setup' ), ui_icon_elements() ) . '首次配置与复核</summary><ol>';
+	echo '<details class="llq-panel llq-guide"' . ( $first ? ' open' : '' ) . '><summary>' . wp_kses( ui_icon( 'setup' ), ui_icon_elements() ) . '配置清单</summary><ol>';
 	foreach ( $steps as $step ) {
 		echo '<li><a href="' . esc_url( $step[2] ) . '">' . esc_html( $step[0] ) . '</a><div class="description">' . esc_html( $step[1] ) . '</div></li>';
 	}
 	echo '</ol>';
 	$last = get_transient( 'llq_preview_setup_last_' . get_current_user_id() );
 	if ( is_string( $last ) && wp_is_uuid( $last, 4 ) && get_transient( quick_setup_key( $last ) ) ) {
-		echo '<a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">查看最近一次快速配置与撤回记录</a>';
+		echo '<a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">最近的配置与撤回</a>';
 	}
 	if ( ! $person && ! $skip && ! $name ) {
 		echo '<p><a href="' . esc_url( $org_url ) . '">填写公开机构名称</a></p>';

@@ -5,6 +5,7 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/sitemap-inspection.php';
 require_once __DIR__ . '/workspace-visuals.php';
+require_once __DIR__ . '/brand.php';
 require_once __DIR__ . '/item-status.php';
 require_once __DIR__ . '/confirm.php';
 require_once __DIR__ . '/search-preview.php';
@@ -84,7 +85,7 @@ function redirect_old_menus() {
 
 function add_settings_page() {
 	$slug = 'local-search-seo';
-	$overview = add_menu_page( PLUGIN_NAME, '凌凌漆 SEO + GEO', 'manage_options', $slug, __NAMESPACE__ . '\render_overview', 'dashicons-chart-area', 58 );
+	$overview = add_menu_page( PLUGIN_NAME, '凌凌漆 SEO + GEO', 'manage_options', $slug, __NAMESPACE__ . '\render_overview', plugins_url( 'assets/brand-mark.svg', dirname( __DIR__ ) . '/local-search-seo.php' ), 58 );
 	add_submenu_page( $slug, PLUGIN_NAME, __( '优化总览', 'local-search-seo' ), 'manage_options', $slug, __NAMESPACE__ . '\render_overview' );
 	$audit = add_submenu_page( $slug, '网站检查', __( 'SEO 优化', 'local-search-seo' ), 'manage_options', 'local-search-seo-audit', __NAMESPACE__ . '\render_audit_screen' );
 	$geo = add_submenu_page( $slug, 'GEO 正文', __( 'GEO 优化', 'local-search-seo' ), 'edit_posts', 'local-search-seo-geo-compose', __NAMESPACE__ . '\render_geo' );
@@ -111,14 +112,27 @@ function add_settings_page() {
 	} );
 	add_action( 'load-' . $audit, __NAMESPACE__ . '\audit_apply_pending' );
 	add_action( 'admin_enqueue_scripts', static function ( $hook ) use ( $overview, $audit, $inspect, $settings, $workspace_hooks ) {
+		// Keep only the native menu icon legible on dark and custom admin colour schemes.
+		wp_add_inline_style( 'common', '#adminmenu #toplevel_page_local-search-seo .wp-menu-image img{width:23px;height:19px;padding-top:7px;opacity:1}#adminmenu #toplevel_page_local-search-seo.wp-has-current-submenu .wp-menu-image img{filter:brightness(0) invert(1)}' );
 		$assets = plugins_url( 'assets/', dirname( __DIR__ ) . '/local-search-seo.php' );
+		if ( 'plugins.php' === $hook ) {
+			wp_enqueue_style( 'local-search-seo-plugin-row', $assets . 'plugin-row.css', array(), PLUGIN_VERSION );
+		}
 		$screen = get_current_screen();
 		$editor = $screen && in_array( $hook, array( 'post.php', 'post-new.php' ), true ) && in_array( $screen->post_type, managed_post_types(), true );
-		$ui = PLUGIN_VERSION;
+		$ui = ASSET_VERSION;
 		if ( $editor || $settings === $hook || ( 'term.php' === $hook && optional_module( 'taxonomies' ) ) ) { search_preview_assets(); }
 		if ( $editor || in_array( $hook, $workspace_hooks, true ) ) {
 			wp_enqueue_style( 'local-search-seo-workspace', $assets . 'workspace.css', array(), $ui );
 			wp_enqueue_script( 'local-search-seo-workspace', $assets . 'workspace.js', array(), $ui, true );
+		}
+		if ( in_array( $hook, $workspace_hooks, true ) ) {
+			wp_enqueue_style( 'local-search-seo-brand', $assets . 'brand.css', array( 'local-search-seo-workspace' ), $ui );
+			wp_enqueue_script( 'local-search-seo-motion', $assets . 'motion.js', array( 'local-search-seo-workspace' ), $ui, true );
+			if ( $overview === $hook ) {
+				wp_enqueue_style( 'local-search-seo-overview', $assets . 'overview.css', array( 'local-search-seo-brand' ), $ui );
+				wp_enqueue_script( 'local-search-seo-orbit', $assets . 'orbit.js', array( 'local-search-seo-motion' ), $ui, true );
+			}
 		}
 		if ( $editor && in_array( $screen->post_type, audit_content_types(), true ) ) {
 			wp_enqueue_style( 'llq-editor-check', $assets . 'editor-check.css', array( 'local-search-seo-workspace' ), $ui );
@@ -151,7 +165,7 @@ function add_settings_page() {
 }
 
 function render_workspace_header( string $module, string $title, string $description = '' ): void {
-	$symbol = array( 'overview' => 'brand', 'settings' => 'settings', 'geo' => 'geo', 'setup' => 'setup' )[ $module ] ?? 'brand';
+	$symbol = array( 'overview' => 'overview', 'settings' => 'settings', 'geo' => 'geo', 'setup' => 'setup', 'audit' => 'audit', 'bulk' => 'bulk', 'paths' => 'paths' )[ $module ] ?? 'inspect';
 	?>
 	<header class="llq-page-head">
 		<span class="llq-page-mark"><?php echo wp_kses( ui_icon( $symbol ), ui_icon_elements() ); ?></span>
@@ -160,9 +174,6 @@ function render_workspace_header( string $module, string $title, string $descrip
 			if ( isset( $parts[1] ) ) { echo '<span class="llq-parent">' . esc_html( $parts[0] ) . ' / </span>'; }
 			echo esc_html( $parts[1] ?? $parts[0] );
 		?></h1>
-		<?php if ( 'overview' === $module ) : ?>
-			<span class="llq-wordmark">凌凌漆 SEO + GEO <small>v<?php echo esc_html( PLUGIN_VERSION ); ?></small></span>
-		<?php endif; ?>
 		<?php if ( $description ) : ?><p><?php echo esc_html( $description ); ?></p><?php endif; ?>
 	</header>
 	<?php
@@ -170,6 +181,7 @@ function render_workspace_header( string $module, string $title, string $descrip
 
 function workspace_status( string $status ): string {
 	static $tones = array(
+		'允许索引' => 'is-good', '建议不索引本站' => 'is-warning',
 		'已解决' => 'is-good', '仍存在' => 'is-warning', '新增' => 'is-action', '待验证' => 'is-warning',
 		'通过' => 'is-good', '一致' => 'is-good', '可对照项一致' => 'is-good',
 		'实测可访问' => 'is-good', '本次访问失败' => 'is-action', '未读到有效地图' => 'is-action',
@@ -200,6 +212,7 @@ function workspace_empty( string $heading, string $description = '' ): void {
 }
 
 function render_seo_navigation( string $current ): void {
+	render_brand_bar( 'seo' );
 	$pages = array( 'audit' => __( '网站检查', 'local-search-seo' ), 'inspect' => __( '公开页面复检', 'local-search-seo' ), 'bulk' => __( '批量修改', 'local-search-seo' ), 'paths' => __( '网址维护', 'local-search-seo' ) );
 	echo '<nav class="nav-tab-wrapper llq-tabs" aria-label="SEO 优化">';
 	foreach ( $pages as $key => $label ) {
@@ -244,10 +257,11 @@ function home_preview_hash( string $value ): string {
 
 function render_home_input( string $key, string $id, string $value, bool $readonly = false ): void {
 	$name = 'local_search_seo_home[' . $key . ']';
+	$hint = ! $readonly && $id === 'local-seo-home-' . $key ? '留空并保存后自动生成' : '';
 	if ( 'title' === $key ) {
-		echo '<input class="large-text" type="text" id="' . esc_attr( $id ) . '" ' . ( $readonly ? 'readonly' : 'name="' . esc_attr( $name ) . '"' ) . ' value="' . esc_attr( $value ) . '">';
+		echo '<input class="large-text" type="text" id="' . esc_attr( $id ) . '" placeholder="' . esc_attr( $hint ) . '" ' . ( $readonly ? 'readonly' : 'name="' . esc_attr( $name ) . '"' ) . ' value="' . esc_attr( $value ) . '">';
 	} else {
-		echo '<textarea class="large-text" rows="3" id="' . esc_attr( $id ) . '" ' . ( $readonly ? 'readonly' : 'name="' . esc_attr( $name ) . '"' ) . '>' . esc_textarea( $value ) . '</textarea>';
+		echo '<textarea class="large-text" rows="3" id="' . esc_attr( $id ) . '" placeholder="' . esc_attr( $hint ) . '" ' . ( $readonly ? 'readonly' : 'name="' . esc_attr( $name ) . '"' ) . '>' . esc_textarea( $value ) . '</textarea>';
 	}
 }
 
@@ -268,25 +282,24 @@ function render_home_field( string $key, string $label, int $front, string $save
 	<div class="llq-home-field">
 		<div class="llq-panel-heading">
 			<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label>
-			<?php echo wp_kses_post( workspace_status( $source ) ); ?>
+			<?php if ( $fixed || $automatic ) { echo wp_kses_post( workspace_status( $source ) ); } ?>
+			<?php if ( $fixed && $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">编辑固定首页</a><?php endif; ?>
 		</div>
 		<?php render_home_input( $key, $id, $value, $fixed ); ?>
 		<?php if ( $fixed ) : ?>
-			<p class="description">此项只读。<?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">去固定首页修改</a><?php else : ?>需要首页编辑权限。<?php endif; ?></p>
+			<?php if ( ! $edit ) : ?><p class="description">只读，需要首页编辑权限。</p><?php endif; ?>
 			<details>
 				<summary>编辑备用<?php echo esc_html( $label ); ?></summary>
-				<p class="description">清空固定首页编辑器里的对应字段后，才会使用这里的内容。</p>
+				<p class="description">固定首页的对应字段留空时使用。</p>
 				<label class="screen-reader-text" for="<?php echo esc_attr( $id . '-fallback' ); ?>">备用<?php echo esc_html( $label ); ?></label>
 				<?php render_home_input( $key, $id . '-fallback', $saved ); ?>
 			</details>
 		<?php elseif ( $automatic ) : ?>
 			<input type="hidden" name="local_search_seo_home[auto_<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( home_preview_hash( $value ) ); ?>">
-			<p class="description"><?php echo 'title' === $key ? '来自站点名称和副标题。' : '依次取自首页摘要、正文或站点副标题。'; ?></p>
-		<?php else : ?>
-			<p class="description">清空并保存可恢复自动生成。</p>
+			<?php if ( '' !== $value ) : ?><p class="description"><?php echo 'title' === $key ? '取自站点名称和副标题' : '依次取首页摘要、正文或站点副标题'; ?></p><?php endif; ?>
 		<?php endif; ?>
 		<?php if ( 'local' !== $owner ) : ?>
-			<p class="llq-owner-note"><?php echo esc_html( 'unknown' === $owner ? '公开输出方尚未确认。' : ( 'external' === $owner ? '由主题或其他组件输出。' : '此项由 ' . $owner . ' 负责。' ) ); ?>请复检首页确认实际值。</p>
+			<p class="llq-owner-note"><?php echo esc_html( 'unknown' === $owner ? '输出方未确认。' : ( 'external' === $owner ? '由其他组件输出。' : '此项由 ' . $owner . ' 负责。' ) ); ?>请复检首页。</p>
 		<?php endif; ?>
 	</div>
 	<?php
@@ -319,6 +332,7 @@ function render_settings_page() {
 	$robots_url  = \WP_Http::make_absolute_url( '/robots.txt', home_url( '/' ) );
 	?>
 	<div class="wrap llq-workspace llq-settings">
+		<?php render_brand_bar( 'settings' ); ?>
 		<div class="llq-page-intro"><?php render_workspace_header( 'settings', '系统设置' ); ?></div>
 		<div class="llq-settings-layout" data-llq-tabs="settings">
 		<nav class="llq-tabs" aria-label="系统设置分组">
@@ -333,15 +347,17 @@ function render_settings_page() {
 		<section class="llq-panel" id="llq-home-search" data-llq-tab-panel="home">
 		<h2 class="screen-reader-text">首页标题与描述</h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'options.php' ) ); ?>">
-			<?php
-			settings_fields( 'local_search_seo_settings' );
-			render_home_field( 'title', '首页搜索标题', $static_home, $home['title'] );
-			render_home_field( 'description', '首页描述', $static_home, $home['description'] );
-			render_search_preview( $static_home, 'home' );
-			?>
-			<details><summary>旧站兼容设置</summary>
-				<p><label for="local-seo-home-keywords">首页 Meta Keywords（选填）</label><input id="local-seo-home-keywords" aria-label="首页关键词" class="large-text" name="local_search_seo_home[keywords]" value="<?php echo esc_attr( $home['keywords'] ); ?>"></p>
-			</details>
+			<?php settings_fields( 'local_search_seo_settings' ); ?>
+			<div class="llq-home-pair">
+				<div>
+					<?php render_home_field( 'title', '首页搜索标题', $static_home, $home['title'] ); ?>
+					<?php render_home_field( 'description', '首页描述', $static_home, $home['description'] ); ?>
+					<details><summary>旧站关键词</summary>
+						<p><label for="local-seo-home-keywords">首页 Meta Keywords（选填）</label><input id="local-seo-home-keywords" aria-label="首页关键词" class="large-text" name="local_search_seo_home[keywords]" value="<?php echo esc_attr( $home['keywords'] ); ?>"></p>
+					</details>
+				</div>
+				<?php render_search_preview( $static_home, 'home' ); ?>
+			</div>
 			<div class="llq-actions">
 				<?php submit_button( '保存首页设置', 'primary', 'submit', false ); ?>
 				<a href="<?php echo esc_url( inspection_url( array( 'ids' => 0 ) ) ); ?>">复检首页</a>
@@ -350,15 +366,17 @@ function render_settings_page() {
 		<?php render_saved_preview( $static_home ); ?>
 		</section>
 		<section class="llq-panel" id="llq-search-visibility" data-llq-tab-panel="home">
-		<h2>搜索引擎可见性</h2>
+		<div class="llq-panel-heading">
+			<h2>搜索引擎可见性</h2>
+			<?php echo wp_kses_post( workspace_status( $public ? '允许索引' : '建议不索引本站' ) ); ?>
+		</div>
 		<?php if ( '1' === query_value( 'visibility_saved' ) ) : ?>
 			<div class="notice notice-success inline"><p>已更新 WordPress 全站索引设置。</p></div>
 		<?php endif; ?>
-		<p>
-			<?php echo $public ? '全站设置允许搜索引擎索引。' : '全站已启用“建议搜索引擎不索引本站”。'; ?>
-			<a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">编辑阅读设置</a>
-		</p>
-		<a href="<?php echo esc_url( $robots_url ); ?>">查看 robots.txt</a>
+		<div class="llq-quicklinks">
+			<a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">阅读设置</a>
+			<a href="<?php echo esc_url( $robots_url ); ?>">查看 robots.txt</a>
+		</div>
 		<details>
 			<summary>更改全站索引设置</summary>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -451,7 +469,7 @@ function render_editor_panel( $post ) {
 	<?php editor_link_controls( $id ); ?>
 	<details class="llq-editor-group"><summary>关键词与读者意图（选填）</summary>
 	<p>
-		<label for="local-seo-focus"><strong>目标词（选填）</strong></label>
+		<label for="local-seo-focus"><strong>目标词</strong></label>
 		<input class="widefat" type="text" id="local-seo-focus" name="local_search_seo[focus]" value="<?php echo esc_attr( meta_value( $id, 'focus' ) ); ?>" />
 	</p>
 	<?php topic_inputs( (int) $id ); ?>
@@ -475,12 +493,11 @@ function render_editor_panel( $post ) {
 	</p>
 	<p>
 		<input type="hidden" name="local_search_seo[priority]" value="" />
-		<label><input type="checkbox" name="local_search_seo[priority]" value="1" <?php checked( meta_value( $id, 'priority' ), '1' ); ?> /> 重点页：希望搜索引擎索引此页</label>
-		<br /><span class="description">仅用于网站检查，不改公开标签。</span>
+		<label><input type="checkbox" name="local_search_seo[priority]" value="1" <?php checked( meta_value( $id, 'priority' ), '1' ); ?> /> 标为重点页（仅供检查，不改索引设置）</label>
 	</p>
 	</details>
 	<?php if ( ! get_option( 'blog_public' ) ) : ?>
-		<p class="description">当前全站已建议不索引。单页设置受全站限制。</p>
+		<p class="description">全站已建议不索引，单页设置受限。</p>
 	<?php endif; ?>
 	<?php
 	render_robot_controls( (int) $id );
@@ -509,7 +526,7 @@ function render_editor_panel( $post ) {
 	echo '<div class="llq-panel-heading"><h3>GEO 核验与问答</h3>';
 	echo wp_kses_post( workspace_status( $record ? ( geo_region_matches( $post->post_content, $record ) ? '已写入' : '待核对' ) : ( $draft ? '草稿' : '尚无问答' ) ) );
 	echo '</div><p>问答须预览并确认后才写入正文。</p><div class="llq-actions">';
-	echo '<a class="button button-primary" href="' . esc_url( geo_url( $id ) ) . '">核验本页并管理问答</a>';
+	echo '<a class="button button-primary" href="' . esc_url( geo_url( $id ) ) . '">核验与管理问答</a>';
 	if ( $draft ) { echo '<a class="button" href="' . esc_url( geo_url( $id ) . '#llq-geo-preview' ) . '">查看草稿预览</a>'; }
 	echo '</div>';
 	foreach ( array_slice( (array) ( $record['parts'] ?? array() ), 0, 3 ) as $part ) {
@@ -538,7 +555,7 @@ function render_saved_preview( $id ) {
 	?>
 	<details>
 		<summary><?php echo $is_draft ? '预览发布后的标题与描述' : '查看已保存的搜索信息'; ?></summary>
-		<p class="description">这里显示本站插件的预览值，请用公开复检核对访客实际收到的标签。</p>
+		<p class="description">本站插件预览值，实际输出请复检。</p>
 		<div class="llq-search-preview">
 			<div class="description"><?php echo esc_html( $preview['规范网址'] ?: '暂无规范网址' ); ?></div>
 			<strong><?php echo esc_html( '' !== $preview['标题'] ? $preview['标题'] : '暂无搜索标题' ); ?></strong>

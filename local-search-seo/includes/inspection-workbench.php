@@ -69,7 +69,9 @@ function render_inspection(): void {
 		</div>
 		<?php render_multiple_seo_notice(); ?>
 		<?php render_inspection_form(); ?>
-		<?php render_share_group( $items ); render_share_batch(); ?>
+		<div class="llq-inspection-sharing">
+			<?php render_share_group( $items ); render_share_batch(); ?>
+		</div>
 		<?php if ( query_has_marker( 'share_result' ) ) { render_share_result(); } ?>
 		<?php if ( query_has_marker( 'share_done' ) ) { workspace_message( '分享设置已更新。请核对最新公开响应与缓存状态。', 'success' ); } ?>
 		<?php if ( query_has_marker( 'restored' ) ) : ?>
@@ -78,21 +80,23 @@ function render_inspection(): void {
 
 		<?php if ( ! $items ) : ?>
 			<section class="llq-panel llq-inspection-empty"><div><h2>暂无复检报告</h2>
-				<p><?php echo get_transient( 'llq_inspection_last_' . get_current_user_id() ) ? '上次报告已过期，请重新复检。' : '点击检查后，对照后台设置与访客收到的页面。'; ?></p>
+				<p><?php echo get_transient( 'llq_inspection_last_' . get_current_user_id() ) ? '报告已过期，请重新复检。' : '复检后可对照后台设置和访客看到的页面。'; ?></p>
 				<?php render_starter_inspection(); ?></div>
 				<?php ui_figure( 'report' ); ?>
 			</section>
 		<?php else : ?>
 			<div id="llq-inspect-report">
-				<h2>最近一次复检结果</h2>
+				<div class="llq-inspection-heading">
+					<h2>最近复检</h2>
+					<?php if ( count( $items ) > 1 ) : ?>
+						<nav class="llq-inspection-samples" aria-label="跳转到复检结果">
+							<?php foreach ( $items as $index => $item ) : ?>
+								<a href="#llq-sample-<?php echo esc_attr( $index ); ?>"><?php echo esc_html( inspection_subject( $item ) ); ?></a>
+							<?php endforeach; ?>
+						</nav>
+					<?php endif; ?>
+				</div>
 				<?php render_output_restore( $items, $settings ); ?>
-				<?php if ( count( $items ) > 1 ) : ?>
-					<nav class="llq-inspection-samples" aria-label="本次复检样本">
-						<?php foreach ( $items as $index => $item ) : ?>
-							<a class="button" href="#llq-sample-<?php echo esc_attr( $index ); ?>"><?php echo esc_html( inspection_subject( $item ) ); ?></a>
-						<?php endforeach; ?>
-					</nav>
-				<?php endif; ?>
 				<?php foreach ( $items as $index => $item ) { render_inspection_sample( $item, $index, $settings, $group, $history ); } ?>
 			</div>
 		<?php endif; ?>
@@ -105,9 +109,9 @@ function render_inspection_record_history( array $history ): void {
 	$samples = array_reverse( inspection_title_history() );
 	?>
 	<details id="llq-inspect-history" class="llq-panel">
-		<summary>近期公开标题实测与记录</summary>
+		<summary>复检记录与公开标题</summary>
 		<?php render_review_history( $history ); ?>
-		<p class="description">每个网址仅保留近一小时的最后一次标题采样。</p>
+		<p class="description">每个网址显示近一小时的最新标题。</p>
 		<?php if ( $samples ) : ?>
 			<div class="llq-table-scroll"><table class="widefat striped">
 				<thead><tr><th scope="col">公开网址</th><th scope="col">标题</th><th scope="col">采样状态</th><th scope="col">采样时间</th></tr></thead>
@@ -119,10 +123,10 @@ function render_inspection_record_history( array $history ): void {
 					$status = is_string( $sample['status'] ?? null ) ? $sample['status'] : '未验证';
 					?>
 					<tr>
-						<td><a href="<?php echo esc_url( inspection_url( array( 'target' => $url ) ) ); ?>"><?php echo esc_html( $url ); ?></a></td>
-						<td><?php echo esc_html( $title ); ?></td>
-						<td><?php echo wp_kses_post( workspace_status( '可比较' === $status ? '已采样' : $status ) ); ?></td>
-						<td><time><?php echo esc_html( wp_date( 'm-d H:i', (int) $sample['time'] ) ); ?></time></td>
+						<td data-label="公开网址"><a href="<?php echo esc_url( inspection_url( array( 'target' => $url ) ) ); ?>"><?php echo esc_html( $url ); ?></a></td>
+						<td data-label="标题"><?php echo esc_html( $title ); ?></td>
+						<td data-label="采样状态"><?php echo wp_kses_post( workspace_status( '可比较' === $status ? '已采样' : $status ) ); ?></td>
+						<td data-label="采样时间"><time><?php echo esc_html( wp_date( 'm-d H:i', (int) $sample['time'] ) ); ?></time></td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
@@ -147,19 +151,29 @@ function render_inspection_form(): void {
 		<?php wp_nonce_field( 'llq_inspect' ); ?>
 		<fieldset>
 			<legend class="screen-reader-text">选择复检方式</legend>
-			<div class="llq-lookup-modes">
-				<label><input type="radio" name="lookup" value="url" <?php checked( ! $by_id, true ); ?>> 本站网址</label>
-				<label><input type="radio" name="lookup" value="ids" <?php checked( $by_id, true ); ?>> 内容编号</label>
+			<div class="llq-inspection-target">
+				<div class="llq-lookup-modes">
+					<label><input type="radio" name="lookup" value="url" <?php checked( ! $by_id, true ); ?>> 本站网址</label>
+					<label><input type="radio" name="lookup" value="ids" <?php checked( $by_id, true ); ?>> 内容编号</label>
+				</div>
+				<div class="llq-inspection-inputs">
+					<div class="llq-inspection-input"><input type="url" dir="ltr" name="url" aria-label="本站网址" value="<?php echo esc_attr( $target ); ?>" placeholder="<?php echo esc_attr( home_url( '/' ) ); ?>"></div>
+					<div class="llq-inspection-input"><input name="ids" aria-label="内容编号" placeholder="首页填 0，最多三个编号，用逗号分隔" value="<?php echo esc_attr( $ids ); ?>"></div>
+					<button class="button button-primary" type="submit"><?php echo wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ); ?>运行公开页面复检</button>
+				</div>
 			</div>
-			<div class="llq-inspection-inputs">
-				<div class="llq-inspection-input"><input type="url" dir="ltr" name="url" aria-label="本站网址" value="<?php echo esc_attr( $target ); ?>" placeholder="<?php echo esc_attr( home_url( '/' ) ); ?>"></div>
-				<div class="llq-inspection-input"><input name="ids" aria-label="内容编号" placeholder="首页填 0，最多三个编号，用逗号分隔" value="<?php echo esc_attr( $ids ); ?>"></div>
-				<button class="button button-primary" type="submit"><?php echo wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ); ?>运行公开页面复检</button>
+			<p class="description" data-llq-product-compare>最多 3 页，仅对比已验证的标准页。</p>
+			<div class="llq-inspection-options">
+				<label class="llq-check-links"><input type="checkbox" name="check_mobile" value="1">
+					<span><?php esc_html_e( '对比手机与桌面 HTML', 'local-search-seo' ); ?><small><?php esc_html_e( '每页最多加查 1 次，不执行脚本', 'local-search-seo' ); ?></small></span>
+				</label>
+				<label class="llq-check-links"><input type="checkbox" name="check_index" value="1">
+					<span><?php esc_html_e( '核对 robots.txt 和站点地图', 'local-search-seo' ); ?><small><?php esc_html_e( '整批最多加查 14 次', 'local-search-seo' ); ?></small></span>
+				</label>
+				<label class="llq-check-links"><input type="checkbox" name="check_links" value="1">
+					<span><?php esc_html_e( '抽查规范网址和内链', 'local-search-seo' ); ?><small><?php esc_html_e( '整批最多加查 5 次', 'local-search-seo' ); ?></small></span>
+				</label>
 			</div>
-			<p class="description" data-llq-product-compare>最多 3 页。仅对已验证的标准页进行跨页对比。</p>
-			<label class="llq-check-links"><input type="checkbox" name="check_mobile" value="1"> 对比手机与桌面 HTML（每页最多加查 1 次，不执行脚本）</label>
-			<label class="llq-check-links"><input type="checkbox" name="check_index" value="1"> 同时核对 robots.txt 和站点地图（整批最多加查 14 次）</label>
-			<label class="llq-check-links"><input type="checkbox" name="check_links" value="1"> <?php esc_html_e( '抽查规范网址和内链（最多额外请求 5 次）', 'local-search-seo' ); ?></label>
 			<?php if ( $by_id && ctype_digit( $ids ) ) :
 				$name = '0' === $ids ? '首页' : ( route_public_post( (int) $ids ) ? get_the_title( (int) $ids ) : '' );
 				if ( $name ) : ?><p class="description" data-llq-selected-page>将复检「<?php echo esc_html( $name ); ?>」</p><?php endif; ?>
@@ -218,7 +232,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 				<div class="llq-inspection-subject-title"><h2><?php echo esc_html( inspection_subject( $item ) ); ?></h2><?php echo wp_kses_post( workspace_status( public_read_label( $read ) ) ); ?></div>
 				<?php if ( $url ) : ?><a class="llq-inspection-address" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a><?php endif; ?>
 				<p class="llq-inspection-meta"><?php echo esc_html( $type . ( null !== $object ? ' · #' . $object : '' ) ); ?>
-					<span>采样于 <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ); ?></span>
+					<span>采样 <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ); ?></span>
 					<?php if ( isset( $item['http_status'] ) ) : ?><span>HTTP <?php echo esc_html( $item['http_status'] ); ?></span><?php endif; ?>
 				</p>
 				<?php render_public_repeat( $item ); ?>
@@ -253,7 +267,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 			<?php if ( $historic ) { echo '</details>'; } ?>
 		</div>
 		<aside class="llq-panel llq-inspection-summary" aria-label="复检结论">
-			<div class="llq-inspection-summary-title"><h3>搜索信息</h3><?php if ( 'verified' === $read ) { echo wp_kses_post( workspace_status( $state ) ); } ?></div>
+			<div class="llq-inspection-summary-title"><h3>复检结论</h3><?php if ( 'verified' === $read ) { echo wp_kses_post( workspace_status( $state ) ); } ?></div>
 			<?php render_inspection_summary( $item, $comparison, $settings ); ?>
 			<?php if ( ! $historic ) { render_schema_help( (array) ( $item['schema_help'] ?? array() ), (array) ( $item['owners'] ?? array() ) ); } ?>
 			<?php render_public_progress( $item, $history ); ?>
@@ -277,7 +291,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 			<?php endif; ?>
 			<?php if ( $edit && ! $historic && ( $observed || ! empty( $item['schema_help'] ) || in_array( $state, array( '待处理', '优先处理', '待核对' ), true ) ) ) : ?>
 				<?php $hint = inspection_edit_hint( $item ); ?>
-				<?php if ( $hint ) : ?><details class="llq-cache-note"><summary>去哪里修改？</summary><p><?php echo esc_html( $hint ); ?></p></details><?php endif; ?>
+				<?php if ( $hint ) : ?><details class="llq-cache-note"><summary>修改位置</summary><p><?php echo esc_html( $hint ); ?></p></details><?php endif; ?>
 			<?php endif; ?>
 			<div class="llq-inspection-actions">
 				<?php if ( $edit ) : ?><a class="button" href="<?php echo esc_url( $edit ); ?>"><?php echo $is_term ? '编辑分类' : ( $id ? '编辑原页面' : '编辑首页设置' ); ?></a><?php endif; ?>
@@ -313,7 +327,7 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 	$owners = (array) ( $item['owners'] ?? array() );
 	?>
 	<div class="llq-table-scroll llq-inspection-comparison"><table class="widefat striped">
-		<thead><tr><th scope="col">检查项</th><th scope="col">插件预览值（采样时）</th><th scope="col">公开页面实测值（HTML / 响应）</th><th scope="col">结论</th></tr></thead>
+		<thead><tr><th scope="col">检查项</th><th scope="col">采样时预览</th><th scope="col">公开实测</th><th scope="col">结论</th></tr></thead>
 		<tbody>
 		<?php foreach ( $comparison as $field => $row ) :
 			$graph = in_array( $field, array( 'schema', 'BreadcrumbList' ), true );
@@ -325,8 +339,8 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 			?>
 			<tr<?php if ( ! $primary ) { echo ' data-llq-technical'; } ?>>
 				<th scope="row" data-label=""><?php echo esc_html( $row['label'] ); ?></th>
-				<td data-label="后台预览">
-					<?php if ( $optional ) : ?><span class="description">仅观测公开响应</span>
+				<td data-label="采样时预览">
+					<?php if ( $optional ) : ?><span class="description">仅查公开响应</span>
 					<?php elseif ( '' !== $row['expected'] ) :
 						inspection_value( $graph ? inspection_structured_summary( $row['expected'] ) : $row['expected'], '展开预览值' );
 						if ( $owner && 'local' !== $owner ) { echo '<p class="description">' . esc_html( 'unknown' === $owner ? '负责方未确认' : ( 'external' === $owner ? '由其他组件负责' : '由 ' . $owner . ' 负责' ) ) . '</p>'; }
@@ -334,7 +348,7 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 					<?php else : ?><span class="description">—</span><?php endif; ?>
 				</td>
 				<td data-label="公开实测">
-					<?php if ( $row['observed'] ) { echo '<small class="description">' . count( $row['observed'] ) . ' 项</small>'; } ?>
+					<?php if ( $row['observed'] ) { echo '<small class="llq-tag-count">' . count( $row['observed'] ) . ' 项</small>'; } ?>
 					<?php if ( ! $row['observed'] ) : ?><span class="description"><?php echo is_array( $sample[$field] ?? null ) ? '本次未发现' : '没有可用的 HTML 实测记录'; ?></span><?php endif; ?>
 					<?php foreach ( $row['observed'] as $entry ) : ?>
 						<div class="llq-inspection-reading">
@@ -358,7 +372,7 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 
 function render_inspection_summary( array $item, array $comparison, array $settings ): void {
 	if ( ! empty( $item['needs_recheck'] ) ) {
-		echo '<p>页面或设置已修改，请重新复检。下方为旧证据。</p>';
+		echo '<p>页面或设置已变更，请复检后再判断。</p>';
 		return;
 	}
 	$heading = in_array( 'public_h1', public_audit_flags( $item ), true );
@@ -374,12 +388,12 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 			foreach ( array( 'title' => '标题', 'description' => '描述', 'canonical' => '规范网址', 'schema' => '图谱' ) as $key => $label ) {
 				$signals[] = $label . ' ' . count( $comparison[$key]['observed'] ?? array() );
 			}
-			echo '<p><strong>访客响应已读取</strong> · ' . esc_html( implode( '，', $signals ) ) . '。</p>';
+			echo '<p>' . esc_html( implode( ' · ', $signals ) ) . '</p>';
 			$repeat = public_repeat_state( $item );
 			if ( $repeat ) {
 				echo '<p>' . esc_html( 'same' === $repeat ? '两次读取的主要标签一致，仍可能来自同一份缓存。' : '两次读取的主要标签有变化，请先核对变化字段和缓存。' ) . '</p>';
 			} else {
-				echo '<p>可先核对已读取的标签。再次复检同一地址可对照近期样本。</p>';
+				echo '<p>再次复检可对比近期样本。</p>';
 			}
 			echo '<details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
 			$missing = array();
@@ -390,11 +404,14 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 			foreach ( array_slice( $issues, 0, 3 ) as $issue ) { echo '<p>' . esc_html( $issue ) . '</p>'; }
 			return;
 		}
-		echo '<p>请用无痕窗口核对页面是否可访问，再复检。</p>';
+		echo '<p>请用无痕窗口确认页面可访问，再复检。</p>';
 		echo '<p class="description">' . esc_html( $note ?: '本次公开响应未验证。' ) . '</p>';
 	} else {
-		echo '<p>' . esc_html( sprintf( '%d 项一致，%d 项待处理，%d 项待核对。',
-			$counts['一致'] ?? 0, $counts['待处理'] ?? 0, $counts['待核对'] ?? 0 ) ) . '</p>';
+		$totals = array();
+		foreach ( array( '待处理', '待核对', '未验证', '一致' ) as $status ) {
+			if ( ! empty( $counts[ $status ] ) ) { $totals[] = $counts[ $status ] . ' 项' . $status; }
+		}
+		if ( $totals ) { echo '<p>' . esc_html( implode( ' · ', $totals ) ) . '</p>'; }
 		$follow_up = array_filter( $comparison, static function ( $row ) {
 			return in_array( $row['state'], array( '待处理', '待核对' ), true );
 		} );
@@ -403,8 +420,6 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 			$first = $urgent ? reset( $urgent ) : reset( $follow_up );
 			echo '<p><strong>先看' . esc_html( $first['label'] ) . '</strong><br>' . esc_html( $first['note'] ) . '</p>';
 			$issues = array_diff( $issues, array( $first['note'] ) );
-		} elseif ( ! $issues && ! array_intersect( array( '待处理', '待核对' ), array_column( (array) ( $item['content_checks'] ?? array() ), 'status' ) ) && ! empty( $counts['一致'] ) && empty( $counts['未验证'] ) ) {
-			echo '<p>可对照的字段均一致。</p>';
 		}
 		foreach ( (array) ( $item['content_checks'] ?? array() ) as $check ) {
 			if ( 'public_h1' !== ( $check['rule'] ?? '' ) && in_array( $check['status'] ?? '', array( '待处理', '待核对' ), true ) ) { $issues[] = $check['label'] . ' · ' . $check['detail']; }

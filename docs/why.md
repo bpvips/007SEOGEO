@@ -1,6 +1,6 @@
 # 适用场景与优势 · Why 007SEOGEO
 
-[中文使用指南](guide.zh-CN.md) · [English guide](guide.md) · [更新记录 / Changelog](../CHANGELOG.md)
+[中文功能全览](features.zh-CN.md) · [图解教程](tutorial.zh-CN.md) · [中文使用指南](guide.zh-CN.md) · [English guide](guide.md) · [更新记录 / Changelog](../CHANGELOG.md)
 
 ## 先判断是否适合你的站点
 
@@ -14,7 +14,7 @@
 | 内容站或知识库 | 发布前检查标题层级、重复段落和内链，复核作者、日期和出处 | 编辑建议不等于排名规则，常青内容不必定期改日期 |
 | 开发者或代运营团队 | 区分负责方，比较不同页面，按字段恢复修改，提供只读进度摘要 | 个人趋势会过期，不能当作永久团队审计日志 |
 
-## 四个可以自己验证的特点
+## 五个可以自己验证的特点
 
 ### 1. 找得到应该修改的位置
 
@@ -40,10 +40,16 @@
 
 **试一试**　先在没有任何 AI 服务配置的站点运行基础检查，再到可公开访问的测试站运行匿名复检。两者使用的证据不同。
 
+### 5. 先看到结论，再展开依据
+
+1.12.2 将优先问题放在总览，网站检查保留规则、范围与分项状态，长证据按需展开。公开复检的附加选项在勾选后显示额外请求次数。界面使用随包提供的品牌图形，右上角可关闭动效，系统的减少动态效果偏好优先生效。
+
+**试一试**　在测试站的普通文章中放一张缺少 `alt` 属性的图片。复检后，从「最近公开复检」展开待核对的图片证据。再对照一张有意使用 `alt=""` 的装饰图，确认是否需要编辑。媒体库、页面正文和主题模板可能使用不同的文字。
+
 ## 哪些需求需要配合其他工具
 
 - 想知道搜索平台是否已收录、展示多少次或有哪些搜索词带来点击，需要查看平台提供的数据。
-- 想证明外部 AI 助手引用了特定页面，需要保留可复核的回答、来源链接和时间。1.9.7 不生成引用率或推荐率。
+- 想证明外部 AI 助手引用了特定页面，需要保留可复核的回答、来源链接和时间。插件不生成引用率或推荐率。
 - 想看到登录会员的内容、脚本最终渲染效果或各个地区 CDN 的结果，需要在相应浏览器和环境中补测。
 - 想管理整站备份、订单和客户资料，请继续使用相应系统。插件内的字段恢复只覆盖指定范围。
 
@@ -65,6 +71,18 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 2. **Check recovery.** Fill an empty field on two pages, then edit one manually. Undo the batch. Verify the manual edit survives and the untouched page returns to its earlier state.
 3. **Check an actual claim.** Compare a model number and measurement in the body and the table. Verify the unit and conditions before acting on a discrepancy. A page can pass a metadata check and still need evidence.
 4. **Check local operation.** Run a saved-content audit without an AI account. Run anonymous inspection separately on a publicly reachable site. Those requests can traverse your own host, reverse proxy or CDN.
+5. **Inspect a finding.** Compare an image missing its `alt` attribute with a decorative image that has `alt=""`. Expand the public evidence and identify the right source to edit. Version 1.12.2 also lets you switch off motion in the workspace and respects reduced motion preferences.
+
+### When the same result calls for different actions
+
+| What you see | What to check next |
+| --- | --- |
+| The saved title looks right, yet the public HTML contains a different title | Compare the final URL, output owner and cache evidence. A second sample can show a change without establishing an origin response. |
+| A catalog item has no incoming links in saved body text | Check the site's public link graph and reachable pagination samples. Test JavaScript-only navigation in a browser. |
+| A removed URL is absent from the sitemap but still returns 404 | Find the pages linking to it. Removing a sitemap entry leaves existing links intact. |
+| A product has no public price | Keep the inquiry workflow. Add an offer only when the corresponding price and currency are public and accurate. |
+
+Saved-content checks use local data. The GitHub distribution separately contacts GitHub for release metadata and installation assets. See [updates](updates.md) for channel details.
 
 For search impressions, clicks, rankings or a verified AI citation, use evidence from the relevant service. For membership pages, client-side rendering or region-specific responses, test with the relevant browser and location. Keep a separate full-site backup.
 

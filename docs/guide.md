@@ -1,35 +1,46 @@
 # Using 007SEOGEO
 
-[Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
+[Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.12.1. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers **1.12.2**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. You can do this without an AI account.
 
-For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
+| Menu | Common tasks |
+| --- | --- |
+| 优化总览 · Overview | [Install and run your first check](#first-run), test homepage access and select a priority task |
+| SEO 优化 · SEO | [Read an audit](#reading-the-audit), [inspect public HTML](#reviewing-the-public-response), [edit content](#edit-a-page-and-verify-the-outcome), [make bulk edits](#bulk-editing-migration-and-recovery) or [fix old URLs](#old-urls-and-team-access) |
+| GEO 优化 · GEO | [Review facts, citations and questions](#geo-and-published-qa) for one page |
+| 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification) and [check paginated listings](#paginated-archives) |
 
-## Reviewing a public response in 1.12.1
+## First run
 
-Open **公开页面复检**. Check the canonical declaration in HTML and any HTTP Link header separately. Expand crawler instructions to distinguish a global restriction from rules scoped to Googlebot, Baiduspider, Bingbot or Slurp. Use the robots.txt and sitemap option for path evidence. Search engine indexing still requires separate verification.
+1. Back up the database and plugin directory. Use a staging copy with WordPress 6.8+, PHP 7.4+, DOM, mbstring and cURL. Public checks require the server to reach its own public IPv4 address over port 80 or 443. A private development site can still run saved-content checks.
+2. Open the [latest GitHub release](https://github.com/bpvips/007SEOGEO/releases/latest). Under **Assets**, download the plugin ZIP whose name starts with `007SEOGEO-` and compare it with its SHA-256 file. Skip the automatic source archives. In WordPress, use **Plugins → Add New Plugin → Upload Plugin**, select the ZIP, install and activate. Keep the `local-search-seo` directory name. For an upgrade, replace the installed plugin without uninstalling it first.
+3. In **优化总览**, select **检查首页** to inspect homepage access and robots.txt. Open **系统设置 → 公开输出** to see who controls the title, description, canonical, robots and structured data. Keep existing ownership until you inspect a real page.
+4. Under **SEO 优化 → 公开页面复检**, choose **内容编号**, enter `0` for the homepage and select **运行公开页面复检**. For posts, use the number after `post=` in the edit URL. Supply up to three actual IDs, such as `0,42,73`. To check a category or another URL, choose **本站网址** and enter one full same-site address.
+5. Compare the plugin preview with the public response under **核对结果**. Check the final URL in **页面证据**, headers in **响应头** and the graph in **结构化数据**. An ordinary inspection records observations and preserves field ownership.
+6. Open **网站检查** and select **开始检查** or **重新检查**. Pausing lets the current batch finish. Review important pages first. An empty priority list can coexist with problems in the public response.
 
-Select **对比手机与桌面 HTML** to compare server responses, up to one extra anonymous same-site request per page. A redirect, timeout or unclear freshness prevents a verified comparison. Inspect real devices separately. Check **内容核对** in the public URL scan for possible soft 404s, template issues and navigation that depends on interaction. Verify before editing.
+### Optional quick setup
 
-Inspect lastmod dates in the sitemap details and nested JSON-LD in the structured data panel. Distinguish inquiry-only pages from purchasable products. Large image catalogs may need several WordPress scheduled runs or map requests before a complete snapshot is available. Recheck after a temporary 503.
+Open **优化总览 → 快速配置**. Choose a person or organization and enter only verifiable public details. Review existing structured data before enabling JSON-LD or breadcrumb output. You can skip the optional page-specific author or product brand. Select **预览改动** and review the affected scope. Within 30 minutes confirm with **确认保存**. Recheck the homepage and any pages you changed. The latest setup receipt supports undo for 24 hours if the relevant records, permissions and pages still match.
 
-## Paginated archives
+### Updates and presentation
 
-Open **系统设置 → 公开输出 → 类型目录、分类与标签分页**. Paste the actual second page of a public type or term archive. Enter the real number of pages (2–100). Use this only for one primary listing with unique page content. Leave the tab open for the serial check. The first page must declare itself as canonical. Later pages must have no existing canonical, no indexing block and a verified rendering receipt.
+If you run the GitHub edition at 1.9.7 or earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first. The WordPress.org edition uses the core directory channel. See [updates and rollback](updates.md).
 
-Within 15 minutes confirm the archive, page range and any narrowly scoped handoff. Other ownership settings remain unchanged. Page two is checked again. Review the first, second, last and filtered pages after clearing relevant caches. Use **恢复默认** on the specific rule to undo. Repeated identical public samples do not establish cache freshness. The mobile comparison is in **核对结果 → 正文、图片与设备对照**.
+The waveform button in the plugin header toggles motion for this browser. System reduced-motion preferences take priority.
 
-## Catalogs, images and sharing
+## Homepage and output ownership
 
-1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. Reopen the link report. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
-2. For a single primary list on a public page, use **系统设置 → 公开输出 → 动态目录分页**. Supply the post ID, the query key (for example catalog_page), and the verified last page. Preview page 2 and confirm. Optional title and description settings support numbering. Keep the last page current. Clear caches and recheck the first, second and last pages. The template must render the content and links. Remove the rule to revert. Native pagination and mixed filters stay unchanged.
-3. Run the sitemap check and compare the public scan with XML. Only pages with conclusive evidence count toward coverage. Responsive variants may use different image URLs. Review missing alt attributes separately from intentionally empty thumbnails on named controls. Inspect referring pages for broken links even when the destination is excluded from the core sitemap.
-4. Under **公开页面复检 → 批量核对分享标签**, enter 1–30 IDs. Keep the tab visible. Select completely missing groups after preview and confirm. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs.
+- In **系统设置 → 首页与可见性**, check the title and description. **固定首页编辑器** indicates that the static front page supplies a field. Follow **编辑固定首页** to change it. A fallback value only takes effect once that override is empty. **自动生成** identifies a default. Clearing a custom value may reveal generated text.
+- Save with **保存首页设置**, inspect the saved values and choose **复检首页** to open the public check. If the output looks old, verify the final URL, collection time and owner, refresh the affected cache, then recheck. **更改全站索引设置** changes the whole site's reading preference.
+- When two descriptions appear, inspect both values and origins. To keep the theme or another plugin, use **系统设置 → 公开输出 → 交给其他组件输出** and select only **页面描述**. This suspends this plugin's description output site-wide. To retain this plugin's output, adjust the duplicate source instead. When attribution is uncertain, investigate on staging first. Recheck a post, the homepage and another content type.
+- **仅保存 · 不输出** tells you a local value can be saved while the active owner controls the public tag. An enabled JSON-LD or `dateUpdate` switch can still be delegated. When current, verified standard-page evidence supports restoration, **恢复由本站插件输出** offers eligible fields. Review the site-wide impact before **确认恢复并复检**. Stale evidence, another SEO provider, or an existing tag may prevent a handoff.
+- For type-wide defaults, use **公开输出 → 搜索标题与描述模板**. Select the type, enter a pattern, then choose **预览实际页面** to review up to three examples. **确认应用到此类型** changes eligible current and future pages. It leaves the homepage, manual values and fields assigned to another provider alone. Clear both template fields and confirm to disable a type's template.
 
 ## Reading the audit
 
-Run a new scan after upgrading. Select **标题结构建议 → 正文层级** to locate saved heading issues. A theme may supply H1. Starting the body with H2 is valid, as is returning from H4 to H2. Check rendered HTML for builder pages. Client-side changes still require a browser review.
+Run a new scan after upgrading. Select **正文标题层级** to locate saved heading issues. A theme may supply H1. Starting the body with H2 is valid, as is returning from H4 to H2. Check rendered HTML for builder pages. Client-side changes still require a browser review.
 
 Keep the report tab visible during public sampling. Expand visibility details to test the homepage and robots.txt. Check the sitemap to populate the subtype list. When reports exceed the memory budget, each segment contains up to 500 records. Filters, status counts and search apply to that segment. Duplicate checks still reference the full index. Full-site trends are unavailable in segmented mode.
 
@@ -39,34 +50,41 @@ For an obsolete sitemap entry, paste the same-site URL or root-relative path. If
 
 A local pass only covers stored content. Check the public status separately. A completed admin scan samples up to three same-site pages. Use public URL coverage for a broader sample. Links injected by client-side scripts need a browser check. Descriptions under 20 non-whitespace characters may trigger editorial advice.
 
-Use `{页面标题} | {属性:Material}` with the exact public attribute label. Preview first. Missing or conflicting values are omitted. In sitemap settings, enter a permalink, post:ID or term:ID per line and confirm. Clearing the exclusions restores eligibility. These settings affect core post and taxonomy sitemaps only and do not set noindex. Sitemap checks sample up to three target pages.
+Filter by status or rule under **检查结果**. Use **更多筛选** for other criteria. Choose the page title or **查看详情** for the evidence. **单页复查** checks saved content again. Use the separate anonymous inspection to verify the theme or builder output.
 
-| Menu | Purpose |
+The SEO and GEO indicators in supported WordPress lists lead to different checks. Review the reason and sample date. Unavailable, protected and unverified results require separate handling. Media Library indicators concern image text.
+
+## Reviewing the public response
+
+Open **公开页面复检**. Check the canonical declaration in HTML and any HTTP Link header separately. Expand crawler instructions to distinguish a global restriction from rules scoped to Googlebot, Baiduspider, Bingbot or Slurp. Use the robots.txt and sitemap option for path evidence. Search engine indexing still requires separate verification.
+
+Select **对比手机与桌面 HTML** to compare server responses, up to one extra anonymous same-site request per page. A redirect, timeout or unclear freshness prevents a verified comparison. Inspect real devices separately. Check **内容核对** in the public URL scan for possible soft 404s, template issues and navigation that depends on interaction. Verify before editing.
+
+Inspect lastmod dates in the sitemap details and nested JSON-LD in the structured data panel. Distinguish inquiry-only pages from purchasable products. Large image catalogs may need several WordPress scheduled runs or map requests before a complete snapshot is available. Recheck after a temporary 503.
+
+Choose extra checks only when needed. Enabling **核对 robots.txt 和站点地图** can add up to 14 requests per batch. **抽查规范网址和内链** can add up to five. The form shows the request budget when an option is selected. Open **复检记录** for recent public title samples.
+
+| Observation | Next step |
 | --- | --- |
-| 优化总览 | Check site progress and decide what to address next |
-| SEO 优化 | Audit saved content, inspect public pages, make bulk edits and manage old URLs |
-| GEO 优化 | Review evidence and prepare factual Q&A for one page |
-| 系统设置 | Manage the homepage, field ownership, site identity, sitemaps and data retention |
+| 站内通过 · Saved content passed | Check the public status separately, especially when changing a theme. |
+| 已读取 · 时效未验证 · HTML read, freshness unknown | Inspect the tags and cache headers. Refresh affected caches and retest before claiming a fix. |
+| 本次未发现 · No tag found | Verify that the request reached the intended page, then check switches and ownership. |
+| Several JSON-LD blocks | Inspect overlapping entities and conflicting facts. Distinct entities may coexist. |
+| HTTP 200 with an error-like body | Check for an intentionally short page, a JavaScript-rendered listing or a soft 404 before editing. |
 
-## First run
-
-1. Back up your database and plugin directory. Follow the [installation instructions](../README.md#install). Test on staging first. A private development site can run saved-content checks even when public inspection is unavailable.
-2. Open **系统设置 → 公开输出**. Identify who owns the title, description, canonical, robots and structured data. Keep existing ownership until you have inspected a real page. **仅保存 · 不输出** means a value can be saved locally while another component controls the public tag.
-3. Open **SEO 优化 → 公开页面复检**. Select **内容编号**, enter `0` for the homepage and choose **运行公开页面复检**. For posts, use the number after `post=` in the edit URL. Supply up to three IDs, such as `0,42,73`, or one full same-site URL.
-4. Compare the plugin preview and actual response under **核对结果**. Check the final address in **页面证据**, the headers in **响应头** and the graph in **结构化数据**. An ordinary recheck records diagnostics and leaves field ownership unchanged.
-5. Open **网站检查** and start a saved-content scan. Pausing lets the current batch finish. Review important pages first. Zero priority issues in this scan can coexist with issues in the public report.
-
-A successful HTTP response tells you the page was accessible for that request. The plugin cannot verify a search engine's index or guarantee a ranking.
+A successful HTTP response confirms access on that request. Search engines make their own decisions on indexing and ranking.
 
 ## Edit a page and verify the outcome
 
 Suppose a course is titled *Night sky walk*. Its page explains the route, meeting time and weather policy.
 
 - Open the SEO panel and try *Night sky walk | Route, meeting time and weather policy*. Use a description that the visible page supports. A dedicated SEO title can differ from the page heading.
-- Switch **Google / 百度** and **桌面 / 手机** for desktop and mobile. Choose **查看全文** to inspect long text. The Baidu 32-character hint is an editing reference. Search platforms can rewrite the snippet.
+- Switch **Google / 百度** and **桌面 / 手机** for desktop and mobile. Choose **查看全文** when the preview is clipped. The compact Baidu view also offers the expanded URL. The Baidu 32-character hint is an editing reference. Search platforms can rewrite the snippet.
 - An optional focus phrase helps with editing. Review local suggestions for relevance. They do not report search volume or populate Meta Keywords automatically.
 - Save the page. In a supported builder, save the canvas through the builder too. The SEO button only saves SEO fields. Recheck the same ID and confirm the expected tag and owner.
 - If the homepage fields are read-only, follow the link to the static front page. Clearing an explicit value can reveal a template or fallback rather than an empty public tag.
+
+Reserve a custom canonical for genuinely equivalent content. Use the default on distinct pages. A noindex request is a search preference. Protect private content with appropriate access controls.
 
 ## Internal links, images and structured data
 
@@ -74,19 +92,29 @@ Suppose a course is titled *Night sky walk*. Its page explains the route, meetin
 
 **Images.** Check the image in the post as well as its Media Library entry. A deliberately decorative image can have an empty Alt value. Bulk filling targets supported images with missing attributes and preserves existing empty attributes.
 
-**Schema.** Under **系统设置 → 主体与模块**, sample product fields and verify their source. Set templates by content type, directly assigned term and excluded IDs. Preview the matched range before confirming. Explicit page settings take precedence. Conflicting rules of the same specificity fall back to the original classification. Templates cannot enable disabled output or take over another component's graph.
+**Schema.** Under **系统设置 → 主体与模块 → 内容类型与商品字段映射**, expand the product fields and choose **试读并推荐字段**. Verify each source before saving. Switch to **结构化数据模板** in the same settings group. Set templates by content type, directly assigned term and excluded IDs. Preview the matched range before confirming. Explicit page settings take precedence. Conflicting rules of the same specificity fall back to the original classification. Templates cannot enable disabled output or take over another component's graph.
 
 Use only verifiable facts. An inquiry-only catalog may have no public offer. Leave unsupported prices, stock counts, reviews and author identities unset. Inspect the published graph again after saving.
+
+In the description template for a product type, try `{页面标题} | {属性:Material}` with the exact public attribute label. Preview first. Missing or conflicting attributes are omitted. In **系统设置 → 机构资料**, save organization and navigation settings separately from the GEO brand record. Include public sources where possible.
 
 ## Sharing and verification
 
 - In **分享与图片**, supply a public image when using Open Graph. Recheck the standard page. Open **分享卡片**, review eligible missing groups, select only what you want and confirm. For two or three eligible pages, preview the group together. You can disable groups individually. A fresh render receipt applies to that request only.
 - Use **系统设置 → 站点地图** to inspect the core and detected third-party sitemap endpoints separately. Read the actual XML and redirect information. A working third-party map can coexist with a disabled core map.
-- Under **首页与可见性**, enter only the public verification tag's `content` value from your own Baidu, Google or Bing account. Never paste a password, private token or someone else's verification code. The plugin checks the homepage output. Finish ownership verification at the platform.
+- Under **首页与可见性 → 站点验证标签（选填）**, enter only the public verification tag's `content` value from your own Baidu, Google or Bing account. Never paste a password, private token or someone else's verification code. Use **复检已保存的标签** to check saved values. Saving a blank field removes its local verification tag. Finish ownership verification at the platform.
+
+**Sitemap exclusions.** In **站点地图 → WordPress 核心地图排除设置**, select a post type or taxonomy, or enter one permalink, root-relative path, `post:42` or `term:17` per line, up to 100 lines. Save after confirming the scope. Remove the rule to restore eligibility. These settings affect WordPress core post and taxonomy sitemaps only and do not change HTTP responses or noindex. Sitemap checks sample up to three target pages.
+
+**Image coverage.** Run the sitemap check and compare the public scan with XML. Only pages with conclusive evidence count toward coverage. Responsive variants may use different image URLs. Review missing alt attributes separately from intentionally empty thumbnails on named controls. Inspect referring pages for broken links even when the destination is excluded from the core sitemap.
+
+**Sharing in batches.** Under **公开页面复检 → 批量检查分享标签**, enter 1–30 IDs. Keep the tab visible. Select completely missing groups after preview and choose **确认开启所选并复检**. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs. Use **撤回本批** to reverse an eligible batch.
 
 ## Bulk editing, migration and recovery
 
 Start with one field on one staging page. Preview, cancel and check that nothing changed. Repeat, confirm and recheck the public URL. Undo the batch and compare the same URL again before doing a larger edit.
+
+Open **SEO 优化 → 批量修改 → 搜索信息** or select eligible rows in the site audit and use **加入批量修改**. A default value can appear even if nobody entered a manual override. Choose **保持现值** for unrelated fields and **仅补未手填项** to fill blanks. **统一填写或替换** may replace existing values. Clearing a manual value restores the default. Select **预览所选修改**, compare the results and ownership, and use **确认应用这批修改** within 30 minutes. Recheck changed pages in groups of up to three.
 
 | Task | Workflow |
 | --- | --- |
@@ -95,7 +123,7 @@ Start with one field on one staging page. Preview, cancel and check that nothing
 | Edit in a spreadsheet | **导入与导出** exports same-site UTF-8 CSV. Keep `id` and `url` first and remove unused columns. A file supports 500 data rows and 4 MiB. Select batches of 20. In overwrite mode, blank values can clear fields. |
 | Transfer redirects | Use the site's JSON format, up to 20 records per batch. Route import adds new rules. Keep a separate full backup. |
 | Recover editor changes | An administrator can open **SEO 修改历史与恢复**, compare current and previous values, select fields, preview and confirm. |
-| Undo a batch | Open **搜索信息与批次历史**, select the batch and review its outcome. Later edits can prevent a field from being restored. |
+| Undo a batch | Open **搜索信息 → 批次历史 → 查看批次 → 撤回这批修改**, select the batch and review its outcome. Later edits can prevent a field from being restored. |
 
 ### CSV example for two fields
 
@@ -110,7 +138,7 @@ A file with 43 data rows needs three batch previews. Batch 3 contains the final 
 
 ## GEO and published Q&A
 
-Choose a page in **GEO 优化**. Read the evidence first. If the page already answers a question clearly, you can leave the Q&A section empty.
+Choose a page in **GEO 优化** by title or **按编号打开**. Use **更改用途** if needed. Expand **正文检测记录** to inspect saved content, then **复检公开正文** to check the public response. Read the evidence first. If the page already answers a question clearly, you can leave the Q&A section empty.
 
 For the course above, a useful question might be *What happens in cloudy weather?* Find the published policy, identify any exceptions and confirm the date range. Avoid inventing a cancellation rule.
 
@@ -118,15 +146,36 @@ For the course above, a useful question might be *What happens in cloudy weather
 2. Choose **保存草稿并预览**. This saves a per-user draft. The public body remains unchanged.
 3. On an eligible published, non-password-protected page, a user with edit and publish capabilities can confirm the facts and choose **确认写入公开正文**. **This edits the live page body.**
 4. Inspect the anonymous response. Later updates replace only an intact plugin-managed region. If the source changed, review it and preview again.
-5. Use **撤回最近一次正文插入** to reverse an eligible insertion. If a human edited the region, compare WordPress revisions before deciding what to keep.
+5. Use **已写入的问答 → 撤回上次写入** to reverse an eligible insertion. If a human edited the region, compare WordPress revisions before deciding what to keep.
 
 The checks report local evidence. They cannot tell you whether an AI system cited the page.
 
-## Ongoing maintenance
+Check dates and exceptions on articles, units and test conditions on products, and regions and audiences on service pages. If no explicit attribution is found, open the original source before deciding whether to add one.
 
-- **公开网址检查** covers up to 2,000 content items and 1,000 terms per segment, plus the homepage and applicable type archives. Capture the findings before moving on. The next segment replaces the personal report. Duplicate and link comparisons are segment-specific.
+## Paginated archives
+
+Open **系统设置 → 公开输出 → 类型目录、分类与标签分页**. Paste the actual second page of a public type or term archive. Enter the real number of pages (2–100). Use this only for one primary listing with unique page content. Leave the tab open for the serial check. The first page must declare itself as canonical. Later pages must have no existing canonical, no indexing block and a verified rendering receipt.
+
+Within 15 minutes confirm the archive, page range and any narrowly scoped handoff. Other ownership settings remain unchanged. Page two is checked again. Review the first, second, last and filtered pages after clearing relevant caches. Use **恢复默认** on the specific rule to undo. Repeated identical public samples do not establish cache freshness. The mobile comparison is in **核对结果 → 正文、图片与设备对照**.
+
+### Dynamic lists on individual pages
+
+1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. Reopen the link report. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
+2. For a single primary list on a public page, use **系统设置 → 公开输出 → 独立页面中的动态列表**. Supply the post ID, the query key (for example catalog_page), and the verified last page. The base URL needs a query-free permalink, indexable content, local canonical ownership and no custom canonical. Choose **预览第 2 页**, confirm the page count and unique main list, then **保存分页规则** within ten minutes. Optional title and description settings support numbering. Keep the last page current. Clear caches and recheck the first, second and last pages. The template must render the content and links. Remove the rule to revert. Native pagination and mixed filters stay unchanged.
+
+## Old URLs and team access
+
+- **公开网址检查** covers up to 2,000 content items and 1,000 terms per segment, plus the homepage and applicable type archives. Reports last up to one hour from the start. Capture the findings before moving on. The next segment replaces the personal report. Duplicate and link comparisons are segment-specific.
 - **主题与更新** groups matching primary phrases and surfaces older content. Review accuracy before changing an evergreen article.
 - **网址维护** acts only when the old path returns 404. Use 301 for permanent moves, 302 or 307 for temporary moves, and 410 only for intentionally removed content with no replacement.
 - A site administrator can enable **团队只读摘要** for selected roles. The dashboard summary does not grant site-wide editing or scanning privileges.
+
+### Example redirect
+
+1. Review repeated errors under **SEO 优化 → 网址维护 → 404 记录**. Enable path logging if needed. Records that have not reappeared for over 30 days can be cleaned up.
+2. Under **跳转规则 → 新增规则**, enter the exact old path, such as `/old-guide/`. Preserve its trailing slash. For a permanent move select 301 and provide a full same-site destination or its content ID. A 410 rule needs no destination.
+3. Test the old path anonymously and confirm the final page. Pause, edit or remove an incorrect rule. Update links at their source. Recheck **公开网址检查** and run **内链与死链**. The link checker only counts confirmed HTTP 404 and 410 responses as dead links.
+
+**Before removing the plugin**, check **系统设置 → 卸载策略**. By default deletion retains plugin data. Opting into cleanup removes site-specific settings, fields, batches, reports, routes and eligible GEO data upon deletion. Published Q&A remains in post content. Review and withdraw managed insertions first if needed.
 
 See [reports and troubleshooting](operations.md) for retention periods, stale data and recovery steps.

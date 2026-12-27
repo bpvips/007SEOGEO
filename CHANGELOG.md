@@ -1,8 +1,26 @@
 # 007SEOGEO 版本日志 · Changelog
 
-[使用指南](docs/guide.zh-CN.md) · [User guide](docs/guide.md) · [升级与回退 / Upgrade and rollback](docs/updates.md) · [Releases](https://github.com/bpvips/007SEOGEO/releases)
+[中文版本索引](docs/history.zh-CN.md) · [使用指南](docs/guide.zh-CN.md) · [User guide](docs/guide.md) · [升级与回退 / Upgrade and rollback](docs/updates.md) · [Releases](https://github.com/bpvips/007SEOGEO/releases)
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
+
+## [1.12.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2) · 2026-12-28
+
+**后台界面与报告阅读**　从总览直接进入待办页面，先看具体问题，需要时再展开原始证据。原有 SEO 和 GEO 规则、站点资料与输出分工保持不变。
+
+- **总览与检查**　优先核对列表按行显示页面和原因。公开复检保留 SEO、GEO 两列。长说明可以展开，例如从「1 张图片缺少 Alt」查看原图文件名和具体检查结果。列表里的本站链接以路径显示，目标网址保持完整。
+- **公开复检与设置**　勾选附加检查后，可在提交前看到额外请求次数。站点地图将配置状态和实际检测结果分开。尚未配置的站点验证标签默认收起。
+- **编辑与维护**　搜索预览按需显示「查看全文」，清空首页字段时提示默认值行为。批量修改显示已选数量和批次历史入口。GEO 页面保留核验记录、复检与问答操作。
+- **品牌与动效**　管理菜单、插件列表、编辑面板和兼容构造器采用本地品牌图标。站点前台图标不变。总览地球移出视口时暂停，右上角「界面动效」可关闭动画。偏好保存在浏览器，系统的减少动态效果设置优先。
+
+**升级**　请先备份数据库及插件文件。GitHub 版可下载 [007SEOGEO-1.12.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip) 和 [SHA-256 摘要](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip.sha256)。若已安装同版本号的早期预览包，后台不会提示同号更新。需要切换时，请上传正式 ZIP 并选择替换现有版本。其他版本见[升级指引](docs/updates.md)。
+
+**English** · The dashboard now pairs each priority page with its first issue. Expand the evidence for details. Review extra request counts before sampling, distinguish sitemap settings from observed results, and expand long search previews only when needed. Admin screens use bundled brand assets. The motion switch saves a browser preference and respects reduced motion. The site icon, existing field ownership and SEO/GEO rules stay unchanged.
+
+Back up the database and plugin files first. If you installed an earlier preview numbered 1.12.2, upload the release ZIP and choose to replace the existing plugin. WordPress will not offer a same-version update. See [upgrade and rollback](docs/updates.md) for other versions.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
 
 ## [1.12.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.1) · 2026-12-27
 
@@ -178,7 +196,7 @@ First GitHub release under **007SEOGEO**. The WordPress plugin directory and tex
 
 ## 早期里程碑 · Earlier milestones
 
-以下为随插件保存的历史摘要，依据[插件内更新记录](local-search-seo/readme.txt)整理。此前版本未在本仓库逐一打标签。These summaries describe earlier development. They do not imply corresponding GitHub downloads or tags.
+以下摘要依据早期安装包的插件头和随包说明整理。详见 [0.1.0 至 1.9.6.1 逐版记录](docs/history.zh-CN.md#archive)。本仓库的 GitHub 发行记录从 1.9.7 开始。These summaries describe earlier development. They do not imply corresponding GitHub downloads or tags.
 
 | 版本 | 中文 | English |
 | --- | --- | --- |
@@ -194,3 +212,5 @@ First GitHub release under **007SEOGEO**. The WordPress plugin directory and tex
 | 1.5.x | 增加模板、旧插件迁移、链接修改预览及证据修复 | Added templates, migration and link previews, then refined evidence handling |
 | 1.4.0 | 原生编辑器检查草稿与正文结构 | Added draft and content structure checks in the native editor |
 | 1.0–1.3 | 四模块导航、通用内容类型、品牌资料、快速配置及分开的 SEO / GEO 状态 | Established the four modules, content types, brand facts, quick setup and separate SEO and GEO indicators |
+| 0.5–0.6 | 公开 HTML 复检、字段分工、结构化资料、可预览及撤回的问答 | Introduced public HTML comparisons, field ownership, structured data and reversible Q&A |
+| 0.1–0.4 | 本地搜索字段、分批检查、缺项筛选、批量撤回和 301/404 管理 | Introduced local metadata, resumable checks, missing-field filters, batch undo and URL maintenance |

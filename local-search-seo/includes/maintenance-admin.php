@@ -172,7 +172,7 @@ function render_bulk_page(): void {
 	echo '<div class="wrap llq-workspace">';
 	render_seo_navigation( 'bulk' );
 	echo '<div class="llq-page-intro">';
-	render_workspace_header( 'seo', 'SEO 优化 / 批量修改' );
+	render_workspace_header( 'bulk', 'SEO 优化 / 批量修改' );
 	echo '</div>';
 	$db = maintenance_install();
 	if ( is_wp_error( $db ) ) { workspace_message( $db->get_error_message(), 'error' ); echo '</div>'; return; }
@@ -208,7 +208,7 @@ function render_bulk_page(): void {
 					}
 				}
 				if ( $check ) {
-					echo '<details class="llq-question"><summary>复检已变更的页面（' . count( $check ) . '）</summary><p>每组最多 3 页。仅复检已写入或已恢复的内容。</p><div class="llq-actions">';
+					echo '<details class="llq-question"><summary>复检已变更的页面（' . count( $check ) . '）</summary><p>每组最多 3 页。</p><div class="llq-actions">';
 					foreach ( array_chunk( $check, 3 ) as $batch ) {
 						render_public_recheck( array( 'ids' => implode( ',', $batch ) ), '复检 #' . implode( '、#', $batch ) );
 					}
@@ -216,10 +216,10 @@ function render_bulk_page(): void {
 				}
 			}
 			if ( $preview && ! $id ) {
-				echo '<p>确认后才会写入本站。预览有效期为 30 分钟。</p>';
+				echo '<p>预览有效期 30 分钟，确认后写入。</p>';
 				maintenance_form( 'apply', array( 'batch' => $preview ) ); submit_button( '确认应用这批修改' ); echo '</form>';
 			} elseif ( $record && ! $record['undone'] && in_array( 'applied', array_column( $rows, 'status' ), true ) ) {
-				echo '<details class="llq-danger-zone"><summary>撤回这批修改</summary><p>将本批次已修改且仍与记录一致的字段恢复为修改前的值。</p>';
+				echo '<details class="llq-danger-zone"><summary>撤回这批修改</summary><p>仅恢复本批次修改的字段，跳过后续改动。</p>';
 				maintenance_form( 'undo', array( 'batch' => $id ) ); submit_button( '撤回这批修改', 'secondary' ); echo '</form></details>';
 			}
 		}
@@ -230,7 +230,7 @@ function render_bulk_page(): void {
 	$transfer = 'transfer' === query_value( 'mode' );
 	$migration = 'migration' === query_value( 'mode' );
 	$images = 'images' === query_value( 'mode' );
-	echo '<nav class="llq-relations" aria-label="修改内容"><a href="' . esc_url( maintenance_url( 'bulk' ) ) . '"' . ( $suggest || $images || $migration || $transfer ? '' : ' aria-current="page"' ) . '>' . wp_kses( ui_icon( 'file' ), ui_icon_elements() ) . '搜索信息与批次历史</a>';
+	echo '<nav class="llq-relations" aria-label="修改内容"><a href="' . esc_url( maintenance_url( 'bulk' ) ) . '"' . ( $suggest || $images || $migration || $transfer ? '' : ' aria-current="page"' ) . '>' . wp_kses( ui_icon( 'file' ), ui_icon_elements() ) . '搜索信息</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'suggest' ) ) ) . '"' . ( $suggest ? ' aria-current="page"' : '' ) . '>目标词推荐</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'images' ) ) ) . '"' . ( $images ? ' aria-current="page"' : '' ) . '>' . wp_kses( ui_icon( 'image' ), ui_icon_elements() ) . '图片说明</a>';
 	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'migration' ) ) ) . '"' . ( $migration ? ' aria-current="page"' : '' ) . '>旧插件迁移</a>';
@@ -259,7 +259,7 @@ function render_bulk_page(): void {
 	$missing = query_value( 'missing' );
 	$legacy = '1' === query_value( 'legacy' ) || in_array( $missing, array( 'keywords', 'all' ), true );
 	$fields = tdk_labels();
-	$filters = array( '' => '全部链接', 'any' => '标题或描述未填', 'title' => '标题未填', 'description' => '描述未填', 'td' => '标题和描述都未填' );
+	$filters = array( '' => '全部', 'any' => '标题或描述未填', 'title' => '标题未填', 'description' => '描述未填', 'td' => '标题和描述都未填' );
 	if ( $legacy ) {
 		$filters += array( 'keywords' => '关键词未填', 'all' => '三项都未填' );
 	} else {
@@ -270,52 +270,64 @@ function render_bulk_page(): void {
 	add_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10, 2 );
 	try { $query = new \WP_Query( $args ); } finally { remove_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10 ); }
 	echo '<section class="llq-panel llq-bulk-find"><h2 class="screen-reader-text">查找公开页面</h2>';
-	echo '<form class="llq-audit-filters" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="local-search-seo-bulk"><label>查找内容 <input name="s" value="' . esc_attr( $search ) . '"></label> <label>手填字段 <select name="missing">';
+	echo '<form class="llq-audit-filters" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="local-search-seo-bulk"><label>查找内容 <input type="search" name="s" value="' . esc_attr( $search ) . '"></label> <label>手填字段 <select name="missing">';
 	foreach ( $filters as $code => $label ) { echo '<option value="' . esc_attr( $code ) . '" ' . selected( $missing, $code, false ) . '>' . esc_html( $label ) . '</option>'; }
 	echo '</select></label> ';
 	echo '<label>排序 <select name="sort"><option value="">最新添加</option><option value="modified" ' . selected( $sort, 'modified', false ) . '>最近修改</option><option value="title" ' . selected( $sort, 'title', false ) . '>标题</option></select></label> ';
 	if ( $selection ) { echo '<input type="hidden" name="ids" value="' . esc_attr( $selection ) . '">'; }
 	if ( $legacy ) { echo '<input type="hidden" name="legacy" value="1">'; }
-	echo '<button class="button">查询链接</button> <a href="' . esc_url( maintenance_url( 'bulk' ) ) . '">重置</a></form>';
+	echo '<button class="button">筛选</button>';
+	if ( '' !== $search || $missing || $selection || $sort || $legacy || $page > 1 ) {
+		echo ' <a href="' . esc_url( maintenance_url( 'bulk' ) ) . '">重置</a>';
+	}
+	echo '</form>';
 	$toggle = maintenance_url( 'bulk', array( 'legacy' => (int) ! $legacy, 'ids' => $selection, 's' => $search, 'sort' => $sort ) );
-	echo '<details' . ( $legacy ? ' open' : '' ) . '><summary>旧站兼容设置</summary><a href="' . esc_url( $toggle ) . '">' . ( $legacy ? '返回标题和描述' : '管理旧版 Meta Keywords' ) . '</a></details></section>';
+	echo '<div class="llq-actions"><details><summary>筛选范围</summary><p>范围可能包含模板或不索引页。标有“默认”的内容未手填。</p></details>';
+	echo '<a href="' . esc_url( $toggle ) . '">' . ( $legacy ? '隐藏旧版关键词' : '显示旧版关键词' ) . '</a><a href="#llq-batch-history">批次历史</a></div></section>';
 	maintenance_form( 'preview' );
-	echo '<section class="llq-panel"><div class="llq-panel-heading"><h2>匹配 ' . (int) $query->found_posts . ' 页</h2><span class="description">每批 1–20 页，确认后写入，可撤回</span></div>';
-	echo '<p class="description">按可编辑的公开内容筛选，可能包含模板或不索引页，与网站检查的范围不同。</p>';
+	echo '<section class="llq-panel"><div class="llq-panel-heading"><h2>匹配 ' . (int) $query->found_posts . ' 页</h2><span class="llq-filter-count" data-llq-selected role="status">每批最多 20 页</span></div>';
 	if ( 'posts' === get_option( 'show_on_front' ) && ! $selection && '' === $search ) {
 		$blank = array_keys( array_filter( array_intersect_key( home_options(), $fields ), static function ( $v ) { return '' === trim( $v ); } ) );
 		$show = '' === $missing || ( 'any' === $missing && array_intersect( $blank, array( 'title', 'description' ) ) ) || ( 'all' === $missing && 3 === count( $blank ) ) || ( 'td' === $missing && ! array_diff( array( 'title', 'description' ), $blank ) ) || in_array( $missing, $blank, true );
 		if ( $show ) {
-			echo '<p>另有动态首页 <a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html( home_url( '/' ) ) . '</a>　' . esc_html( $blank ? '未手填：' . implode( '、', array_intersect_key( tdk_labels(), array_flip( $blank ) ) ) : '已填写' ) . '　<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings' ) ) . '">编辑首页搜索信息</a></p>';
+			echo '<p class="llq-actions"><a href="' . esc_url( home_url( '/' ) ) . '">动态首页</a>';
+			if ( $blank ) { echo '<span>未手填 ' . esc_html( implode( '、', array_intersect_key( tdk_labels(), array_flip( $blank ) ) ) ) . '</span>'; }
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings' ) ) . '">编辑首页</a></p>';
 		}
 	}
-	echo '<p class="llq-filter-count" data-llq-selected role="status"></p>';
 	if ( ! $query->posts ) { workspace_empty( '没有匹配的公开页面', '调整筛选条件，或从网站检查带入要修改的页面。' ); }
 	else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th class="check-column"><input type="checkbox" data-llq-bulk-all hidden aria-label="全选本页内容"></th><th>页面与网址</th><th>搜索标题</th><th>页面描述</th>' . ( $legacy ? '<th>关键词</th>' : '' ) . '</tr></thead><tbody>'; }
 	foreach ( $query->posts as $post ) {
 		if ( ! bulk_eligible( $post->ID ) ) { continue; }
-		echo '<tr><td class="check-column"><input type="checkbox" name="ids[]" value="' . (int) $post->ID . '" ' . checked( '' !== $selection, true, false ) . ' aria-label="' . esc_attr( '选择 ' . $post->post_title ) . '"></td><td>' . esc_html( $post->post_title ) . ' (#' . (int) $post->ID . ')<br><a href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html( get_permalink( $post ) ) . '</a></td>';
+		$url = (string) get_permalink( $post );
+		echo '<tr><td class="check-column"><input type="checkbox" name="ids[]" value="' . (int) $post->ID . '" ' . checked( '' !== $selection, true, false ) . ' aria-label="' . esc_attr( '选择 ' . $post->post_title ) . '"></td><td><strong>' . esc_html( $post->post_title ) . '</strong> <span class="description">#' . (int) $post->ID . '</span><br><a class="llq-bulk-url" href="' . esc_url( $url ) . '" title="' . esc_attr( $url ) . '" dir="ltr">' . esc_html( ui_page_path( $url ) ) . '</a></td>';
 		foreach ( $fields as $field => $label ) {
 			$manual = text_override( $post->ID, $field );
 			$value = bulk_effective( $post->ID, $field, meta_value( $post->ID, $field ) );
-			echo '<td><span class="description">' . ( '' === trim( $manual ) ? '未手填' : '已填写' ) . '</span><br>' . esc_html( $value ) . '</td>';
+			echo '<td>';
+			if ( '' === trim( $manual ) ) {
+				echo '<span class="description">' . ( '' === $value ? '未填写' : '默认 · ' ) . '</span>';
+			} else {
+				echo '<span class="screen-reader-text">已填写 </span>';
+			}
+			echo esc_html( $value ) . '</td>';
 		}
 		echo '</tr>';
 	}
 	if ( $query->posts ) { echo '</tbody></table></div>'; }
 	maintenance_nav( maintenance_url( 'bulk', array( 's' => $search, 'ids' => $selection, 'missing' => $missing, 'sort' => $sort, 'legacy' => (int) $legacy ) ), 'list_page', $page, $page < $query->max_num_pages );
-	echo '</section><section class="llq-panel"><h2>设置修改方式</h2><p class="description">“只填空白项”保留手填值。</p><div class="llq-form-grid" data-llq-bulk-fields>';
+	echo '</section><section class="llq-panel"><h2>修改方式</h2><div class="llq-form-grid" data-llq-bulk-fields>';
 	foreach ( $fields as $key => $label ) {
-		echo '<div><label>' . esc_html( $label ) . ' <select name="' . esc_attr( $key ) . '_mode"><option value="keep">保持现值</option><option value="fill">只填空白项</option><option value="set">统一填写或替换</option><option value="clear">清除手填内容，恢复默认</option></select></label>';
+		echo '<div><label>' . esc_html( $label ) . ' <select name="' . esc_attr( $key ) . '_mode"><option value="keep">保持现值</option><option value="fill">仅补未手填项</option><option value="set">统一填写或替换</option><option value="clear">清除手填内容，恢复默认</option></select></label>';
 		echo '<input class="regular-text" placeholder="输入新内容或模板" aria-label="' . esc_attr( $label . '模板' ) . '" name="' . esc_attr( $key ) . '"></div>';
 	}
-	echo '</div><details><summary>可用的模板变量</summary><p><code>{页面标题}</code>、<code>{站点名称}</code>、<code>{当前搜索标题}</code>、<code>{当前描述}</code>、<code>{目标词}</code></p></details>';
+	echo '</div><details><summary>模板变量</summary><p><code>{页面标题}</code>、<code>{站点名称}</code>、<code>{当前搜索标题}</code>、<code>{当前描述}</code>、<code>{目标词}</code></p></details>';
 	echo '<p class="description" data-llq-bulk-hint role="status"></p>';
-	submit_button( '预览所选修改' ); echo '</section></form><section class="llq-panel"><h2>批次历史</h2>';
+	submit_button( '预览所选修改' ); echo '</section></form><section id="llq-batch-history" class="llq-panel"><h2>批次历史</h2>';
 	$hp = max( 1, absint( query_value( 'history_page' ) ) );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 从自有批次表读取实时撤回状态，不能复用旧操作记录。
 	$history = $wpdb->get_results( $wpdb->prepare( "SELECT id,created,undone,actor FROM {$wpdb->prefix}llq_seo_batches ORDER BY created DESC,id DESC LIMIT 21 OFFSET %d", ( $hp - 1 ) * 20 ) );
-	if ( ! $history ) { workspace_empty( '暂无批次记录', '应用修改后，可在这里查看结果与撤回。' ); }
+	if ( ! $history ) { workspace_empty( '暂无批次记录', '确认写入后可在此撤回。' ); }
 	else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th scope="col">执行时间</th><th scope="col">操作者</th><th scope="col">撤回状态</th><th scope="col">操作</th></tr></thead><tbody>'; }
 	foreach ( array_slice( $history, 0, 20 ) as $h ) {
 		$user = get_userdata( $h->actor );
@@ -363,7 +375,7 @@ function render_paths_page(): void {
 	echo '<div class="wrap llq-workspace">';
 	render_seo_navigation( 'paths' );
 	echo '<div class="llq-page-intro">';
-	render_workspace_header( 'seo', 'SEO 优化 / 网址维护' );
+	render_workspace_header( 'paths', 'SEO 优化 / 网址维护' );
 	echo '</div>';
 	$db = maintenance_install();
 	if ( is_wp_error( $db ) ) { workspace_message( $db->get_error_message(), 'error' ); echo '</div>'; return; }
@@ -375,27 +387,24 @@ function render_paths_page(): void {
 	echo '<div id="llq-path-rules" data-llq-tab-panel="rules">';
 	render_path_changes();
 	render_old_paths();
-	echo '<p><a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'transfer' ) ) ) . '">规则导入与导出</a></p>';
 	$source = query_value( 'source' );
 	$edit = '1' === query_value( 'edit' ) && $source ? route_lookup( $source ) : null;
-	echo '<section class="llq-panel"><h2>' . ( $edit ? '修改网址规则' : '添加网址规则' ) . '</h2><p>仅当旧路径返回 404 时生效。410 不填目标页面。请保留原路径末尾的斜杠。</p>';
+	echo '<section class="llq-panel llq-rule-input"><div class="llq-panel-heading"><h2>' . ( $edit ? '修改规则' : '新增规则' ) . '</h2>';
+	echo '<a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'transfer' ) ) ) . '">导入与导出</a></div>';
+	echo '<p>仅对返回 404 的旧路径生效。保留原有末尾斜杠。</p>';
 	maintenance_form( $edit ? 'edit_route' : 'route', $edit ? array( 'rev' => $edit['rule_rev'], 'key' => $edit['path_key'], 'old_target' => $edit['target'], 'created' => $edit['created'] ) : array() );
 	echo '<p><label>响应方式 <select name="http_code" data-llq-route-code>';
-	foreach ( array( 301 => '301 永久跳转', 302 => '302 临时跳转', 307 => '307 临时跳转（保留请求方法）', 410 => '410 永久移除' ) as $code => $label ) {
+	foreach ( array( 301 => '301 永久跳转', 302 => '302 临时跳转', 307 => '307 临时跳转（保留请求方法）', 410 => '410 永久移除（无需目标）' ) as $code => $label ) {
 		echo '<option value="' . (int) $code . '" ' . selected( (int) ( $edit['http_code'] ?? 301 ), $code, false ) . '>' . esc_html( $label ) . '</option>';
 	}
 	echo '</select></label></p>';
 	echo '<p><label>旧路径 <input class="regular-text" name="source" required placeholder="/old-product/" value="' . esc_attr( $source ) . '" ' . ( $edit ? 'readonly' : '' ) . '></label></p><p><label>目标页面 <input class="regular-text" name="target" value="' . esc_attr( $edit && 410 !== (int) $edit['http_code'] ? ( $edit['target'] ?: '首页' ) : '' ) . '" placeholder="本站网址、内容编号或“首页”"></label></p>';
-	submit_button( $edit ? '保存规则' : '添加跳转规则' ); echo '</form></section><section class="llq-panel"><h2>已有规则</h2>';
+	submit_button( $edit ? '保存规则' : '添加规则' ); echo '</form></section><section class="llq-panel"><h2>已有规则</h2>';
 	$page = max( 1, absint( query_value( 'routes_page' ) ) );
 	$search = sanitize_text_field( query_value( 'route_q' ) );
 	$filter = query_value( 'route_state' );
 	$order = 'old' === query_value( 'route_order' ) ? 'ASC' : 'DESC';
 	$state = in_array( $filter, array( '0', '1' ), true ) ? (int) $filter : -1;
-	echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-paths">';
-	echo '<label>旧路径 <input type="search" name="route_q" value="' . esc_attr( $search ) . '"></label> ';
-	echo '<label>状态 <select name="route_state"><option value="">全部</option><option value="1" ' . selected( $filter, '1', false ) . '>已启用</option><option value="0" ' . selected( $filter, '0', false ) . '>已暂停</option></select></label> ';
-	echo '<label>排序 <select name="route_order"><option value="new">最新添加</option><option value="old" ' . selected( $order, 'ASC', false ) . '>最早添加</option></select></label> <button class="button">筛选规则</button></form>';
 	$pattern = '%' . $wpdb->esc_like( $search ) . '%';
 	$offset = ( $page - 1 ) * 20;
 	if ( 'ASC' === $order ) {
@@ -411,8 +420,16 @@ function render_paths_page(): void {
 			$pattern, $state, $state, $offset
 		), ARRAY_A );
 	}
-	if ( ! $rules ) { workspace_empty( '没有匹配的跳转规则', '可调整筛选条件，或添加需要维护的旧路径。' ); }
-	else {
+	$filtered = '' !== $search || -1 !== $state || $page > 1;
+	if ( $rules || $filtered ) {
+		echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-paths">';
+		echo '<label>旧路径 <input type="search" name="route_q" value="' . esc_attr( $search ) . '"></label> ';
+		echo '<label>状态 <select name="route_state"><option value="">全部</option><option value="1" ' . selected( $filter, '1', false ) . '>已启用</option><option value="0" ' . selected( $filter, '0', false ) . '>已暂停</option></select></label> ';
+		echo '<label>排序 <select name="route_order"><option value="new">最新添加</option><option value="old" ' . selected( $order, 'ASC', false ) . '>最早添加</option></select></label> <button class="button">筛选规则</button></form>';
+	}
+	if ( ! $rules ) {
+		workspace_empty( $filtered ? '没有匹配的规则' : '暂无规则' );
+	} else {
 		echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th>旧路径</th><th>目标</th><th>状态</th><th>添加时间</th><th>操作</th></tr></thead><tbody>';
 		foreach ( array_slice( $rules, 0, 20 ) as $r ) {
 			$code = (int) $r['http_code'];
@@ -421,17 +438,17 @@ function render_paths_page(): void {
 			echo '<strong>' . (int) $code . '</strong> ';
 			if ( 410 === $code ) { echo '永久移除'; } elseif ( is_wp_error( $url ) ) { echo esc_html( $url->get_error_message() ); } else { echo '<a href="' . esc_url( $url ) . '">' . esc_html( $url ) . '</a>'; }
 			$enabled = (int) route_is_active( $r );
-			echo '</td><td>' . wp_kses_post( workspace_status( $enabled ? '已启用' : '已暂停' ) ) . '</td><td>' . esc_html( wp_date( 'Y-m-d H:i', (int) $r['created'] ) ) . '</td><td><a href="' . esc_url( add_query_arg( array( 'source' => rawurlencode( $r['path'] ), 'edit' => 1 ), $base ) ) . '">修改目标</a>';
+			echo '</td><td>' . wp_kses_post( workspace_status( $enabled ? '已启用' : '已暂停' ) ) . '</td><td>' . esc_html( wp_date( 'Y-m-d H:i', (int) $r['created'] ) ) . '</td><td><a href="' . esc_url( add_query_arg( array( 'source' => rawurlencode( $r['path'] ), 'edit' => 1 ), $base ) ) . '">编辑规则</a>';
 			maintenance_form( 'toggle_route', array( 'rev' => $r['rule_rev'], 'old_code' => $code, 'key' => $r['path_key'], 'target' => $r['target'], 'created' => $r['created'], 'enabled' => $enabled ) );
-			echo '<button type="submit" class="button">' . ( $enabled ? '暂停跳转' : '启用跳转' ) . '</button></form>';
-			echo '<details class="llq-danger-zone"><summary>移除规则</summary><p>移除后，此旧路径将停止通过本规则跳转。</p>';
+			echo '<button type="submit" class="button">' . ( $enabled ? '暂停' : '启用' ) . '</button></form>';
+			echo '<details class="llq-danger-zone"><summary>移除规则</summary><p>移除后，旧路径将不再应用此规则。</p>';
 			maintenance_form( 'remove', array( 'rev' => $r['rule_rev'], 'old_code' => $code, 'key' => $r['path_key'], 'target' => $r['target'], 'created' => $r['created'] ) );
 			echo '<button type="submit" class="button">移除规则</button></form></details></td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}
 	if ( $page > 1 || count( $rules ) > 20 ) { maintenance_nav( add_query_arg( array( 'route_q' => $search, 'route_state' => $filter, 'route_order' => 'ASC' === $order ? 'old' : 'new' ), $base ), 'routes_page', $page, count( $rules ) > 20 ); }
-	echo '</section></div><div id="llq-path-logs" data-llq-tab-panel="logs"><section class="llq-panel"><h2>404 路径汇总</h2><p>记录路径、次数和最后访问时间。30 天未再出现的记录将清理。</p>';
+	echo '</section></div><div id="llq-path-logs" data-llq-tab-panel="logs"><section class="llq-panel"><h2>404 路径</h2><p>30 天未再出现的路径将清理。</p>';
 	maintenance_form( 'logging' );
 	echo '<label><input type="checkbox" name="enabled" value="1" ' . checked( (bool) get_option( 'llq_log_404' ), true, false ) . '> 启用 404 路径记录</label> <button class="button">保存</button></form>';
 	$page = max( 1, absint( query_value( 'logs_page' ) ) );
@@ -440,10 +457,10 @@ function render_paths_page(): void {
 	if ( $logs ) {
 		echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th>路径</th><th>次数</th><th>最近出现</th><th>操作</th></tr></thead><tbody>';
 		foreach ( array_slice( $logs, 0, 20 ) as $r ) {
-			echo '<tr><td><code>' . esc_html( $r->path ) . '</code></td><td>' . (int) $r->hits . '</td><td>' . esc_html( wp_date( 'Y-m-d H:i', $r->last_seen ) ) . '</td><td><a href="' . esc_url( add_query_arg( 'source', rawurlencode( $r->path ), $base ) ) . '">为此路径设置跳转</a></td></tr>';
+			echo '<tr><td><code>' . esc_html( $r->path ) . '</code></td><td>' . (int) $r->hits . '</td><td>' . esc_html( wp_date( 'Y-m-d H:i', $r->last_seen ) ) . '</td><td><a href="' . esc_url( add_query_arg( 'source', rawurlencode( $r->path ), $base ) ) . '">设置跳转</a></td></tr>';
 		}
 		echo '</tbody></table></div>';
-	} else { workspace_empty( '此页暂无最近 30 天的记录', '可从 404 记录创建跳转。' ); }
+	} else { workspace_empty( '此页暂无记录' ); }
 	if ( $page > 1 || count( $logs ) > 20 ) { maintenance_nav( $base . '#llq-path-logs', 'logs_page', $page, count( $logs ) > 20 ); }
 	echo '<details class="llq-danger-zone"><summary>清理过期记录</summary>';
 	maintenance_form( 'purge' ); submit_button( '清理超过 30 天的记录', 'secondary' ); echo '</form></details></section></div></div></div>';

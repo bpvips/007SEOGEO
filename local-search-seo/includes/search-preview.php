@@ -5,8 +5,8 @@ defined( 'ABSPATH' ) || exit;
 
 function search_preview_assets(): void {
 	$url = plugin_dir_url( __DIR__ ) . 'assets/';
-	wp_enqueue_style( 'llq-search-preview', $url . 'search-preview.css', array(), PLUGIN_VERSION );
-	wp_enqueue_script( 'llq-search-preview', $url . 'search-preview.js', array(), PLUGIN_VERSION, true );
+	wp_enqueue_style( 'llq-search-preview', $url . 'search-preview.css', array(), ASSET_VERSION );
+	wp_enqueue_script( 'llq-search-preview', $url . 'search-preview.js', array(), ASSET_VERSION, true );
 }
 
 function render_search_preview( int $id, string $mode = 'editor', ?\WP_Term $term = null ): void {
@@ -34,7 +34,7 @@ function render_search_preview( int $id, string $mode = 'editor', ?\WP_Term $ter
 	$sample = $sample && ! $blocked && ( $sample['chain'] ?? array() ) === array( $url ) ? $sample : null;
 	$baidu = ! empty( get_option( 'llq_output_settings', array() )['baidu'] );
 	?>
-	<section class="llq-serp" data-mode="<?php echo esc_attr( $mode ); ?>" data-engine="<?php echo $baidu ? 'baidu' : 'google'; ?>" data-view="desktop">
+	<section class="llq-serp" aria-label="搜索结果预览" aria-description="根据当前输入模拟，使用已保存的网址。搜索引擎可能改写标题和摘要。" data-mode="<?php echo esc_attr( $mode ); ?>" data-engine="<?php echo $baidu ? 'baidu' : 'google'; ?>" data-view="desktop">
 		<div class="llq-serp-bar">
 			<strong>搜索结果预览</strong>
 			<div class="llq-serp-switch" role="group" aria-label="搜索引擎">
@@ -57,12 +57,12 @@ function render_search_preview( int $id, string $mode = 'editor', ?\WP_Term $ter
 				<div class="llq-serp-desc" data-description data-empty="<?php echo '' === $description ? '1' : '0'; ?>"><?php echo esc_html( $description ?: '描述待补充' ); ?></div>
 			</div>
 		</div>
-		<div class="llq-serp-caption"><span data-measure role="status">当前内容示意</span><button type="button" data-full aria-expanded="false">查看全文</button></div>
-		<?php if ( $delegated ) : ?><p class="llq-serp-note"><?php echo esc_html( implode( '、', $delegated ) ); ?>未由本站插件输出，请以公开复检为准。</p><?php endif; ?>
-		<?php if ( $blocked ) : ?><p class="llq-serp-note">站点限制索引或内容受保护。此示意不代表页面可以收录。</p><?php endif; ?>
-		<div class="llq-serp-note" data-index hidden>本页设置了不收录意图，请另行确认实际索引指令。</div>
+		<div class="llq-serp-caption"><span data-measure role="status">模拟预览</span><button type="button" data-full aria-expanded="false" hidden>查看全文</button></div>
+		<?php if ( $delegated && 'home' !== $mode ) : ?><p class="llq-serp-note"><?php echo esc_html( implode( '、', $delegated ) ); ?>非本插件输出，请复检确认。</p><?php endif; ?>
+		<?php if ( $blocked ) : ?><p class="llq-serp-note">站点限制索引或内容受保护，预览不代表可收录。</p><?php endif; ?>
+		<div class="llq-serp-note" data-index hidden>本页选择了建议不收录，请复检实际指令。</div>
 		<?php if ( $sample ) : ?>
-			<details class="llq-serp-sample"><summary><?php echo esc_html( '最近公开实测 · ' . wp_date( 'm-d H:i', $sample['time'] ) . ' · ' . $sample['status'] ); ?></summary>
+			<details class="llq-serp-sample"><summary><?php echo esc_html( '公开实测 · ' . wp_date( 'm-d H:i', $sample['time'] ) . ' · ' . $sample['status'] ); ?></summary>
 			<?php foreach ( $labels as $field => $label ) :
 				$entries = $sample['fields'][$field] ?? array();
 				$values = is_array( $entries ) ? array_filter( array_column( $entries, 'value' ), 'is_string' ) : array();
@@ -70,7 +70,7 @@ function render_search_preview( int $id, string $mode = 'editor', ?\WP_Term $ter
 			endforeach; ?>
 			</details>
 		<?php endif; ?>
-		<small class="llq-serp-foot">按当前输入模拟，网址取自已保存内容。搜索引擎可能改写标题和摘要。</small>
+		<small class="llq-serp-foot">网址取自已保存内容。搜索引擎可能改写标题和摘要。</small>
 	</section>
 	<?php
 }

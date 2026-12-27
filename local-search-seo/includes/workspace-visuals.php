@@ -3,6 +3,23 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Show the path in local content lists. Keep external URLs, encoded separators
+ * and control characters as-is. The link target always uses the original URL.
+ */
+function ui_page_path( string $url ): string {
+	if ( 0 !== strpos( $url, home_url( '/' ) ) ) { return $url; }
+	$path = wp_make_link_relative( $url );
+	return (string) preg_replace_callback(
+		'/(?:%[89a-f][0-9a-f])+/i',
+		static function ( $match ) {
+			$text = rawurldecode( $match[0] );
+			return preg_match( '/^[\p{L}\p{N}\p{M}]+$/u', $text ) ? $text : $match[0];
+		},
+		$path
+	);
+}
+
 /** Decorative glyphs only. Labels, state and button names stay in the HTML. */
 function ui_icon_elements(): array {
 	return array(
@@ -13,7 +30,13 @@ function ui_icon_elements(): array {
 
 function ui_icon( string $key ): string {
 	static $lines = array(
-		'brand'       => 'M2 12 12 2l10 10-10 10-4-4m-2-2-4-4m6 1 4-4 4 4-4 4m0-4h.01',
+		'pulse'       => 'M2 12h4l3-8 5 16 3-8h5',
+		'still'       => 'M5 7h14M5 12h14M5 17h14',
+		'overview'    => 'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
+		'focus'       => 'M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3m0 8v3a1 1 0 0 1-1 1h-3m-8 0H5a1 1 0 0 1-1-1v-3M8 12l3 3 5-6',
+		'arrow-up'    => 'M6 18 18 6H8m10 0v10',
+		'guide'       => 'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14',
+		'flag'        => 'M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0',
 		'audit'       => 'M9 3h6v4H9zM9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3m-7 9 3 3 5-6',
 		'inspect'     => 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5.2 5.2M7 11l2.3 2.2 4.6-5',
 		'bulk'        => 'M2 7l10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5',
@@ -31,7 +54,7 @@ function ui_icon( string $key ): string {
 		'globe'       => 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c5.5 5 5.5 15 0 20-5.5-5-5.5-15 0-20Z',
 		'file'        => 'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5',
 		'product'     => 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4',
-		'image'       => 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18l5-5 4 4 5-6 4 4M11 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+
 		'alert'       => 'M10.4 4a1.8 1.8 0 0 1 3.2 0l8.2 14a1.8 1.8 0 0 1-1.6 2.7H3.8A1.8 1.8 0 0 1 2.2 18zM12 9v4m0 3.6h.01',
 		'unknown'     => 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 4.5 2.6c-1.2.7-1.5 1.2-1.5 2.4m0 3h.01',
 		'clock'       => 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
@@ -89,7 +112,7 @@ function ui_figure( string $scene ): void {
 				</g>
 				<path d="m244 123 3 25 9-10 11 2-4-26Z" fill="<?php echo esc_attr( $paint( 'ink' ) ); ?>"/>
 			</g>
-			<g fill="<?php echo esc_attr( $paint( 'ink' ) ); ?>" stroke="#fff" stroke-width="3">
+			<g class="llq-geo-nodes" fill="<?php echo esc_attr( $paint( 'ink' ) ); ?>" stroke="#fff" stroke-width="3">
 				<circle cx="44" cy="112" r="8"/><circle cx="103" cy="37" r="9"/><circle cx="261" cy="30" r="8"/><circle cx="304" cy="112" r="7"/>
 				<circle cx="176" cy="37" r="23"/>
 			</g>

@@ -348,7 +348,7 @@ function render_map_address( string $url, array $group ): void {
 	?>
 	<div class="llq-map-entry">
 		<div class="llq-panel-heading">
-			<strong><?php echo esc_html( implode( '、', $group['names'] ) ); ?></strong>
+			<strong><?php echo esc_html( implode( '、', $group['names'] ) ); ?><?php if ( ! $group['optional'] && 1 === count( $group['names'] ) ) { echo ' · ' . esc_html( $group['settings'][0] ); } ?></strong>
 			<?php echo wp_kses_post( workspace_status( $label ) ); ?>
 		</div>
 		<div class="llq-map-address">
@@ -359,34 +359,32 @@ function render_map_address( string $url, array $group ): void {
 				<span><?php echo esc_html( $url ); ?></span>
 			<?php endif; ?>
 		</div>
-		<?php if ( ! $group['optional'] ) : ?>
-			<p class="description">
-			<?php foreach ( $group['names'] as $i => $name ) {
-				$prefix = count( $group['names'] ) > 1 ? $name . ' ' : '地图功能';
-				echo esc_html( ( $i ? ' · ' : '' ) . $prefix . $group['settings'][$i] );
-			} ?>
-			</p>
-		<?php endif; ?>
 		<?php if ( count( $group['names'] ) > 1 ) : ?>
-			<p>多个组件使用同一个地址。请展开检测详情查看公开文件标明的来源。</p>
+			<?php if ( ! $group['optional'] ) : ?>
+				<p class="description">
+				<?php foreach ( $group['names'] as $i => $name ) {
+					echo esc_html( ( $i ? ' · ' : '' ) . $name . ' ' . $group['settings'][$i] );
+				} ?>
+				</p>
+			<?php endif; ?>
+			<p>多个组件共用此地址，实际来源以 XML 为准。</p>
 		<?php endif; ?>
 		<?php if ( $result ) : ?>
 			<?php if ( '可用' === $result['status'] ) : ?>
-				<p><?php echo esc_html( sprintf( '文件中有 %d 个有效%s。', $result['entries'], 'sitemapindex' === $result['kind'] ? '子地图地址' : '页面地址' ) ); ?>
+				<p><?php echo esc_html( sprintf( '%d 个有效%s。', $result['entries'], 'sitemapindex' === $result['kind'] ? '子地图地址' : '页面地址' ) ); ?>
 				<?php if ( $result['duplicates'] || $result['invalid'] ) : ?>
-					<?php echo esc_html( sprintf( '其中发现 %d 次重复，另有 %d 个无效条目。请展开详情核对。', $result['duplicates'], $result['invalid'] ) ); ?>
+					<?php echo esc_html( sprintf( '重复 %d 次，无效 %d 项。', $result['duplicates'], $result['invalid'] ) ); ?>
 				<?php endif; ?></p>
 				<?php if ( ! empty( $result['children'] ) ) :
 					$children = array_map( __NAMESPACE__ . '\sitemap_result_label', $result['children'] );
 					$read = count( array_keys( $children, '实测可访问', true ) );
 					?>
-					<p class="description"><?php echo esc_html( sprintf( '抽查 %d 份子地图，%d 份可访问。', count( $children ), $read ) ); ?>
-					<?php if ( $read < count( $children ) ) { echo '请展开详情查看其余结果。'; } ?></p>
+					<p class="description"><?php echo esc_html( sprintf( '抽查 %d 份子地图，%d 份可访问。', count( $children ), $read ) ); ?></p>
 				<?php endif; ?>
 			<?php elseif ( ! empty( $result['note'] ) ) : ?>
 				<p class="description"><?php echo esc_html( $result['note'] ); ?></p>
 			<?php endif; ?>
-			<details class="llq-map-diagnostics"><summary>查看检测详情与跳转记录</summary>
+			<details class="llq-map-diagnostics"><summary>检测详情与跳转</summary>
 				<?php render_sitemap_inspection_result( $result ); ?>
 			</details>
 		<?php endif; ?>
@@ -436,7 +434,7 @@ function render_sitemap_inspection(): void {
 		<?php if ( $stale ) : ?><p>地图设置已变更，请重新检测以查看最新结果。</p>
 		<?php elseif ( ! empty( $report['time'] ) ) : ?><p class="description">最近检测　<?php echo esc_html( wp_date( 'Y-m-d H:i:s T', (int) $report['time'] ) ); ?> · 结果保留一小时</p><?php endif; ?>
 		<?php if ( ! get_option( 'blog_public' ) ) : ?>
-			<p>本站选择了建议搜索引擎不收录。准备公开网站时，可到<a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">阅读设置</a>核对。</p>
+			<p>全站已建议不索引。请到<a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">阅读设置</a>核对。</p>
 		<?php endif; ?>
 		<?php if ( '' !== $primary ) : ?>
 			<section class="llq-map-main">
@@ -457,11 +455,9 @@ function render_sitemap_inspection(): void {
 				<?php foreach ( $groups as $url => $group ) { render_map_address( (string) $url, $group ); } ?>
 			</details>
 		<?php endif; ?>
-		<?php if ( ! empty( $sources['core']['enabled'] ) && ( $stale || ! isset( $report['children'] ) ) ) : ?>
-			<p class="description">可直接打开核心地图索引。点击上方检测按钮后，这里会列出各内容类型的子地图。</p>
-		<?php elseif ( $children ) : ?>
-			<details class="llq-map-more"><summary>WordPress 按内容类型生成的子地图</summary>
-				<p class="description">以下为最近检测时各类型的第一页。实时列表请打开 WordPress 地图索引。</p>
+		<?php if ( $children ) : ?>
+			<details class="llq-map-more"><summary>按内容类型查看子地图</summary>
+				<p class="description">仅列出上次检测时的第一页。完整列表见核心地图索引。</p>
 				<table class="widefat striped"><thead><tr><th>内容类型</th><th>子地图地址</th><th>操作</th></tr></thead>
 				<tbody><?php foreach ( $children as $name => $url ) { render_sitemap_link( $name, $url ); } ?></tbody></table>
 			</details>

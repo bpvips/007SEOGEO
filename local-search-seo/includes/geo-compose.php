@@ -308,6 +308,7 @@ function render_geo(): void {
 	$id = absint( query_value( 'post_id' ) );
 	$post = $id ? get_post( $id ) : null;
 	echo '<div class="wrap llq-workspace llq-geo-screen">';
+	render_brand_bar( 'geo' );
 	$notices = array( 'preview' => '已保存草稿。', 'apply' => '已写入公开正文。', 'undo' => '已撤回上次写入。' );
 	$result = query_value( 'result' );
 	if ( isset( $notices[$result] ) ) { workspace_message( $notices[$result], 'success' ); }
@@ -321,7 +322,7 @@ function render_geo(): void {
 	if ( $can_open ) {
 		echo '<div class="llq-page-intro">';
 		render_workspace_header( 'geo', 'GEO 优化' );
-		echo '</div><div class="llq-actions llq-geo-tools"><a href="' . esc_url( geo_url() ) . '">← 返回内容列表</a>';
+		echo '<div class="llq-actions llq-geo-tools"><a href="' . esc_url( geo_url() ) . '">← 内容列表</a>';
 	} else {
 		echo '<section class="llq-panel llq-geo-index"><div class="llq-geo-lead"><div>';
 		render_workspace_header( 'geo', 'GEO 优化' );
@@ -331,18 +332,21 @@ function render_geo(): void {
 		if ( $search ) { echo '<a href="' . esc_url( geo_url() ) . '">清空搜索</a>'; }
 		echo '</form>';
 	}
-	echo '<details class="llq-geo-options"><summary>' . ( $can_open ? '更改页面用途' : '按内容编号打开' ) . '</summary>';
+	echo '<details class="llq-geo-options"><summary>' . ( $can_open ? '更改用途' : '按编号打开' ) . '</summary>';
 	echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-geo-compose"><label>内容编号 <input type="number" min="1" name="post_id" required value="' . esc_attr( $id ?: '' ) . '"></label>';
 	echo '<label>页面用途 <select name="geo_kind"><option value="">自动识别</option>';
 	foreach ( $types as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $selected_type, $key, false ) . '>' . esc_html( $label ) . '</option>'; }
-	echo '</select></label> <button class="button">打开正文核验</button></form></details>';
-	echo '</div>';
+	echo '</select></label> <button class="button">核对正文</button></form></details>';
+	echo '</div></div>';
 	if ( ! $can_open ) {
-		echo '</div>';
 		ui_figure( 'geo' );
 		echo '</div>';
 		if ( $id ) { workspace_message( '无法打开此内容。请检查编号、内容类型和编辑权限。', 'warning' ); }
-		echo '<h3>' . ( '' === $search ? '最近编辑的内容' : '搜索结果' ) . '</h3>';
+		echo '<div class="llq-panel-heading"><h3>' . ( '' === $search ? '最近编辑' : '搜索结果' ) . '</h3>';
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">主体与事实</a>';
+		}
+		echo '</div>';
 		$recent = get_posts( array(
 			'post_type'        => managed_post_types(),
 			'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future' ),
@@ -360,13 +364,10 @@ function render_geo(): void {
 			$type = get_post_type_object( $candidate->post_type );
 			$glyph = 'page' === $candidate->post_type ? 'profile' : ( inferred_product_type( $candidate->post_type ) ? 'product' : 'file' );
 			echo '<li><a href="' . esc_url( geo_url( $candidate->ID ) ) . '"><span class="llq-action-glyph">' . wp_kses( ui_icon( $glyph ), ui_icon_elements() ) . '</span><strong>' . esc_html( get_the_title( $candidate ) ?: '无标题内容' ) . '</strong>';
-			echo '<span class="description">' . esc_html( $type->labels->singular_name . ' · #' . $candidate->ID ) . '</span><span class="llq-icon-link">检查内容' . wp_kses( ui_icon( 'chevron' ), ui_icon_elements() ) . '</span></a></li>';
+			echo '<span class="description">' . esc_html( $type->labels->singular_name . ' · #' . $candidate->ID ) . '</span><span class="llq-icon-link"><span class="screen-reader-text">检查内容</span>' . wp_kses( ui_icon( 'chevron' ), ui_icon_elements() ) . '</span></a></li>';
 		}
 		if ( $shown ) { echo '</ul>'; }
 		else { workspace_empty( '没有找到可编辑的内容', '可按内容编号打开。' ); }
-		if ( current_user_can( 'manage_options' ) ) {
-			echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">管理网站主体与事实</a></p>';
-		}
 		echo '</section></div>';
 		return;
 	}
@@ -389,34 +390,36 @@ function render_geo(): void {
 	if ( ! empty( $context['record'] ) ) { render_product_record( $context['record'] ); }
 	$geo = geo_page_report( $post->post_content, $settings, $context, false );
 	render_geo_findings( $geo['findings'], $id );
-	echo '<details class="llq-question"' . ( empty( $geo['findings'] ) ? ' open' : '' ) . '><summary>查看正文检测记录</summary>';
+	// Keep warnings and extraction failures visible even when there are other findings.
+	$alerts = preg_grep( '/^(?:WARNING|UNKNOWN) · /u', $geo['observations'] );
+	echo '<details class="llq-question"' . ( $alerts ? ' open' : '' ) . '><summary>正文检测记录</summary>';
 	render_geo_observations( $geo['observations'] );
 	echo '</details>';
-	if ( ! $geo['findings'] && empty( $context['facts'] ) ) {
+	if ( ! $alerts && ! $geo['findings'] && empty( $context['facts'] ) ) {
 		$examples = array(
-			'guide' => '在步骤前写明适用版本和读者，避免旧版操作被误用。',
-			'software' => '在下载说明旁写明版本与运行平台，帮助读者选对版本。',
-			'course' => '在课程简介下说明适合谁、学什么和时长，方便读者决定是否报名。',
-			'event' => '在活动简介旁写明时间、地点和报名条件，避免读者错过活动。',
-			'product' => '在规格表里写清型号、数值、单位和适用条件，避免混淆不同型号。',
-			'service' => '在服务说明中明确服务地区、适用客户和限制，避免读者误解。',
-			'article' => '在关键结论旁补上适用时间、例外和原始资料，方便读者核实。',
+			'guide' => '核对步骤适用的版本和读者。',
+			'software' => '核对下载版本和运行平台。',
+			'course' => '核对招生对象、课程内容和时长。',
+			'event' => '核对活动时间、地点和报名条件。',
+			'product' => '对照规格表核对型号、数值、单位和适用条件。',
+			'service' => '核对服务地区、客户和限制条件。',
+			'article' => '核对关键结论的适用时间、例外和出处。',
 		);
-		echo '<details><summary>哪些信息值得核对？</summary><p>' . esc_html( $examples[$context['kind']] ?? '核对适用对象和重要结论的依据。' ) . '</p></details>';
+		echo '<p>' . esc_html( $examples[ $context['kind'] ] ?? '核对适用对象和重要结论的依据。' ) . '</p>';
 	}
 	echo '<div class="llq-actions">';
 	if ( current_user_can( 'manage_options' ) && route_public_post( $id ) ) {
-		echo '<a class="button" href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '">复检本页公开正文</a>';
+		echo '<a class="button" href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '">复检公开正文</a>';
 	}
 	if ( ! $geo['findings'] && empty( $context['facts'] ) ) {
 		$edit_link = get_edit_post_link( $id, 'raw' );
-		if ( $edit_link ) { echo '<a href="' . esc_url( $edit_link ) . '">编辑原页面并登记事实</a>'; }
+		if ( $edit_link ) { echo '<a href="' . esc_url( $edit_link ) . '">编辑原页面</a>'; }
 	}
 	if ( 'product' === $context['kind'] && ! empty( $geo['findings'] ) && current_user_can( 'manage_options' ) ) {
 		echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">商品字段映射</a>';
 	}
-	if ( $draft ) { echo '<a href="#llq-geo-preview">查看草稿预览</a>'; }
-	if ( $record ) { echo '<a href="#llq-geo-published">查看已写入的问答</a>'; }
+	if ( $draft ) { echo '<a href="#llq-geo-preview">预览草稿</a>'; }
+	if ( $record ) { echo '<a href="#llq-geo-published">已写入的问答</a>'; }
 	echo '</div></section>';
 	$examples = array(
 		'product' => '例如，某个型号在什么条件下能达到标称精度？答案中写明型号、数值、单位和测试条件，附上规格书。',
@@ -425,16 +428,16 @@ function render_geo(): void {
 	);
 	echo '<section class="llq-panel llq-answer-guide" aria-label="问答">';
 	echo '<details class="llq-geo-compose" id="llq-geo-compose"' . ( $draft && 'preview' === $result ? ' open' : '' ) . '><summary>' . wp_kses( ui_icon( 'qa' ), ui_icon_elements() ) . '编辑问答（选填）</summary>';
-	echo '<p>最多 3 组。草稿仅自己可见，确认写入后才会公开。</p>';
+	echo '<p>最多 3 组。草稿仅自己可见，确认写入后公开。</p>';
 	geo_form( $id, 'preview' );
 	echo '<label>页面类型 <select name="kind">';
 	foreach ( $types as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $kind, $key, false ) . '>' . esc_html( $label ) . '</option>'; }
 	echo '</select></label>';
-	echo '<details class="llq-qa-help"><summary>查看填写示例</summary>';
+	echo '<details class="llq-qa-help"><summary>填写示例</summary>';
 	foreach ( array_intersect_key( $examples, $types ) as $type => $example ) {
 		echo '<p class="llq-example" data-llq-kind="' . esc_attr( $type ) . '">' . esc_html( $example ) . '</p>';
 	}
-	echo '<p>正文已有答案时可跳过。</p></details>';
+	echo '</details>';
 	$labels = array( 'prompt' => '真实问题', 'answer' => '已核实的答案', 'source' => '资料来源网址（选填）' );
 	for ( $i = 0; $i < 3; ++$i ) {
 		$filled = is_array( $rows[$i] ?? null ) && array_filter( $rows[$i] );
@@ -443,7 +446,7 @@ function render_geo(): void {
 			echo '<p><label>' . esc_html( $label ) . ' <textarea class="large-text" rows="' . ( 'answer' === $key ? 3 : 1 ) . '" name="rows[' . (int) $i . '][' . esc_attr( $key ) . ']">' . esc_textarea( $rows[$i][$key] ?? '' ) . '</textarea></label></p>';
 		}
 		$extra = array_filter( array_diff_key( (array) ( $rows[$i] ?? array() ), $labels ), 'is_string' );
-		echo '<details class="llq-optional-facts"' . ( array_filter( $extra, 'strlen' ) ? ' open' : '' ) . '><summary>补充参数或适用范围（选填）</summary>';
+		echo '<details class="llq-optional-facts"' . ( array_filter( $extra, 'strlen' ) ? ' open' : '' ) . '><summary>参数和适用范围（选填）</summary>';
 		foreach ( array_intersect_key( geo_fields(), $types ) as $type => $fields ) {
 			if ( ! $fields ) { continue; }
 			echo '<fieldset data-llq-kind="' . esc_attr( $type ) . '"><legend>' . esc_html( $types[$type] ) . '事实</legend><div class="llq-form-grid">';
@@ -471,14 +474,14 @@ function render_geo(): void {
 			workspace_message( route_public_post( $id ) ? '当前账号没有发布权限，仅可保存草稿并预览。' : '此页面尚未公开或受密码保护，仅可保存草稿并预览。', 'warning' );
 		} elseif ( $conflict ) {
 			workspace_message( '正文含同名问答区域，或原问答已被人工改动。请先在编辑器核对。', 'warning' );
-		} elseif ( ! $published ) { echo '<p>首次写入会追加到文末。再次写入只替换上次插入且未经人工修改的问答。</p>'; }
+		} elseif ( ! $published ) { echo '<p>首次写入追加到文末，更新时只替换未经人工修改的问答。</p>'; }
 		if ( $data['missing'] ) {
 			echo '<h3>需补充的内容</h3><ul class="llq-evidence-list">';
 			foreach ( $data['missing'] as $missing ) { echo '<li>' . esc_html( $missing ) . '</li>'; }
 			echo '</ul><p><a href="#llq-geo-compose">返回编辑问答</a></p>';
 		}
 		foreach ( $data['parts'] as $part ) { echo wp_kses_post( $part['html'] ); }
-		if ( $published ) { echo '<p>此版本的问答已在正文中。<a href="#llq-geo-compose">继续编辑问答</a></p>'; }
+		if ( $published ) { echo '<p><a href="#llq-geo-compose">继续编辑问答</a></p>'; }
 		elseif ( $changed ) { workspace_message( '请重新核对正文，并保存新的问答草稿。', 'warning' ); }
 		if ( $allowed && ! $conflict && ! $data['missing'] && ! $changed && ! $published ) {
 			geo_form( $id, 'apply' );
@@ -501,11 +504,11 @@ function render_geo(): void {
 	if ( $cited ) { echo '，其中 ' . (int) $cited . ' 项附有资料链接。请自行核对资料内容'; }
 	echo '。</p>';
 	if ( ! $matches ) {
-		echo '<p>正文中的问答已变化，无法安全撤回。请在编辑器核对修订版本。</p>';
+		echo '<p>正文中的问答已变化，无法撤回。请核对修订版本。</p>';
 	} elseif ( ! geo_can_restore( $record ) ) {
-		echo '<p>缺少完整的上一版问答记录，当前问答仍可更新。如需继续撤回，请在编辑器中核对修订版本。</p>';
+		echo '<p>上版记录不完整，仍可更新。撤回请使用编辑器的修订版本。</p>';
 	} elseif ( 'publish' !== $post->post_status || current_user_can( get_post_type_object( $post->post_type )->cap->publish_posts ) ) {
-		echo '<details class="llq-danger-zone"><summary>撤回最近一次正文插入</summary><p>仅替换仍与插入记录一致的区域。</p>';
+		echo '<details class="llq-danger-zone"><summary>撤回上次写入</summary><p>仅替换仍与插入记录一致的区域。</p>';
 		geo_form( $id, 'undo' );
 		echo '<input type="hidden" name="publication_token" value="' . esc_attr( geo_confirmation_token( $id, 'undo', $record ) ) . '">';
 		submit_button( '确认撤回', 'secondary' ); echo '</form></details>';

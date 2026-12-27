@@ -7,9 +7,9 @@ function render_share_batch(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	?>
 	<details class="llq-panel llq-share-batch" data-llq-share-batch data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_share_batch' ) ); ?>">
-		<summary>批量核对分享标签 · Open Graph / X Card</summary>
-		<p>每次最多 30 页，逐页匿名检查。预览保留 30 分钟，只开启你确认的缺失组。</p>
-		<noscript>请启用 JavaScript 或使用上方单页复检。</noscript>
+		<summary>批量检查分享标签</summary>
+		<p>逐页匿名检查 Open Graph 和 X Card，最多 30 页。预览有效期 30 分钟，仅开启已确认的缺失组。</p>
+		<noscript>请启用 JavaScript 或使用上方复检。</noscript>
 		<div data-controls hidden>
 			<label>内容编号（空格、逗号或换行分隔，首页填 0）
 				<textarea rows="2" class="large-text" data-ids maxlength="1024" placeholder="12, 34, 56"></textarea>

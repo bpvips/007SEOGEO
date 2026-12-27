@@ -525,6 +525,7 @@ function register_output_settings(): void {
 function render_output_settings(): void {
 	$s = (array) get_option( 'llq_output_settings' );
 	$report = output_recent_report();
+	$samples = array_filter( $report, __NAMESPACE__ . '\\inspection_report_has_content' );
 	echo '<h2>输出分工</h2>';
 	render_multiple_seo_notice();
 	render_output_guidance( $s );
@@ -533,42 +534,50 @@ function render_output_settings(): void {
 	foreach ( output_switches() as $field => list( $key, $label ) ) {
 		if ( 'dateUpdate' === $field ) {
 			if ( ! optional_module( 'baidu' ) ) { continue; }
-			echo '<details' . ( ! empty( $s['date'] ) && output_is_manually_delegated( 'dateUpdate', $s ) ? ' open' : '' ) . '><summary>百度专项设置（选填）</summary>';
+			echo '<details' . ( ! empty( $s['date'] ) && output_is_manually_delegated( 'dateUpdate', $s ) ? ' open' : '' ) . '><summary>百度设置</summary>';
 		}
 		$enabled = ! empty( $s[$key] );
 		$manual = in_array( $field, (array) ( $s['external'] ?? array() ), true );
 		$provider = output_seo_provider();
 		$help = 'schema' === $field ? '启用本站结构化数据' : '输出百度更新时间';
 		echo '<p><label><input type="checkbox" data-llq-output-switch="' . esc_attr( $field ) . '" data-llq-provider="' . esc_attr( $provider ) . '" name="llq_output_settings[' . esc_attr( $key ) . ']" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $help . '（' . $label . '）' ) . '</label> <strong class="description" data-llq-output-conflict="' . esc_attr( $field ) . '" role="status"' . ( $enabled && ( $manual || $provider ) ? '' : ' hidden' ) . '>本站插件不会输出此字段。</strong></p>';
-		$owner_label = output_multiple_seo_providers() ? '实际负责方未确认' : ( $provider ? '由 ' . $provider . ' 负责' : '本站负责，按页面规则输出' );
-		echo '<p data-llq-owner-line="' . esc_attr( $field ) . '">' . esc_html( $label . ( $enabled ? ' 已启用' : ' 已关闭' ) . ' · ' . ( $manual ? '已交给主题或其他插件' : $owner_label ) ) . '</p>';
+		$owner_label = output_multiple_seo_providers() ? '负责方未确认' : ( $provider ? '由 ' . $provider . ' 负责' : '本站负责' );
+		echo '<p data-llq-owner-line="' . esc_attr( $field ) . '">' . esc_html( ( $enabled ? '已启用' : '已关闭' ) . ' · ' . ( $manual ? '已指定其他组件' : $owner_label ) ) . '</p>';
 		if ( ! $provider ) {
 			echo '<button type="button" class="button" hidden data-llq-assign="' . esc_attr( $field ) . '">准备交回本站（保存后生效）</button>';
 		}
-		if ( $report ) {
-			foreach ( $report as $item ) {
-				if ( ! inspection_report_has_content( $item ) ) { continue; }
+		if ( $samples ) {
+			$open = $enabled && ( $manual || $provider );
+			foreach ( $samples as $item ) {
+				if ( 'verified' !== public_read_state( $item ) || ( $enabled && empty( $item['fields'][$field] ) ) ) {
+					$open = true;
+					break;
+				}
+			}
+			echo '<details' . ( $open ? ' open' : '' ) . '><summary>' . esc_html( $label ) . ' 复检记录 · ' . count( $samples ) . ' 页</summary>';
+			foreach ( $samples as $item ) {
 				echo '<p class="description">' . esc_html( ( $item['id'] ? '内容 #' . $item['id'] : '首页' ) . ' · ' . output_status_text( $field, $item['id'], $s ) . ' · ' . output_observed_text( $field, $item ) ) . '</p>';
 			}
+			echo '</details>';
 		} else {
 			echo '<p class="description">' . esc_html( output_observed_text( $field, null ) ) . '</p>';
 		}
 	}
 	if ( optional_module( 'baidu' ) ) {
-		echo '<p><label><input type="checkbox" name="llq_output_settings[baidu]" value="1" ' . checked( ! empty( $s['baidu'] ), true, false ) . '> 百度标题长度提醒（32 字仅供参考）</label></p></details>';
+		echo '<p><label><input type="checkbox" name="llq_output_settings[baidu]" value="1" ' . checked( ! empty( $s['baidu'] ), true, false ) . '> 百度标题提醒（参考值 32 字）</label></p></details>';
 	} else {
 		foreach ( array( 'baidu', 'date' ) as $field ) {
 			if ( ! empty( $s[$field] ) ) { echo '<input type="hidden" name="llq_output_settings[' . esc_attr( $field ) . ']" value="1">'; }
 		}
 	}
-	echo '<p><a href="' . esc_url( inspection_url() ) . '">运行公开页面复检</a></p>';
+	echo '<p><a href="' . esc_url( inspection_url() ) . '">公开页面复检</a></p>';
 	$labels = array( 'title' => '标题', 'description' => '页面描述', 'canonical' => '规范网址', 'robots' => '收录设置', 'keywords' => '关键词', 'dateUpdate' => '百度更新时间', 'schema' => '结构化数据' );
-	echo '<details' . ( ! empty( $s['external'] ) ? ' open' : '' ) . '><summary>由其他组件输出的字段（高级）</summary><fieldset><legend>勾选后，本站插件会停止输出对应内容。</legend>';
+	echo '<details' . ( ! empty( $s['external'] ) ? ' open' : '' ) . '><summary>交给其他组件输出</summary><fieldset><legend>勾选后，本插件在全站停止输出对应字段。</legend>';
 	foreach ( output_fields() as $field ) {
 		echo '<label style="margin-right:12px"><input type="checkbox" name="llq_output_settings[external][]" value="' . esc_attr( $field ) . '" ' . checked( in_array( $field, (array) ( $s['external'] ?? array() ), true ), true, false ) . '> ' . esc_html( $labels[$field] ?? $field ) . '</label>';
 	}
 	echo '</fieldset></details>';
-	echo '<p>分工调整对全站生效。无法确认规范网址时会跳过图谱。保存后请复检。</p>';
+	echo '<p>调整影响全站，保存后请复检。规范网址未确认时跳过图谱。</p>';
 	echo '<p role="status" data-llq-owner-preview></p>';
 	submit_button( '保存输出设置' ); echo '</form>';
 	render_output_restore( $report, $s );
@@ -577,14 +586,14 @@ function render_output_settings(): void {
 function render_organization_settings(): void {
 	$s = (array) get_option( 'llq_output_settings' );
 	if ( empty( $s['organization'] ) && in_array( site_profile()['type'], array( 'auto', 'organization' ), true ) ) {
-		echo '<p class="llq-review-changes">机构名称为空。组织站请填写公开全称，个人站可留空。</p>';
+		echo '<p class="llq-review-changes">机构网站请填写机构全称，个人站可留空。</p>';
 	}
 	echo '<h2>机构资料与页面导航</h2>';
 	$profile = site_profile();
 	if ( in_array( $profile['type'], array( 'none', 'person' ), true ) ) {
-		echo '<p>当前选择了个人或不声明发布主体。下方机构资料不会用作发布者。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">核对网站主体</a></p>';
+		echo '<p>当前设置不会以机构名义发布。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">核对网站主体</a></p>';
 	} else {
-		echo '<p>标志和资料链接选填。保存后可复检首页的 Organization。</p>';
+		echo '<p>标志和资料链接均可选。</p>';
 	}
 	echo '<div class="llq-form-grid">';
 	foreach ( schema_profile_fields() as $key => $label ) {
@@ -597,12 +606,12 @@ function render_organization_settings(): void {
 		echo '</label>';
 	}
 	echo '</div>';
-	echo '<h3>图片与面包屑</h3><p>主题已有导航时，可只启用结构化路径。商城和构建器的导航仍由原组件管理。</p>';
-	echo '<details><summary>栏目路径规则</summary><p>首页不生成面包屑。多个分类时请在编辑器选择主分类，复检内页核对 BreadcrumbList。</p></details>';
+	echo '<h3>图片与面包屑</h3><p>主题已有导航时，可只启用搜索引擎面包屑。</p>';
+	echo '<details><summary>栏目路径规则</summary><p>首页不生成面包屑。多个分类时请在编辑器选择主分类。商城和构造器的导航由原组件管理。</p></details>';
 	if ( empty( $s['schema'] ) || output_seo_provider() || output_is_manually_delegated( 'schema', $s ) ) {
-		echo '<p>本站图谱未开启或由其他组件负责。仅勾选面包屑不会接管输出。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看输出分工</a></p>';
+		echo '<p>本站图谱未开启或由其他组件输出。勾选面包屑不会接管。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看输出分工</a></p>';
 	}
-	foreach ( array( 'schema_featured_image' => '未手填代表图时使用已公开的特色图', 'schema_breadcrumbs' => '向搜索引擎提供页面所在的栏目路径（面包屑）', 'visible_breadcrumbs' => '在正文上方给访客显示栏目路径（面包屑）' ) as $key => $label ) {
+	foreach ( array( 'schema_featured_image' => '未指定代表图时使用公开特色图', 'schema_breadcrumbs' => '搜索引擎面包屑（BreadcrumbList）', 'visible_breadcrumbs' => '在正文上方显示面包屑导航' ) as $key => $label ) {
 		$enabled = 'visible_breadcrumbs' === $key ? schema_visible_breadcrumbs_enabled( $s ) : ! empty( $s[$key] );
 		echo '<p><label><input form="llq-output-settings" type="checkbox" name="llq_output_settings[' . esc_attr( $key ) . ']" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $label ) . '</label></p>';
 	}

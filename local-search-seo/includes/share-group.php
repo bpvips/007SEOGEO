@@ -57,8 +57,9 @@ function render_share_group( array $items ): void {
 		if ( $preview ) { return; }
 	}
 	if ( count( $pages ) < 2 || output_seo_provider() ) { return; }
+	echo '<div class="llq-share-selected">';
 	share_group_form( share_group_ticket( $pages ), 'check' );
-	echo '<button class="button">预览这 ' . count( $pages ) . ' 页的分享标签</button> 先核对，勾选后才开启。</form>';
+	echo '<button class="button-link">预览分享标签（' . count( $pages ) . ' 页）</button></form></div>';
 }
 
 function share_group_submit(): void {

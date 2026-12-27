@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="22" height="18" viewBox="0 0 300 250" fill="none">
+  <defs>
+    <linearGradient id="sail" x1="90" y1="191" x2="206" y2="8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0015de"/><stop offset=".24" stop-color="#0065fb"/><stop offset=".58" stop-color="#00c4fc"/><stop offset=".82" stop-color="#00f1f5"/><stop offset="1" stop-color="#a6fdfb"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="83" y1="184" x2="177" y2="95" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0005bf"/><stop offset=".57" stop-color="#004dff"/><stop offset="1" stop-color="#00d8fc"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="14" y1="190" x2="287" y2="85" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#23fffa"/><stop offset=".12" stop-color="#0060f4"/><stop offset=".37" stop-color="#001ddf"/><stop offset=".65" stop-color="#008efb"/><stop offset=".85" stop-color="#02cef6"/><stop offset="1" stop-color="#7ffefb"/>
+    </linearGradient>
+    <linearGradient id="cross" x1="168" y1="163" x2="143" y2="230" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#01e4fe"/><stop offset="1" stop-color="#00baff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="102" y1="244" x2="275" y2="176" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0015cd"/><stop offset=".28" stop-color="#004bff"/><stop offset=".63" stop-color="#00b8fd"/><stop offset="1" stop-color="#03fff0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-83 -19)" stroke-linejoin="round">
+    <path d="M158 209 199 78Q200 72 206 69L284 28Q292 24 289 35L240 185Q197 202 158 209Z" fill="url(#sail)" stroke="#6af8ff" stroke-width="1.6"/>
+    <path d="M169 174 264 111 240 185Q199 202 158 209Z" fill="url(#fold)" opacity=".72"/>
+    <path d="M159 209Q203 201 240 185L242 181Q198 197 159 206Z" fill="#0014bc"/>
+    <path d="M179 131C119 162 76 203 92 226 110 254 221 228 310 180 368 148 391 106 368 96 351 87 317 90 272 107 336 91 360 103 328 138 289 180 175 224 133 214 103 206 131 166 179 131Z" fill="url(#rim)" stroke="#56eaff" stroke-width="1.5"/>
+    <path d="M90 220C116 248 240 212 314 164 350 140 368 116 355 100 381 116 338 162 299 185 222 229 106 257 90 220Z" fill="url(#cross)" opacity=".79"/>
+    <path d="M272 107Q366 81 336 128C353 96 321 96 272 107Z" fill="#0317c9"/>
+    <path d="M155 241Q207 228 254 209L330 210Q335 210 338 214L375 258Q378 262 373 262H181Q175 262 171 258Z" fill="url(#foot)" stroke="#58ecff" stroke-width="1.6"/>
+    <path d="M177 261 289 210H330L225 261Z" fill="#00eeff" opacity=".15"/>
+  </g>
+</svg>

@@ -1,0 +1,10 @@
+/* Only this plugin's own row on the WordPress plugins screen. */
+.plugins tr[data-plugin="local-search-seo/local-search-seo.php"] .plugin-title > strong::before {
+	content: "";
+	display: inline-block;
+	width: 28px;
+	height: 24px;
+	margin-inline-end: 8px;
+	vertical-align: middle;
+	background: url(brand-mark.svg) no-repeat center / contain;
+}

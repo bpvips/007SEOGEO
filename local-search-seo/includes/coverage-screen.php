@@ -13,12 +13,22 @@ function coverage_url( array $args = array() ): string {
 
 function render_coverage_link(): void {
 	$state = coverage_state();
-	$text = $state ? sprintf( '已处理 %d / %d 项', $state['cursor'], count( $state['queue'] ) ) : '对照访客看到的标题、描述与图片，包含分类、标签和目录。';
-	echo '<div class="llq-coverage-link"><strong>公开网址检查</strong><span>' . esc_html( $text ) . '</span>';
-	echo '<a href="' . esc_url( coverage_url() ) . '">' . ( $state ? '查看进度与结果' : '检查跨页面重名' ) . ' →</a>';
-	echo '<a href="' . esc_url( site_links_url() ) . '">内链与死链</a>';
-	echo '<a href="' . esc_url( audit_screen_url( array( 'topics' => 'overlap' ) ) ) . '">主题与更新</a>';
-	echo '<a href="' . esc_url( audit_screen_url( array( 'tracking' => 1 ) ) ) . '">我的任务与趋势</a></div>';
+	$links = array(
+		array( 'globe', coverage_url(), '公开网址检查' ),
+		array( 'paths', site_links_url(), '内链与死链' ),
+		array( 'file', audit_screen_url( array( 'topics' => 'overlap' ) ), '主题与更新' ),
+		array( 'flag', audit_screen_url( array( 'tracking' => 1 ) ), '任务与趋势' ),
+	);
+	?>
+	<nav class="llq-coverage-link" aria-label="专项检查">
+		<?php foreach ( $links as list( $icon, $url, $title ) ) : ?>
+			<a href="<?php echo esc_url( $url ); ?>">
+				<?php echo wp_kses( ui_icon( $icon ), ui_icon_elements() ) . esc_html( $title ); ?>
+				<?php if ( 'globe' === $icon && $state ) : ?><span><?php echo esc_html( sprintf( '%d/%d', $state['cursor'], count( $state['queue'] ) ) ); ?></span><?php endif; ?>
+			</a>
+		<?php endforeach; ?>
+	</nav>
+	<?php
 }
 
 /** Group by final URL first. Prefer the direct sample so a redirect cannot hide another page. */

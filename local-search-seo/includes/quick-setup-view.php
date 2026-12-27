@@ -17,16 +17,16 @@ function render_quick_setup(): void {
 	$editing = 'start' === query_value( 'setup' );
 	?>
 	<div class="wrap llq-workspace llq-setup">
-		<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo' ) ); ?>">← 返回优化总览</a>
+		<?php render_brand_bar( 'setup' ); ?>
 		<?php render_workspace_header( 'setup', '快速配置' ); ?>
 		<?php
 		$last = get_transient( 'llq_preview_setup_last_' . get_current_user_id() );
 		if ( $editing && is_string( $last ) && wp_is_uuid( $last, 4 ) && get_transient( quick_setup_key( $last ) ) ) {
-			echo '<p><a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">查看最近一次保存或撤回记录 →</a></p>';
+			echo '<p><a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">最近的保存与撤回 →</a></p>';
 		}
 		?>
 		<?php if ( 'unchanged' === query_value( 'setup' ) ) : ?>
-			<section class="llq-panel"><h2>没有需要保存的改动</h2><p>当前资料保持不变。</p>
+			<section class="llq-panel"><h2>没有需要保存的改动</h2>
 			<div class="llq-actions"><?php render_public_recheck( array( 'ids' => '0' ), '去复检首页' ); ?>
 			<a href="<?php echo esc_url( quick_setup_url() ); ?>">返回填写资料</a></div></section>
 		<?php elseif ( ! $state && ! $editing ) : ?>
@@ -63,7 +63,7 @@ function render_quick_setup_fields( array $changes ): void {
 	}
 	$sample = starter_inspection_targets();
 	if ( $sample ) {
-		echo '<details class="llq-panel"><summary>先核对当前公开输出 · ' . count( $sample ) . ' 页</summary>';
+		echo '<details class="llq-panel"><summary>当前公开输出 · ' . count( $sample ) . ' 页</summary>';
 		foreach ( $sample as $id => $title ) {
 			$object = $id ?: $front;
 			$other = array();
@@ -80,7 +80,7 @@ function render_quick_setup_fields( array $changes ): void {
 			if ( ! $disabled && ! $other ) { echo '<br>由本站负责，仍需核实公开页面。'; }
 			echo '</p>';
 		}
-		echo '<p>已有正确的公开标签时保留现有分工。缺失或重复时，先查实测来源。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看分工</a> · <a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-archive-pages' ) ) . '">检查归档分页</a></p>';
+		echo '<p>标签缺失或重复时，请先核对来源。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ) . '">查看分工</a> · <a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-archive-pages' ) ) . '">检查归档分页</a></p>';
 		render_public_recheck( array( 'ids' => implode( ',', array_keys( $sample ) ) ), '匿名核对上述页面' );
 		echo '</details>';
 	}
@@ -91,49 +91,47 @@ function render_quick_setup_fields( array $changes ): void {
 		<h2>网站主体与品牌</h2>
 		<?php if ( ! $can_preview ) : ?><p>首页尚不可公开访问，请先核对阅读设置。</p>
 		<?php elseif ( $delegated || $missing ) : ?>
-			<?php if ( $delegated ) : ?><p>首页<?php echo esc_html( implode( '、', $delegated ) ); ?>由其他组件负责或归属待确认。这里保存的资料不会强制替换公开标签。<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>">查看输出分工</a></p><?php endif; ?>
-			<?php if ( $missing ) : ?><p>首页<?php echo esc_html( implode( '、', $missing ) ); ?>还没有可用的预览值。<a target="_blank" rel="noopener" href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-home-search' ) ); ?>">补充首页信息</a></p><?php endif; ?>
-		<?php else : ?><p>已有首页标题和描述预览，留空的字段会沿用自动生成规则。</p><?php endif; ?>
+			<?php if ( $delegated ) : ?><p>首页<?php echo esc_html( implode( '、', $delegated ) ); ?>由其他组件负责或归属未明，保存后不会接管。<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>">查看输出分工</a></p><?php endif; ?>
+			<?php if ( $missing ) : ?><p>首页<?php echo esc_html( implode( '、', $missing ) ); ?>暂无预览。<a target="_blank" rel="noopener" href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-home-search' ) ); ?>">补充首页信息</a></p><?php endif; ?>
+		<?php endif; ?>
 		<div class="llq-setup-pair">
 			<label>网站主体<select name="publisher" data-llq-publisher>
-			<?php foreach ( array( 'auto' => '沿用默认（有机构名称时使用机构）', 'organization' => '企业或组织', 'person' => '个人', 'none' => '暂不声明' ) as $key => $label ) : ?>
+			<?php foreach ( array( 'auto' => '自动（优先使用机构名称）', 'organization' => '企业或组织', 'person' => '个人', 'none' => '暂不声明' ) as $key => $label ) : ?>
 				<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $type, $key ); ?>><?php echo esc_html( $label ); ?></option>
 			<?php endforeach; ?>
 			</select></label>
 			<label data-setup-for="organization auto">公开机构全称<input type="text" name="organization" maxlength="120" value="<?php echo esc_attr( $draft['organization']['new'] ?? $output['organization'] ?? '' ); ?>"></label>
 			<label data-setup-for="person">公开姓名或笔名<input type="text" name="name" maxlength="120" value="<?php echo esc_attr( $draft['name']['new'] ?? $profile['name'] ); ?>"></label>
 			<label>网站品牌（选填）<input type="text" name="brand" maxlength="120" value="<?php echo esc_attr( $brand['value'] ); ?>"></label>
-			<label>品牌公开出处（选填）<input type="url" name="source" maxlength="2048" value="<?php echo esc_attr( $brand['source'] ); ?>" placeholder="粘贴品牌介绍页的网址"></label>
+			<label>品牌公开出处（选填）<input type="url" name="source" maxlength="2048" value="<?php echo esc_attr( $brand['source'] ); ?>" placeholder="品牌介绍页网址"></label>
 		</div>
-		<p class="description">留空保留原资料。商品品牌单独填写。</p>
+		<p class="description">留空沿用原资料。商品品牌另填。</p>
 	</section>
 	<section class="llq-panel">
 		<h2>搜索信息</h2>
 		<?php if ( ! $local ) : ?>
-			<p>其他组件负责或分工未确认。这里不会接管输出。</p>
+			<p>其他组件负责或归属未明，本站不接管。</p>
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>">查看输出分工</a>
 		<?php else : ?>
-			<p>保留当前开关。首次开启前请先复检首页，避免与主题重复输出。</p>
-			<?php foreach ( array( 'schema' => '提供结构化数据（JSON-LD）', 'schema_breadcrumbs' => '附上内页的栏目路径（面包屑）' ) as $key => $label ) : ?>
+			<p>首次开启前请复检首页，避免重复输出。</p>
+			<?php foreach ( array( 'schema' => '结构化数据（JSON-LD）', 'schema_breadcrumbs' => '面包屑数据（不影响页面导航）' ) as $key => $label ) : ?>
 				<label class="llq-setup-check"><input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="off"><input type="checkbox" name="<?php echo esc_attr( $key ); ?>" value="on" <?php checked( $draft[$key]['new'] ?? ! empty( $output[$key] ) ); ?>><?php echo esc_html( $label ); ?></label>
 			<?php endforeach; ?>
-			<p class="description">不改变访客看到的导航。</p>
 		<?php endif; ?>
 	</section>
 	<?php if ( $local ) : ?>
 	<section class="llq-panel">
-		<h2>单页资料（选填）</h2>
-		<p>仅补充所选页面的空白字段。</p>
+		<h2>补全单页空白资料（选填）</h2>
 		<?php
 		$available = false;
-		foreach ( array( 'schema_author' => array( '文章', '文章中展示的作者' ), 'schema_brand' => array( '商品', '该商品实际标注的品牌' ) ) as $field => $captions ) :
+		foreach ( array( 'schema_author' => array( '文章', '署名作者' ), 'schema_brand' => array( '商品', '商品标注的品牌' ) ) as $field => $captions ) :
 			$options = quick_setup_choices( $field );
 			if ( ! $options ) { continue; }
 			$available = true;
 			?>
 			<div class="llq-setup-pair">
 				<label><?php echo esc_html( $captions[0] ); ?><select name="<?php echo esc_attr( $field ); ?>_id">
-					<option value="">先跳过</option>
+					<option value="">跳过</option>
 					<?php foreach ( $options as $id => $title ) : ?>
 						<option value="<?php echo (int) $id; ?>" <?php selected( $draft[$field]['id'] ?? 0, $id ); ?>><?php echo esc_html( $title ); ?></option>
 					<?php endforeach; ?>

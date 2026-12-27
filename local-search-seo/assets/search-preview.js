@@ -8,6 +8,7 @@
 		const desc = root.querySelector('[data-description]');
 		const note = root.querySelector('[data-measure]');
 		const expand = root.querySelector('[data-full]');
+		const identity = Array.from(root.querySelectorAll('.llq-serp-site b, .llq-serp-site small'));
 		const names = {editor:['#local-seo-title','#local-seo-description','#local-seo-noindex'],home:['#local-seo-home-title','#local-seo-home-description'],term:['[name="llq_term[title]"]','[name="llq_term[description]"]','[name="llq_term[noindex]"]']};
 		const [t,d,index] = names[root.dataset.mode].map(key => parent.querySelector(key));
 		const defaults = [title.textContent,desc.textContent];
@@ -25,6 +26,11 @@
 				let msg = '标题 ' + titleLength + ' 字 · 描述 ' + descriptionLength + ' 字';
 				if (root.dataset.engine === 'baidu' && titleLength>32) msg += ' · 超过百度模式 32 字参考值';
 				const cuts = [title,desc].filter(el=>el.scrollHeight>el.clientHeight+1).map(el=>el===title?'标题':'描述');
+				if (root.dataset.expanded !== 'true') {
+					// The compact Baidu preview also omits the URL by design.
+					const shortSite = identity.some(el => el.scrollWidth > el.clientWidth + 1);
+					expand.hidden = !cuts.length && !shortSite && root.dataset.engine !== 'baidu';
+				}
 				if (cuts.length) msg += ' · ' + cuts.join('、') + '可能截断';
 				if (root.dataset.phase) msg += ' · ' + root.dataset.phase;
 				note.dataset.cut=String(cuts.length>0);

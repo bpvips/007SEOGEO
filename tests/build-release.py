@@ -68,7 +68,7 @@ def build(output: Path, channel: str = "github") -> str:
                 and (
                     (relative.parts[0] == "includes" and path.suffix == ".php")
                     or (relative.parts[0] == "assets" and path.suffix in {".js", ".css"})
-                    or relative.as_posix() == "assets/workspace-art.webp"
+                    or relative.as_posix() in {"assets/workspace-art.webp", "assets/brand.png", "assets/brand-mark.svg"}
                     or relative.as_posix() == "languages/local-search-seo.pot"
                 )
             )
@@ -80,6 +80,11 @@ def build(output: Path, channel: str = "github") -> str:
     art = expected.get(f"{plugin.name}/assets/workspace-art.webp", b"")
     if art[:4] != b"RIFF" or art[8:12] != b"WEBP":
         raise ValueError("Missing or invalid workspace artwork")
+    mark = expected.get("local-search-seo/assets/brand-mark.svg", b"")
+    if not mark.startswith(b"<svg ") or re.search(rb"<(?:script|image|foreignObject|style)|(?:href|onload)\s*=", mark, re.I):
+        raise ValueError("Expected a self-contained brand mark")
+    if not expected.get("local-search-seo/assets/brand.png", b"").startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Missing logo artwork")
     main = expected[ENTRY].decode("utf-8")
     readme = expected[README].decode("utf-8")
     version = header(main, "Version")

@@ -2,9 +2,16 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.12.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.12.2. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
-## Request and cache behavior in 1.12.1
+## After a UI update
+
+- Check the [release digest](updates.md#checksum) before replacing an earlier preview with the same version number. Reload open admin pages.
+- The activity button stores the motion preference under `local-search-seo-motion` in this browser. System reduced motion takes precedence. The globe pauses offscreen.
+- Expand the observation beside a result for its evidence. A full-text control appears when a compact preview omits content. Optional verification fields can be collapsed.
+- A completed scan covers saved content. To confirm a published change, inspect the final URL and check response freshness separately.
+
+## Request and cache behavior
 
 Repeated inspections store bounded, site- and user-specific field digests for up to one hour. Archive previews expire after 15 minutes. They require direct same-site responses and signed fresh rendering evidence. If a proxy removes request headers, verify its configuration before retrying. Do not weaken transport checks.
 

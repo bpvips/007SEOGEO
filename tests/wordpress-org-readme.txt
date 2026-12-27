@@ -54,6 +54,11 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.12.2 =
+* Refresh plugin branding, the overview, reporting surfaces and editor panels using local assets.
+* Improve responsive navigation and feedback. A motion preference is stored locally in the browser.
+* Simplify the checklists and settings. Expand a finding to see the full evidence.
+
 = 1.12.1 =
 * Verify paginated archives on demand using anonymous requests to the same site before confirming a scoped canonical rule.
 * Compare successive public samples separately from freshness. Separate routine date evidence, disabled image sitemaps, empty terms and shared template issues.

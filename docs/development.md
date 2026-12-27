@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.12.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.12.2。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.12.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.12.2. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.1.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.12.1.zip
+python tests/build-release.py 007SEOGEO-1.12.2.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.12.2.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,20 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-122"></a>
+
+## 1.12.2 验证与限制 · Validation and limits
+
+[界面操作教程](tutorial.zh-CN.md) · [升级与回退](updates.md) · [GitHub release](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2)
+
+- **界面源码**　[品牌栏](../local-search-seo/includes/brand.php)、[总览](../local-search-seo/includes/overview-visuals.php)、[动效偏好](../local-search-seo/assets/motion.js)和[总览画布](../local-search-seo/assets/orbit.js)。插件版本为 1.12.2。资源后缀 `-ui2` 用于刷新早期同号预览的后台资源缓存。构建器只允许本地品牌文件和既有运行资源进入安装包，教程与截图留在仓库。
+- **代码与安装**　PHP 7.4.33 / 8.3.30 下执行本页离线检查。隔离站本地 ZIP 覆盖测试使用 WordPress 6.8.3 + PHP 7.4.33（从 1.12.1 升级）及 WordPress 7.1.4 + PHP 8.3.30（从同号早期预览替换）。检查插件激活、原有标题、Schema 开关、Robots 分工和新资源标识。
+- **实机范围**　Chrome 隔离测试站执行 162 项界面检查、32 项本轮交互检查及 17 项资源隔离检查。布局覆盖 11 个页面的 320、360、390、600、768、820、1024 和 1440 像素视口。匿名检查首页、文章、商品和普通页面未发现新增后台品牌或动效资源。构造器验证了凌凌漆建站构造器的面板开合。
+- **可复验步骤**　同一标题在短文本与长文本间切换，检查「查看全文」是否按需出现。用键盘展开缺少 Alt 的证据。切换附加复检选项，提交前查看请求次数。关掉总览动效后刷新，再打开系统减少动态效果。选择两个同名页面预览批量标题，返回后确认原值不变。
+- **边界**　实机环境使用 SQLite 和本地示例内容，复检界面采用受控 HTML 样本。窄屏视口不能替代所有实体设备测试。上述本地浏览器检查不属于 GitHub Actions 的自动化项目。目录版在 Plugin Check 2.2.0 的 36 项检查中以 new、update 两种模式均无报告问题。GitHub 版保留更新器，目录规则会报告 `plugin_updater_detected`。没有在本次发布中提交目录包。
+
+The GitHub asset is built from this tagged source. Verify the [download checksum](updates.md#checksum) and compare the archive to a clean build. The UI exercise used an isolated WordPress installation, controlled HTML samples and Chrome viewport emulation. Repository CI runs offline probes separately. The directory build omits the update checker. Local tool results do not imply WordPress.org approval.
 
 <a id="checks-121"></a>
 
