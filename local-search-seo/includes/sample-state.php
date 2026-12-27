@@ -43,11 +43,11 @@ function coverage_priority( array $row ): string {
 	if ( 'verified' === $read && ( ! empty( $row['critical'] ) || public_critical_errors( $row['errors'] ?? array() ) ) ) {
 		return 'action';
 	}
-	if ( ! empty( $row['errors'] ) || ! empty( $row['groups'] ) || ! empty( $row['review']['heading'] ) || ! empty( $row['images']['missing'] ) || ! empty( $row['images']['unnamed_controls'] ) ) {
+	if ( ! empty( $row['quality_review'] ) || ! empty( $row['images']['discovery']['fallback'] ) || ! empty( $row['errors'] ) || ! empty( $row['groups'] ) || ! empty( $row['review']['heading'] ) || ! empty( $row['images']['missing'] ) || ! empty( $row['images']['unnamed_controls'] ) ) {
 		return 'review';
 	}
 	if ( ! empty( $row['noindex'] ) || ! empty( $row['alternate'] ) ) { return 'info'; }
-	if ( ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) ) {
+	if ( ! empty( $row['quality'] ) || ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) ) {
 		return 'optional';
 	}
 	return 'verified' === $read ? 'passed' : 'info';

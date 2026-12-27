@@ -81,7 +81,7 @@ function fixture_graph( string $pager, bool $connected = true ): array {
 
 $base = home_url( '/catalog/' );
 $to_product = '<article><a href="/item/">Item</a><a href="/item/#details">Again</a></article>';
-foreach ( array( 'llq_pg', 'page', 'paged', 'catalog_widget_page', 'list-2_paged', 'course_pg', '/' ) as $parameter ) {
+foreach ( array( 'llq_pg', 'page', 'paged', 'query-page', 'query-7-page', 'product-page', 'catalog_widget_page', 'list-2_paged', 'course_pg', '/' ) as $parameter ) {
 	$GLOBALS['samples'] = array();
 	$second = '/catalog/' . ( '/' === $parameter ? 'page/2/' : '?' . $parameter . '=2' );
 	$third = '/catalog/' . ( '/' === $parameter ? 'page/3/' : '?' . $parameter . '=3' );
@@ -104,7 +104,7 @@ foreach ( array( 'llq_pg', 'page', 'paged', 'catalog_widget_page', 'list-2_paged
 	L\remember_link_sample( home_url( $second ), array() );
 	expect_paging( null === fixture_graph( $direct )['nodes'][2]['depth'], 'failed recheck' );
 }
-foreach ( array( '?llq_pg=2&filter=blue', '?llq_pg=02', '?llq_pg=0', '?llq_pg=1234567', '?llq_pg=2&page=3', '?token=x', 'page/2/?llq_pg=2' ) as $bad ) {
+foreach ( array( '?llq_pg=2&filter=blue', '?llq_pg=02', '?llq_pg=0', '?llq_pg=1234567', '?llq_pg=2&page=3', '?token=x', '?query-admin-page=2', '?product-page=3&sort=a', '?query-7-page=2&query-8-page=3', 'page/2/?llq_pg=2' ) as $bad ) {
 	expect_paging( ! L\public_source_url( $base . $bad ), 'reject ' . $bad );
 }
 expect_paging( ! L\public_next_page( $base, home_url( '/other/?llq_pg=2' ) ), 'different collection' );

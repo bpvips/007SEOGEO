@@ -174,14 +174,17 @@ function sitemap_metadata_exclusions( string $post_type, array $clause, callable
 
 /** WordPress 使用同一组条件计算地图页数并读取每页内容。 */
 function sitemap_query_args( array $args, string $post_type ): array {
+	// The image provider tests local noindex and canonical on each candidate and again before serving.
+	$image_scope = ! empty( $args['_local_search_seo_image_scope'] );
+	unset( $args['_local_search_seo_image_scope'] );
 	$args['has_password'] = false;
 	$rules = get_option( 'llq_map_exclusions', array() );
 	if ( in_array( $post_type, $rules['types'] ?? array(), true ) ) {
 		$args['post__in'] = array( 0 );
 		return $args;
 	}
-	$excluded = array_merge( sitemap_alternate_ids( $post_type ), $rules['posts'] ?? array() );
-	if ( ! output_seo_provider() && ! output_is_manually_delegated( 'robots', (array) get_option( 'llq_output_settings' ) ) ) {
+	$excluded = array_merge( $image_scope ? array() : sitemap_alternate_ids( $post_type ), $rules['posts'] ?? array() );
+	if ( ! $image_scope && ! output_seo_provider() && ! output_is_manually_delegated( 'robots', (array) get_option( 'llq_output_settings' ) ) ) {
 		$noindex = sitemap_metadata_exclusions( $post_type, array( 'key' => meta_key( 'noindex' ), 'value' => '1' ), static function ( $id ) {
 			return has_local_noindex( $id );
 		} );

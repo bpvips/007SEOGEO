@@ -4,6 +4,23 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.12.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.0) · 2026-12-27
+
+本版合并了抓取与索引诊断、结构化数据验证、内容质量和图片地图性能改进。
+
+- 总览和公开复检识别中文路径、组合索引指令和特定爬虫限制。可分别核对 Googlebot、Baiduspider、Bingbot 和 Yahoo Slurp。
+- 对照 HTTP Link、HTML Canonical、跳转及相对地址。内链分析补充 WordPress 查询循环及 product-page 分页。
+- 核对嵌套 JSON-LD、同页 @id 引用、面包屑、作者、商品变体、价格和有效期，区分询盘与销售页面。
+- 新增疑似内容死链、空正文、标题模板和交互翻页提示。公开复检可选手机与桌面响应对照，每页最多增加一次匿名本站请求。
+- 检查 XML lastmod 与页面时间。识别部分构造器正文和公开商品资料变更，保留地图提供者给出的时间。
+- 图片地图按批建立候选清单，限制同时运行的任务。首次生成大站地图需要时间，暂未完成的子图可能返回 503 和 Retry-After。
+
+原 GitHub 版用户请备份数据库和插件文件，在 WordPress 插件列表中检查更新，或安装附件 007SEOGEO-1.12.0.zip。升级后重新采样，已有历史报告不会补入新证据。
+
+**English.** Check per-crawler directives, canonical headers, pagination and nested structured data. Compare desktop and mobile HTML, inspect content quality and dates, and rebuild image maps in bounded steps.
+
+[验证与限制 / Validation and limits](docs/development.md#checks-112)
+
 ## [1.11.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.11.0) · 2026-12-27
 
 本版重点修复动态目录里“能点进去，却被提示没有访问路径”的问题。

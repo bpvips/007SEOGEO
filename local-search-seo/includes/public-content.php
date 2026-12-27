@@ -5,6 +5,8 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/audit-public.php';
 require_once __DIR__ . '/image-report.php';
+require_once __DIR__ . '/public-quality.php';
+require_once __DIR__ . '/date-evidence.php';
 
 function public_check( string $status, string $label, string $detail ): array {
 	return compact( 'status', 'label', 'detail' );
@@ -34,8 +36,9 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	if ( '' !== $description_advice ) {
 		$checks[] = public_check( '提示', '公开描述较简短', $description_advice ) + array( 'rule' => 'public_brief' );
 	}
-	$images = $images ?? public_image_report( $xpath );
-	$checks[] = public_check( $images['missing'] || $images['filename'] || ! empty( $images['unnamed_controls'] ) ? '待核对' : '提示', '公开图片',
+	if ( $root ) { $checks = array_merge( $checks, quality_evidence( $xpath, $root, $fields, $url, $context ) ); }
+	$images = $images ?? public_image_report( $xpath, $url );
+	$checks[] = public_check( $images['missing'] || $images['filename'] || ! empty( $images['unnamed_controls'] ) || ! empty( $images['discovery']['fallback'] ) ? '待核对' : '提示', '公开图片',
 		public_image_summary( $images ) . '装饰图可保留空 Alt。' . implode( '；', $images['examples'] ) );
 	foreach ( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) as $row ) {
 		if ( preg_match( '/(?:^|[,\s:])(?:nosnippet|max-snippet\s*:\s*0)(?=[,\s]|$)/i', $row['value'] ) ) {
@@ -92,7 +95,9 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 			$checks[] = public_check( $row['status'], $row['label'], $row['detail'] );
 		}
 	}
-	return compact( 'checks', 'targets' );
+	$dates = public_date_evidence( $xpath, $fields );
+	$checks = array_merge( $checks, date_evidence_checks( $dates ) );
+	return compact( 'checks', 'targets', 'dates' );
 }
 
 /** Only user-requested, anonymous, same-site GETs. Never follow an unverified redirect. */
@@ -132,6 +137,9 @@ function render_public_checks( array $item ): void {
 		echo '<li>' . wp_kses_post( workspace_status( $row['status'] ) ) . ' <strong>' . esc_html( $row['label'] ) . '</strong> ' . esc_html( $row['detail'] ) . '</li>';
 	}
 	echo '</ul>';
+	if ( in_array( 'quality_pager', array_column( $checks, 'rule' ), true ) ) {
+		echo '<p><a href="' . esc_url( listing_admin_url() ) . '">核对动态目录分页设置</a></p>';
+	}
 	$chain = inspection_report_strings( $item['chain'] ?? null );
 	if ( $chain ) {
 		echo '<button hidden type="button" class="button" data-llq-robots-path="' . esc_url( end( $chain ) ) . '">' . esc_html__( '核对本页抓取权限', 'local-search-seo' ) . '</button> <span role="status"></span>';

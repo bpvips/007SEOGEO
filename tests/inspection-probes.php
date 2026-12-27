@@ -86,6 +86,7 @@ class WP_Error {
 }
 function wp_safe_remote_get($url, $args) {
     $GLOBALS['transport_calls'][] = [$url, $args];
+    if (isset($GLOBALS['mobile_fixture'][$url]) && strpos($args['user-agent']??'', 'Mobile')!==false) return $GLOBALS['mobile_fixture'][$url];
     if (isset($GLOBALS['http_fixture'][$url])) { return $GLOBALS['http_fixture'][$url]; }
     return ['body' => $GLOBALS['public_pages'][$url], 'headers' => ['content-type' => 'text/html', 'cache-control' => 'no-store']];
 }
@@ -1531,6 +1532,100 @@ $contracts = [
         $GLOBALS['samples'][$cache][0]['anchors']['data'] = json_encode([$url.'#part'=>1,$url=>1]);
         LocalSearchSEO\coverage_map_evidence($rows,$state);
         return $rows[0]['broken_sources']===[$source=>$source] && empty($rows[1]['broken_sources']);
+    },
+    'canonical_uses_link_header_only_for_current_response' => static function () {
+        $url = get_permalink(122);
+        $next = get_permalink(123);
+        $GLOBALS['transport_calls'] = [];
+        $GLOBALS['http_fixture'][$url]=['status'=>301,'headers'=>['location'=>$next,'link'=>'<https://example.test/old/>; rel=canonical']];
+        $GLOBALS['http_fixture'][$next]=['headers'=>['link'=>'<https://example.test/asset>; rel=preload; title="prefix, rel=canonical", <./>; rel="canonical"', 'content-type'=>'text/html'],
+          'body'=>'<html><head><link rel="canonical" href="./"></head><body>News</body></html>'];
+        $fetch=LocalSearchSEO\inspection_fetch($url,microtime(true)+5);
+        unset($GLOBALS['http_fixture'][$url],$GLOBALS['http_fixture'][$next]);
+        [$fields,$errors]=LocalSearchSEO\inspection_parse($fetch['body'],$fetch['headers'],$next);
+        return count($GLOBALS['transport_calls'])===2 && $fetch['hops'][0]['canonical']===['https://example.test/old/']
+            && $fetch['headers']['canonical-link']===['./'] && LocalSearchSEO\canonical_agreement($fields['canonical']) && !$errors;
+    },
+    'canonical_disagreement_and_valid_base' => static function () {
+        $url=get_permalink(12);
+        $html='<html><head><base href="https://example.test/else/"><link rel="canonical" href="./"></head></html>';
+        [$fields,$errors]=LocalSearchSEO\inspection_parse($html,['link'=>'<./>; rel=canonical'],$url);
+        return array_column($fields['canonical'],'value')===['https://example.test/else/',$url]
+            && in_array('Canonical 指向冲突',$errors,true);
+    },
+    'header_canonical_only_malformed_cross_origin_no_follow' => static function () {
+        $html='<html><head><title>Test</title></head></html>';
+        $before=$GLOBALS['transport_calls'];
+        [$fields,$issues]=LocalSearchSEO\inspection_parse($html,['link'=>'<https://elsewhere.test/index?p=a,b>; title="x; y"; rel="canonical"'],home_url('/'));
+        [, $bad]=LocalSearchSEO\inspection_parse($html,['link'=>'<x>; anchor="/alternate"; rel=canonical'],home_url('/'));
+        return $fields['canonical'][0]['value']==='https://elsewhere.test/index?p=a,b' && !$issues && $bad && $before===$GLOBALS['transport_calls'];
+    },
+    'device_compare_requests_opt_in_and_never_records_raw_body' => static function () {
+        $url=get_permalink(889);
+        $GLOBALS['meta']=$GLOBALS['settings']=[];
+        $GLOBALS['options']=['blog_public'=>1];
+        $head=['content-type'=>'text/html','cache-control'=>'no-store'];
+        $GLOBALS['http_fixture'][$url]=['headers'=>$head,'body'=>'<html><head><title>One</title></head><body><main>Ordinary public sample</main></body></html>'];
+        $GLOBALS['mobile_fixture'][$url]=['headers'=>$head,'body'=>'<html><head><title>Two</title><meta name="bingbot" content="noindex"></head><body><main>UniqueBodyMarker<a href="/articles/">Read</a><img src="a.jpg" alt="Map"></main></body></html>'];
+        $GLOBALS['transport_calls']=[];
+        $before=$GLOBALS['business_writes']??[];
+        $normal=LocalSearchSEO\inspection_collect(['889'])[0];
+        if (isset($normal['mobile_response']) || count($GLOBALS['transport_calls'])!==1) return false;
+        $r=LocalSearchSEO\inspection_collect(['889'],'',false,false,12,true)[0];
+        $rows=array_column($r['content_checks'],null,'label');
+        $m=$rows['手机与桌面'];
+        if(count($GLOBALS['transport_calls'])!==3 || $m['status']!=='待核对' || isset($r['desktop']) || contains('UniqueBodyMarker',serialize($r))) return false;
+        foreach(['标题不同','索引与跟随不同','主要文字不同','内容图片说明不同','站内链接不同','viewport'] as $hint)if(!contains($hint,$m['detail']))return false;
+        foreach ([1,2] as $i) if($GLOBALS['transport_calls'][$i][1]['cookies']!==[] || $GLOBALS['transport_calls'][$i][1]['redirection']!==0) return false;
+        $GLOBALS['mobile_fixture'][$url]['headers']=['content-type'=>'text/html'];
+        $r=LocalSearchSEO\inspection_collect(['889'],'',false,false,12,true)[0];
+        if (array_column($r['content_checks'],null,'label')['手机与桌面']['status']!=='未验证')return false;
+        $GLOBALS['mobile_fixture'][$url]=['status'=>302,'headers'=>['location'=>'https://elsewhere.test/']];
+        $r=LocalSearchSEO\inspection_collect(['889'],'',false,false,12,true)[0];
+        unset($GLOBALS['http_fixture'][$url],$GLOBALS['mobile_fixture'][$url]);
+        return count($GLOBALS['transport_calls'])===7 && $r['mobile_response']['code']===302
+            && array_column($r['content_checks'],null,'label')['手机与桌面']['status']==='未验证' && $before===($GLOBALS['business_writes']??[]);
+    },
+    'lastmod_and_clock_evidence_independent_of_url_validation' => static function () {
+        $dates=['2023-01-01','2025-02-30','2099-05-04','2020-01-01T19:02:45+08:00','bad','','double'];
+        $xml='<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+        foreach($dates as $i=>$d) $xml.='<url><loc>'.get_permalink($i+1).'</loc>'.($d==='double'?'<lastmod>2022-03-14</lastmod><lastmod>2020-01-01</lastmod>':($d?'<lastmod>'.$d.'</lastmod>':'')).'</url>';
+        $map=LocalSearchSEO\sitemap_parse_xml($xml.'</urlset>');
+        $item=['observed_html'=>true,'chain'=>[get_permalink(1)],'date_evidence'=>['dateModified'=>'2025-01-01']];
+        LocalSearchSEO\review_map_dates($item,[$map]);
+        $d=$map['dates'];
+        return $map['invalid']===0 && $d['valid']===2 && $d['invalid']===2 && $d['future']===1 && $d['multiple']===1 && $d['missing']===1
+            && $item['content_checks'][0]['label']==='地图时间滞后';
+    },
+    'date_evidence_and_material_toggle' => static function () {
+        $checks=LocalSearchSEO\date_evidence_checks(['datePublished'=>'2022-01-01','dateModified'=>'2024-01-01','页面更新'=>'2023-01-02']);
+        $key=static function($css,$text){return LocalSearchSEO\material_builder_key(json_encode([['widgetType'=>'heading','settings'=>['title'=>$text,'color'=>$css]]]));};
+        $entry=['lastmod'=>'2022-09-06'];
+        return $checks[0]['status']==='待核对' && $key('red','A')===$key('blue','A') && $key('red','A')!==$key('red','B')
+            && LocalSearchSEO\schema_sitemap_date($entry,(object)['ID'=>55])===$entry;
+    },
+    'public_quality_detects_soft_errors_without_mechanical_penalties' => static function () {
+        $check=static function($title,$content){
+            $url=get_permalink(11);
+            $html='<html><head><title>'.$title.'</title></head><body><main>'.$content.'</main></body></html>';
+            [$fields]=LocalSearchSEO\inspection_parse($html,[],$url,$dom);
+            return array_column(LocalSearchSEO\public_content_report($dom,$fields,$url,['kind'=>'page'])['checks'],'rule');
+        };
+        return in_array('quality_soft404',$check('Catalogue','<h1>Page not found</h1><p>This item no longer exists.</p>'),true)
+            && !in_array('quality_soft404',$check('How to fix 404','<h1>Fixing 404 issues</h1><p>Page not found</p>'),true)
+            && !in_array('quality_soft404',$check('Article','<h1>暂时缺货</h1>'),true)
+            && in_array('quality_empty',$check('Landing','<div id="app"></div>'),true)
+            && in_array('quality_interactive',$check('List','<button data-next="/list/">Next</button>'),true)
+            && in_array('quality_slot_标题',$check('List | {品牌}','<h1>List</h1>'),true)
+            && in_array('quality_download',$check('Download','<p>Test</p>'),true)
+            && in_array('quality_repeat',$check('Home | Brand | Brand','<p>Test</p>'),true);
+    },
+    'template_copy_excludes_variants_and_unconfirmed_responses' => static function () {
+        $rows=[];
+        foreach(range(1,5) as $i) $rows[$i]=['fresh'=>$i!==4,'object'=>'post:'.$i,'map_context'=>['type'=>'post','variant'=>$i===5],
+            'title'=>['value'=>'Extensive product information '.$i,'key'=>'tag'.$i]];
+        LocalSearchSEO\quality_template_groups($rows,array_keys($rows));
+        return !empty($rows[1]['quality']) && !empty($rows[3]['quality']) && empty($rows[4]['quality']) && empty($rows[5]['quality']);
     },
     'active_dual_identifies_candidates_without_assigning_owner' => static function () {
         define('WPSEO_VERSION', '26.1');

@@ -264,6 +264,7 @@ function render_visibility(): void {
 	$tests = array(
 		'public' => 'WordPress 搜索可见性', 'home' => '首页访问与索引指令',
 		'google' => '谷歌首页抓取规则', 'baidu' => '百度首页抓取规则',
+		'bing' => 'Bing 首页抓取规则', 'yahoo' => 'Yahoo Slurp 抓取规则',
 		'openai' => 'ChatGPT 搜索抓取规则（OAI-SearchBot）',
 	);
 	?>
@@ -271,7 +272,7 @@ function render_visibility(): void {
 		data-robots="<?php echo esc_url( \WP_Http::make_absolute_url( '/robots.txt', home_url( '/' ) ) ); ?>"
 		data-map="<?php echo $server->sitemaps_enabled() ? esc_url( $server->index->get_index_url() ) : ''; ?>">
 		<div class="llq-panel-heading llq-heading"><h2 id="llq-visibility-title">搜索可见性自动测试</h2><strong data-overall role="status">展开检查首页</strong></div>
-		<p>匿名读取首页和 robots.txt。抓取权限不能证明实际收录或引用。</p>
+		<p>匿名读取首页和 robots.txt。同一响应按爬虫核对，Yahoo 的 Slurp 与 Bing 分开显示。结果不代表实际收录或引用。</p>
 		<div class="llq-audit-table"><table class="widefat striped"><thead><tr><th scope="col">检查项</th><th scope="col">检测依据</th><th scope="col" class="llq-result">结果</th></tr></thead><tbody>
 		<?php foreach ( $tests as $key => $label ) : ?>
 			<tr data-check="<?php echo esc_attr( $key ); ?>"><th scope="row"><?php echo esc_html( $label ); ?></th><td data-detail>等待检测</td><td class="llq-result" data-outcome>—</td></tr>

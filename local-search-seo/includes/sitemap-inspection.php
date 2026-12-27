@@ -4,6 +4,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/image-coverage.php';
+require_once __DIR__ . '/date-evidence.php';
 
 function sitemap_inspection_sources(): array {
 	$server = wp_sitemaps_get_server();
@@ -78,7 +79,12 @@ function public_probe_get( string $url, float $timeout, int $limit, array $heade
 	add_action( 'http_api_curl', $pin, PHP_INT_MAX, 3 );
 	add_action( 'requests-requests.before_parse', $reject_encoding, PHP_INT_MAX, 2 );
 	try {
-		return wp_safe_remote_get( $url, array( 'timeout' => $timeout, 'redirection' => 0, 'limit_response_size' => $limit + 1,
+		$client = array();
+		if ( isset( $headers['User-Agent'] ) ) {
+			$client['user-agent'] = $headers['User-Agent'];
+			unset( $headers['User-Agent'] );
+		}
+		return wp_safe_remote_get( $url, $client + array( 'timeout' => $timeout, 'redirection' => 0, 'limit_response_size' => $limit + 1,
 			'cookies' => array(), 'headers' => array( 'Accept-Encoding' => 'identity' ) + $headers, 'llq_sitemap_probe' => true ) );
 	} finally {
 		remove_action( 'requests-requests.before_request', $transport, PHP_INT_MAX );
@@ -121,13 +127,15 @@ function sitemap_parse_xml( string $body ): array {
 	if ( $root->namespaceURI !== $ns || ! in_array( $root->localName, array( 'urlset', 'sitemapindex' ), true ) ) { return array(); }
 	$kind = $root->localName;
 	$locations_by_url = array();
+	$dates = array( 'missing' => 0, 'valid' => 0, 'invalid' => 0, 'future' => 0, 'multiple' => 0, 'examples' => array() );
 	$invalid = $duplicates = $position = 0;
 	foreach ( $root->childNodes as $entry ) {
 		if ( ! $entry instanceof \DOMElement || $entry->namespaceURI !== $ns ) { continue; }
 		++$position;
 		if ( ( 'urlset' === $kind ? 'url' : 'sitemap' ) !== $entry->localName ) { ++$invalid; continue; }
-		$locations = array();
+		$locations = $lastmod = array();
 		foreach ( $entry->childNodes as $node ) {
+			if ( $node instanceof \DOMElement && 'lastmod' === $node->localName && $node->namespaceURI === $ns ) { $lastmod[] = substr( trim( $node->textContent ), 0, 64 ); }
 			if ( $node instanceof \DOMElement && 'loc' === $node->localName && $node->namespaceURI === $ns ) { $locations[] = trim( $node->textContent ); }
 		}
 		$loc = $locations[0] ?? '';
@@ -140,6 +148,7 @@ function sitemap_parse_xml( string $body ): array {
 		if ( isset( $locations_by_url[$loc] ) ) { ++$duplicates; }
 		else { $locations_by_url[$loc] = array( 'count' => 0, 'positions' => array() ); }
 		++$locations_by_url[$loc]['count'];
+		sitemap_date_evidence( $lastmod, $locations_by_url[$loc], $dates, $position, $loc );
 		if ( 'urlset' === $kind ) {
 			$image_count = image_xml_entry( $entry, $locations_by_url[$loc] );
 			if ( 0 !== $image_count ) { $locations_by_url[$loc]['image_data'] = $image_count; }
@@ -156,7 +165,7 @@ function sitemap_parse_xml( string $body ): array {
 		}
 	}
 	return array( 'kind' => $kind, 'urls' => array_keys( $locations_by_url ), 'locations' => $locations_by_url,
-		'invalid' => $invalid, 'duplicates' => $duplicates, 'publisher' => $publisher );
+		'dates' => $dates, 'invalid' => $invalid, 'duplicates' => $duplicates, 'publisher' => $publisher );
 }
 
 /** Prioritise a matching child for each requested content type, never invent sitemap URLs. */
@@ -209,7 +218,7 @@ function sitemap_check_entry( string $url, array &$budget, int $depth = 0, array
 	unset( $r['body'] );
 	if ( ! class_exists( '\DOMDocument' ) ) { $r['status'] = '未确认'; $r['note'] = '服务器缺少 XML 解析扩展。'; return $r; }
 	if ( ! $map ) { $r['status'] = '内容无效'; $r['note'] = '响应不是可解析的 Sitemap XML。' . ( preg_match( '/<\s*(?:!doctype\s+html|html)\b/i', $body ) ? '收到的是 HTML。若刚切换地图组件，请核对固定链接重写规则与缓存，再检测。' : '' ); return $r; }
-	$r += array( 'kind' => $map['kind'], 'entries' => count( $map['urls'] ), 'duplicates' => $map['duplicates'], 'invalid' => $map['invalid'] );
+	$r += array( 'dates' => $map['dates'], 'kind' => $map['kind'], 'entries' => count( $map['urls'] ), 'duplicates' => $map['duplicates'], 'invalid' => $map['invalid'] );
 	$final = end( $r['chain'] )['url'] ?? $url;
 	$r['document'] = $final;
 	$r['publisher'] = $map['publisher'];
@@ -278,6 +287,7 @@ function render_sitemap_inspection_result( array $result ): void {
 	if ( isset( $result['kind'] ) ) {
 		$label = 'urlset' === $result['kind'] ? 'URL 地图 · 有效 URL ' : 'Sitemap Index · 有效子地图地址 ';
 		echo '<div>' . esc_html( $label . $result['entries'] . '，重复 ' . $result['duplicates'] . '，无效 ' . $result['invalid'] ) . '</div>';
+		render_sitemap_dates( $result['dates'] ?? array() );
 		if ( ! empty( $result['publisher'] ) ) { echo '<div>' . esc_html( 'XML 声明来源 · ' . $result['publisher'] ) . '</div>'; }
 		if ( ! empty( $result['within'] ) ) {
 			echo '<details><summary>' . esc_html( 'urlset' === $result['kind'] ? '同一 XML 内重复 URL' : '同一索引内重复引用' ) . '</summary>';
@@ -472,7 +482,7 @@ function render_sitemap_inspection(): void {
 function sitemap_sample_bundle( array $preferred = array() ): array {
 	$budget = array( 'preferred' => $preferred, 'deadline' => microtime( true ) + 12, 'left' => 14 );
 	$sources = sitemap_inspection_sources();
-	$robots = sitemap_fetch( home_url( '/robots.txt' ), $budget, 32768 );
+	$robots = sitemap_fetch( home_url( '/robots.txt' ), $budget, 512000 );
 	if ( ! empty( $robots['body'] ) && preg_match_all( '/^\s*Sitemap:[ \t]*(\S+)/mi', $robots['body'], $match ) ) {
 		foreach ( array_slice( array_diff( array_unique( $match[1] ), array_column( $sources, 'url' ) ), 0, 3 ) as $url ) {
 			$sources[] = array( 'name' => 'robots.txt 声明 · 来源未确认', 'url' => $url, 'enabled' => null );

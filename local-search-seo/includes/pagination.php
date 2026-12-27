@@ -6,7 +6,8 @@ defined( 'ABSPATH' ) || exit;
 /** A page number is only a hint for diagnostics, never authority to publish a canonical. */
 function pagination_parameter( string $key ): bool {
 	if ( ! preg_match( '/^[a-zA-Z0-9_-]{1,64}$/D', $key ) ) { return false; }
-	if ( preg_match( '/^(?:page|paged|llq_pg|[a-z0-9_-]+_page(?:d)?)$/iD', $key ) ) { return true; }
+	if ( preg_match( '/^(?:page|paged|llq_pg|product-page|query-(?:[0-9]{1,10}-)?page|[a-z0-9_-]+_page(?:d)?)$/iD', $key ) ) { return true; }
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Public 1.11 filter uses the full local-search-seo slug with underscores. Keep external pager integrations working.
 	return in_array( $key, (array) apply_filters( 'local_search_seo_pagination_keys', array() ), true );
 }
 
@@ -22,7 +23,7 @@ function pagination_observation( array $fields, string $url ): array {
 	foreach ( $fields['Open Graph'] ?? array() as $tag ) {
 		if ( preg_match( '/^og:url:\s*(.+)$/iD', $tag['value'] ?? '', $match ) ) { $og[] = inspection_canonical_key( $match[1], $url ); }
 	}
-	if ( 1 === count( $fields['canonical'] ?? array() ) ) {
+	if ( 1 === count( $fields['canonical'] ?? array() ) || canonical_agreement( $fields['canonical'] ?? array() ) ) {
 		$canonical = inspection_canonical_key( $fields['canonical'][0]['value'] ?? '', $url );
 		if ( $canonical !== $current ) { $notes[] = '规范网址未指向当前分页，请核对列表是否独立。'; }
 	} else {
@@ -58,6 +59,7 @@ function listing_for_url( int $id, string $url, ?array $rule = null ): array {
 		|| ! canonical_input( $url ) ) { return array(); }
 	if ( null === $rule ) {
 		$stored = get_option( 'llq_listing_rules', array() );
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Published full-slug filter from 1.11. Changing its prefix would detach site-specific listing rules.
 		$rule = apply_filters( 'local_search_seo_listing_rule', $stored[$id] ?? array(), $id, $match[1] );
 	}
 	$number = (int) $match[2];

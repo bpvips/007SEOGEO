@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/canonical-evidence.php';
+
 function inspection_field_labels(): array {
 	return array(
 		'title' => '标题 (Title)', 'description' => '描述 (Description)', 'canonical' => '规范网址 (Canonical)',
@@ -18,12 +20,7 @@ function inspection_field_rows( $rows ): array {
 	} ) ) : array();
 }
 
-function inspection_entities( string $json ): array {
-	$data = json_decode( $json, true );
-	if ( ! is_array( $data ) ) { return array(); }
-	$entities = $data['@graph'] ?? ( isset( $data['@type'] ) ? array( $data ) : $data );
-	return is_array( $entities ) ? array_values( array_filter( $entities, 'is_array' ) ) : array();
-}
+require_once __DIR__ . '/schema-inspection.php';
 
 function inspection_json_value( $value ) {
 	if ( $value instanceof \stdClass ) {
@@ -60,11 +57,14 @@ function inspection_robot_rules( array $rows ): array {
 	$parameters = array( 'max-snippet', 'max-video-preview', 'max-image-preview', 'unavailable_after' );
 	foreach ( $rows as $row ) {
 		if ( ! is_string( $row['value'] ?? null ) ) { continue; }
-		$scope = 'robots';
-		$value = preg_replace( '/\s*:\s*/', ':', strtolower( $row['value'] ) );
+		$meta = isset( $row['scope'] ) && is_string( $row['scope'] );
+		$scope = $meta ? $row['scope'] : 'robots';
+		$content = $meta ? ( explode( ':', $row['value'], 2 )[1] ?? '' ) : $row['value'];
+		$value = preg_replace( '/\s*:\s*/', ':', strtolower( $content ) );
 		foreach ( preg_split( '/[,\s]+/', $value, -1, PREG_SPLIT_NO_EMPTY ) as $token ) {
 			if ( preg_match( '/^([a-z*][\w*-]*):(.*)$/D', $token, $match ) ) {
-				if ( in_array( $match[1], $parameters, true ) ) { continue; }
+				if ( 'unavailable_after' === $match[1] ) { $rules[$scope]['expiry'] = true; }
+				if ( $meta || in_array( $match[1], $parameters, true ) ) { continue; }
 				$scope = '*' === $match[1] ? 'robots' : $match[1];
 				$token = $match[2];
 			}
@@ -85,6 +85,19 @@ function inspection_robot_limits( array $rows ): array {
 	$general = isset( $rules['robots']['noindex'] );
 	unset( $rules['robots'] );
 	return array( $general, (bool) array_column( $rules, 'noindex' ) );
+}
+
+/** A scoped restriction is not evidence of a site-wide noindex. */
+function inspection_scoped_note( array $fields ): string {
+	$rules = inspection_robot_rules( array_merge( $fields['robots'] ?? array(), $fields['X-Robots-Tag'] ?? array() ) );
+	$labels = array();
+	foreach ( $rules as $name => $rule ) {
+		if ( 'robots' !== $name && ! empty( $rule['noindex'] ) && empty( $rules['robots']['noindex'] ) ) {
+			$labels[] = substr( $name, 0, 64 );
+		}
+	}
+	if ( $labels ) { return '特定爬虫收到不索引指令（' . implode( '、', array_slice( $labels, 0, 8 ) ) . '），请核对适用范围。'; }
+	return array_column( $rules, 'expiry' ) ? '发现 unavailable_after 截止时间，请核对适用爬虫、日期与时区。' : '';
 }
 
 function inspection_conclusion( string $state, string $note = '' ): array {
@@ -143,6 +156,9 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 		return inspection_conclusion( '未验证', $note );
 	}
 	if ( $issues ) { return inspection_conclusion( '待处理', $issues[0] ); }
+	if ( in_array( $field, array( 'schema', 'BreadcrumbList' ), true ) && is_string( $item['fields']['schema'][0]['partial'] ?? null ) ) {
+		return inspection_conclusion( '未验证', $item['fields']['schema'][0]['partial'] );
+	}
 	$optional = in_array( $field, array( 'Open Graph', 'X Card', 'X-Robots-Tag' ), true );
 	if ( $optional ) {
 		return $observed ? inspection_conclusion( '已观测', '按公开响应记录此项。' )
@@ -173,8 +189,8 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 		if ( $wanted !== $restricted ) {
 			return inspection_conclusion( '待处理', $restricted ? '公开响应限制索引，与后台意图不同。' : '公开响应未发现预期的通用 noindex。' );
 		}
-		return ! $wanted && $scoped ? inspection_conclusion( '待核对', '公开响应含针对特定爬虫的索引限制。' )
-			: inspection_conclusion( '一致', '已对照 noindex 索引意图。' );
+		$note = inspection_scoped_note( array( 'robots' => $observed, 'X-Robots-Tag' => inspection_field_rows( $fields['X-Robots-Tag'] ?? null ) ) );
+		return $note ? inspection_conclusion( '待核对', $note ) : inspection_conclusion( '一致', '已对照 noindex 索引意图。' );
 	}
 
 	if ( '' === trim( $expected ) ) {
@@ -201,6 +217,7 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 		return true === $equal ? inspection_conclusion( '一致' )
 			: inspection_conclusion( '待核对', null === $equal ? '记录可能已截断，无法完整比较图谱。' : '公开图谱与本站预览有差异。' );
 	}
+	if ( 'canonical' === $field && canonical_agreement( $observed ) ) { $observed = array( $observed[0] ); }
 	if ( count( $observed ) > 1 ) { return inspection_conclusion( '待核对', '公开响应有多个可对照值。' ); }
 	$value = $observed[0]['value'];
 	if ( 'canonical' === $field ) {

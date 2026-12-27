@@ -19,7 +19,7 @@
 			const res = await fetch(url, {credentials:'omit', mode:'same-origin', cache:'no-store', redirect:'error', signal:abort.signal});
 			if (res.status !== 200) return {res, text:''};
 			const reader = res.body.getReader();
-			const decoder = new TextDecoder();
+			const decoder = new TextDecoder('utf-8',{fatal:true});
 			let size = 0, text = '';
 			for (;;) {
 				const part = await reader.read();
@@ -31,31 +31,54 @@
 			return {res, text:text + decoder.decode()};
 		} finally { clearTimeout(timer); }
 	}
+	// Keep path normalization and precedence paired with index-review.php.
+	function crawlMatchKey(value) {
+		return value.replace(/%[0-9a-f]{2}|[^\x00-\x7f]+/gi, (token) => {
+			if (token[0] !== '%') return encodeURIComponent(token);
+			const byte = String.fromCharCode(parseInt(token.slice(1),16));
+			return /[a-zA-Z0-9._~-]/.test(byte) ? byte : token.toUpperCase();
+		});
+	}
 	function robotsAllows(text, agent, path) {
-		const groups = [];
-		let agents = [], rules = [], directives = false;
-		function finish() { if (agents.length) groups.push({agents, rules}); agents = []; rules = []; directives = false; }
-		for (const line of text.split(/\r\n?|\n/)) {
-			const match = /^\s*([\w-]+)\s*:\s*(.*?)\s*$/.exec(line.split('#')[0]);
-			if (!match) continue;
-			const [, key, value] = match;
-			if (key.toLowerCase() === 'user-agent') {
-				if (directives) finish();
-				if (value) agents.push(value.toLowerCase());
-			} else if (agents.length && /^(allow|disallow)$/i.test(key)) {
-				directives = true;
-				if (value) rules.push({allow:key.toLowerCase()==='allow', value});
+		text = text.replace(/^\uFEFF/, '');
+		if (new TextEncoder().encode(text).length > 512000 || /<\s*(?:!doctype|html|body)\b|^\s*<[a-z][\w:-]*\b|\0/im.test(text)) return null;
+		path = crawlMatchKey(path);
+		agent = agent.toLowerCase();
+		const slurp = agent === 'slurp';
+		let group = 0, selected = 0, priority = 0, rank = 0, longest = -1;
+		let allowed = true, started = false, recognized = false, nonempty = false, complex = false;
+		const lines = text.split(/[\r\n]+/,32769);
+		if (lines.length > 32768) return null;
+		for (let line of lines) {
+			line = line.split('#',1)[0].trim();
+			if (!line) continue;
+			nonempty = true;
+			const posColon = line.indexOf(':');
+			if (posColon < 1) continue;
+			const key = line.slice(0,posColon).trim().toLowerCase();
+			const value = line.slice(posColon+1).trim();
+			if (key === 'sitemap') recognized = true;
+			if (key === 'user-agent') {
+				if (started) {group++;rank=0;started=false;}
+				if (!value) continue;
+				recognized = true;
+				const token = value.toLowerCase();
+				if (token === agent || (slurp && token.includes('slurp'))) rank=2;
+				else if (token === '*' && !rank) rank=1;
+				continue;
 			}
-		}
-		finish();
-		const specific = groups.filter(g => g.agents.includes(agent));
-		const chosen = specific.length ? specific : groups.filter(g => g.agents.includes('*'));
-		let longest = -1, allowed = true;
-		for (const g of chosen) for (const rule of g.rules) {
-			const end = rule.value.endsWith('$');
-			const pattern = end ? rule.value.slice(0,-1) : rule.value;
+			if (key !== 'allow' && key !== 'disallow') continue;
+			started = true;
+			if (!rank || rank < priority || (slurp && rank === priority && selected !== group)) continue;
+			if (rank > priority) {priority=rank;selected=group;complex=false;longest=-1;allowed=true;}
+			if (!value) continue;
+			if (value[0] !== '/' || new TextEncoder().encode(value).length > 2048 || value.split('*').length > 9) {
+				complex = true;
+				continue;
+			}
+			const end = value.endsWith('$');
+			const pattern = crawlMatchKey(end ? value.slice(0,-1) : value);
 			const parts = pattern.split('*');
-			// 逐段比较，避免将站点提供的通配规则作为正则表达式执行。
 			if (!path.startsWith(parts[0])) continue;
 			let pos = parts[0].length, fits = true;
 			for (let i=1;i<parts.length;i++) {
@@ -64,26 +87,66 @@
 				pos=index+parts[i].length;
 			}
 			if (!fits || (end && pos!==path.length)) continue;
-			const n = parts.join('').length;
-			if (n>longest || (n===longest && rule.allow)) {longest=n; allowed=rule.allow;}
+			const n = pattern.length + Number(end);
+			if (n>longest || (n===longest && key==='allow')) {longest=n; allowed=key==='allow';}
 		}
-		return allowed;
+		return complex || (nonempty && !recognized) ? null : allowed;
 	}
-	function headerBlocks(header) {
-		let applies=true;
-		return header.split(',').some(part => {
-			const scoped=/^\s*([\w-]+)\s*:\s*(.*)$/.exec(part);
-			if (scoped) applies=['googlebot','baiduspider','robots','*'].includes(scoped[1].toLowerCase());
-			return applies && /(?:^|\s)(noindex|none)(?:\s|$)/i.test(scoped ? scoped[2].trim() : part.trim());
-		});
+	const agentNames = new Map([
+		['googlebot','Googlebot'],['bingbot','Bingbot'],['baiduspider','Baiduspider'],['slurp','Yahoo Slurp'],['googlebot-news','Google 新闻']
+	]);
+	function headerBlocks(header, scopes = new Set(), meta = '') {
+		let scope = meta || 'robots';
+		for (let token of header.toLowerCase().replace(/\s*:\s*/g,':').split(/[,\s]+/)) {
+			const pair = /^([a-z*][\w*-]*):(.*)$/.exec(token);
+			if (pair) {
+				if (pair[1] === 'unavailable_after') scopes.add('expiry');
+				if (meta || ['max-snippet','max-image-preview','max-video-preview','unavailable_after'].includes(pair[1])) continue;
+				scope = pair[1] === '*' ? 'robots' : pair[1];
+				token = pair[2];
+			}
+			if (token === 'noindex' || token === 'none') scopes.add(scope);
+		}
+		return Array.from(scopes).some(code => code === 'robots' || agentNames.has(code));
 	}
 	function inspectHead(res, text) {
 		if (!/text\/html/i.test(res.headers.get('content-type') || '') || !/<\/head\s*>/i.test(text)) throw Error();
+		const scopes = new Set();
+		headerBlocks(res.headers.get('x-robots-tag') || '', scopes);
 		const head = document.createElement('template');
-		head.innerHTML = text.split(/<\/head\s*>/i)[0];
-		const blocked = headerBlocks(res.headers.get('x-robots-tag') || '') || Array.from(head.content.querySelectorAll('meta[name]')).some(el =>
-			/^(robots|googlebot|baiduspider)$/i.test(el.name.trim()) && /(?:^|[\s,])(noindex|none)(?:$|[\s,])/i.test(el.content));
-		return {blocked, title:head.content.querySelector('title')?.textContent.trim() || '（空）'};
+		const body = document.createElement('template');
+		const split = /<\/head\s*>/i.exec(text);
+		head.innerHTML = text.slice(0,split.index);
+		body.innerHTML = text.slice(split.index + split[0].length);
+		let total = 0;
+		for (const section of [head,body]) {
+			for (const el of section.content.querySelectorAll('meta[name]')) {
+				if (el.closest('template,noscript,svg,math,textarea,script,style')) continue;
+				let name = el.name.trim().toLowerCase();
+				if (name !== 'robots' && !agentNames.has(name)) continue;
+				if (section === body) {
+					if (name === 'robots') name = 'googlebot';
+					if (!['googlebot','googlebot-news'].includes(name)) continue;
+				}
+				if (++total > 128 || new TextEncoder().encode(el.content).length > 12000) throw Error();
+				headerBlocks(el.content,scopes,name);
+			}
+		}
+		const blocked = scopes.has('robots');
+		const names = Array.from(scopes).filter(scope => scope !== 'robots' && scope !== 'expiry').map(scope => agentNames.get(scope) || scope.slice(0,64));
+		const note = [names.length ? '专用 noindex（' + names.slice(0,8).join('、') + '）' : '',scopes.has('expiry') ? '请核对 unavailable_after 截止时间' : ''].filter(Boolean).join('。');
+		return {blocked, note, title:head.content.querySelector('title')?.textContent.trim() || '（空）'};
+	}
+	const crawlers = [['google','googlebot'],['baidu','baiduspider'],['bing','bingbot'],['yahoo','slurp'],['openai','oai-searchbot']];
+	function crawlResult(res,text,agent,path) {
+		const code = res.status;
+		if (code === 404 || code === 410) return ['pass','未提供 robots.txt（HTTP '+code+'），未见文件级限制。'];
+		if (code === 429 || code >= 500) return ['unknown','HTTP '+code+' · 服务异常，爬虫可能暂停或沿用缓存，请稍后复查。'];
+		if (code >= 400 && code < 500 && agent === 'googlebot') return ['unknown','HTTP '+code+' · Google 按无规则处理，实际抓取未确认。'];
+		if (code !== 200 || /text\/html/i.test(res.headers.get('content-type') || '')) return ['unknown','HTTP '+code+'，无法确认文件规则。'];
+		const allowed = robotsAllows(text,agent,path);
+		if (allowed === null) return ['unknown','文件格式、大小或规则复杂度超出核对范围。'];
+		return allowed ? ['pass','未见匹配的抓取限制。'] : [agent==='oai-searchbot'?'blocked':'fail','规则限制抓取。'];
 	}
 	document.querySelectorAll('[data-llq-page-test]').forEach(button => {
 		button.hidden = false;
@@ -97,8 +160,8 @@
 					output.textContent = '优先核对：未登录访问返回 HTTP ' + res.status + '。';
 					return;
 				}
-				const {blocked:noindex, title} = inspectHead(res, text);
-				output.textContent = (noindex ? (button.dataset.priority === '1' ? '优先处理：重点页实际响应含不索引指令。' : '当前响应含不索引指令，请核对页面意图。') : '本站检测通过：HTTP 200，未发现不索引指令。') + ' 页面返回的标题：' + title;
+				const {blocked:noindex, title, note} = inspectHead(res, text);
+				output.textContent = (noindex ? (button.dataset.priority === '1' ? '优先处理：重点页实际响应含不索引指令。' : '当前响应含不索引指令，请核对页面意图。') : note ? '待核对。'+note : '本站检测通过：HTTP 200，未发现不索引指令。') + ' 页面返回的标题：' + title;
 			} catch (e) {
 				output.textContent = '未确认：可能是跳转、跨域、超时或响应格式异常。请打开页面核对。';
 			} finally { button.disabled = false; }
@@ -113,14 +176,10 @@
 			try {
 				const page = new URL(button.dataset.llqRobotsPath);
 				const {res,text} = await read(new URL('/robots.txt', page),512000);
-				if ([404,410].includes(res.status)) {
-					output.textContent = '本站未提供 robots.txt，未发现文件级限制。';
-					return;
-				}
-				if (res.status !== 200 || /^\s*</.test(text) || /text\/html/i.test(res.headers.get('content-type') || '')) throw Error();
-				output.textContent = ['Googlebot','Baiduspider','OAI-SearchBot'].map(agent =>
-					agent + (robotsAllows(text,agent.toLowerCase(),page.pathname+page.search) ? ' 允许' : ' 限制')
-				).join(' · ') + '。仅核对路径规则，实际抓取情况未知。';
+				output.textContent = crawlers.map(([,agent]) => {
+					const [state] = crawlResult(res,text,agent,page.pathname+page.search);
+					return (agentNames.get(agent) || 'OAI-SearchBot') + ' ' + (state === 'pass' ? '未见限制' : state === 'unknown' ? '未确认' : '限制');
+				}).join(' · ') + '。仅核对路径规则，实际抓取情况未知。';
 			} catch (error) {
 				output.textContent = '未验证。无法从后台同源读取本站 robots.txt。';
 			} finally { button.disabled = false; }
@@ -149,20 +208,17 @@
 		await task(['home'],async()=>{
 				const {res,text}=await read(box.dataset.home,2097152);
 				if(res.status!==200) return report('home','fail','首页返回 HTTP '+res.status+'。');
-				const {blocked}=inspectHead(res,text);
-				report('home',blocked?'fail':'pass',blocked?'首页响应含不索引指令。':'首页返回 HTTP 200，未发现适用的不索引指令。');
+				const {blocked,note}=inspectHead(res,text);
+				report('home',blocked?'fail':note?'unknown':'pass',blocked?'首页响应含通用 noindex。':note||'首页返回 HTTP 200，未发现适用的不索引指令。');
 			});
-		await task(['google','baidu','openai'],async()=>{
+		await task(crawlers.map(([id])=>id),async()=>{
 				const {res,text}=await read(box.dataset.robots,512000);
-				if(res.status!==200 && res.status!==404 && res.status!==410) throw Error();
-				if(res.status===200 && (/^\s*</.test(text)||/text\/html/i.test(res.headers.get('content-type')||''))) throw Error();
 				const url=new URL(box.dataset.home);
-				for(const [id,agent] of [['google','googlebot'],['baidu','baiduspider'],['openai','oai-searchbot']]) {
-					const ok=robotsAllows(text,agent,url.pathname+url.search);
-					report(id,ok?'pass':(id==='openai'?'blocked':'fail'),res.status!==200?'未设置 robots.txt（HTTP '+res.status+'）。':(ok?'规则允许抓取首页路径。':'规则禁止抓取首页路径。'));
+				for(const [id,agent] of crawlers) {
+					report(id,...crawlResult(res,text,agent,url.pathname+url.search));
 				}
 			});
-		const visible=['public','home','google','baidu'].map(k=>states[k]);
+		const visible=['public','home','google','baidu','bing','yahoo'].map(k=>states[k]);
 		badge(overall,visible.includes('fail')?'fail':visible.includes('unknown')?'unknown':'pass');
 		again.disabled=false;
 	}

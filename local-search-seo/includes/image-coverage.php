@@ -110,7 +110,7 @@ function image_map_digest( array $inventory, array $sources ): array {
 	}
 	if ( ! $digest['limited'] ) {
 		foreach ( $children as $type => $pages ) {
-			if ( ! in_array( false, $pages, true ) && count( $pages ) === max( array_keys( $pages ) ) ) {
+			if ( ! in_array( false, $pages, true ) && count( $pages ) === max( array_keys( $pages ) ) && ! image_map_pending( (string) $type ) ) {
 				$digest['complete'][$type] = true;
 			}
 		}
@@ -128,8 +128,15 @@ function image_coverage_context( array $context ): array {
 	$rules = (array) get_option( 'llq_map_exclusions' );
 	$social = social_profile( $id );
 	$reason = '';
+	$literal = false;
+	if ( ! empty( $rules['urls'] ) ) {
+		$path = rtrim( (string) get_permalink( $id ), '/' );
+		foreach ( $rules['urls'] as $excluded ) {
+			if ( is_string( $excluded ) && $path === rtrim( $excluded, '/' ) ) { $literal = true; break; }
+		}
+	}
 	if ( ! empty( $social['omit'] ) ) { $reason = '已在「分享与图片」排除'; }
-	elseif ( in_array( $type, $rules['types'] ?? array(), true ) || in_array( $id, $rules['posts'] ?? array(), true ) ) { $reason = '已从核心内容地图排除'; }
+	elseif ( $literal || in_array( $type, $rules['types'] ?? array(), true ) || in_array( $id, $rules['posts'] ?? array(), true ) ) { $reason = '已从核心内容地图排除'; }
 	elseif ( has_local_noindex( $id ) || has_local_alternate_canonical( $id, (string) get_permalink( $id ) ) ) { $reason = '本站设置不收录或另有首选地址'; }
 	elseif ( 'product' === $type && function_exists( 'wc_get_product' ) && did_action( 'woocommerce_init' ) ) {
 		$product = wc_get_product( $id );

@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/public-quality.php';
+
 function coverage_url( array $args = array() ): string {
 	return audit_screen_url( array( 'coverage' => 1 ) + $args );
 }
@@ -33,6 +35,7 @@ function coverage_finals( array $rows ): array {
 
 function coverage_compare( array $rows ): array {
 	$finals = coverage_finals( $rows );
+	quality_template_groups( $rows, $finals );
 	$sets = $groups = $headings = array();
 	foreach ( $finals as $offset ) {
 		$row = $rows[$offset];
@@ -126,6 +129,11 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 				<?php foreach ( $row['broken_sources'] as $source ) : ?><div class="llq-coverage-url"><?php echo esc_html( $source ); ?></div><?php endforeach; ?>
 				<a href="<?php echo esc_url( site_links_url() ); ?>">查看内链与死链</a></details>
 			<?php endif; ?>
+			<?php if ( ! empty( $row['quality'] ) ) : ?>
+				<details><summary>内容核对 · <?php echo count( $row['quality'] ); ?> 项</summary>
+				<?php foreach ( $row['quality'] as $advice ) { echo '<p>' . esc_html( $advice ) . '</p>'; } ?>
+				</details>
+			<?php endif; ?>
 			<?php if ( $tip ) : ?><p><?php echo esc_html( $tip ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['noindex'] ) ) : ?><p>公开响应含 noindex，未计入重复组。</p><?php endif; ?>
 			<?php foreach ( $row['errors'] ?? array() as $issue ) : ?><p><?php echo esc_html( $issue ); ?></p><?php endforeach; ?>
@@ -187,7 +195,7 @@ function render_coverage_results( array $state ): void {
 	if ( count( $rows ) !== $state['cursor'] ) { workspace_message( '部分样本已失效，当前结果不完整。请重新开始。', 'warning' ); }
 	$levels = coverage_priority_labels();
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
-	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
+	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'quality' => '内容核对', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
 	$view = query_value( 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';
@@ -195,6 +203,7 @@ function render_coverage_results( array $state ): void {
 	$ids = array_fill_keys( array_keys( $filters ), array() );
 	foreach ( $rows as $id => $row ) {
 		$ids['all'][] = $id;
+		if ( ! empty( $row['quality'] ) ) { $ids['quality'][] = $id; }
 		if ( ! empty( $row['crawl'] ) ) { $ids['crawl'][] = $id; }
 		foreach ( array( 'heading', 'facts', 'sharing' ) as $key ) {
 			if ( ! empty( $row['review'][$key] ) ) { $ids[$key][] = $id; }
@@ -211,7 +220,7 @@ function render_coverage_results( array $state ): void {
 		if ( ! empty( $row['retired_http'] ) ) { $ids['retired_http'][] = $id; }
 		if ( ! empty( $row['broken_sources'] ) ) { $ids['broken_links'][] = $id; }
 		if ( ! empty( $row['images']['empty'] ) ) { $ids['empty_alt'][] = $id; }
-		if ( ! empty( $row['images']['size'] ) || ! empty( $row['images']['filename'] ) ) { $ids['image_review'][] = $id; }
+		if ( ! empty( $row['images']['discovery']['fallback'] ) || ! empty( $row['images']['size'] ) || ! empty( $row['images']['filename'] ) ) { $ids['image_review'][] = $id; }
 	}
 	if ( count( $state['queue'] ) > $state['cursor'] ) { $ids['pending'] = range( $state['cursor'], count( $state['queue'] ) - 1 ); }
 	save_coverage_summary( $state, $ids );

@@ -20,11 +20,13 @@ function crawl_observations( \DOMXPath $dom, array $fields, string $url, array $
 			if ( 's' === $key ) { $kinds['站内搜索'] = true; }
 			elseif ( preg_match( '/^(?:orderby$|order$|sort$|filter_|min_price$|max_price$|attribute_)/', $key ) ) { $kinds['筛选或排序'] = true; }
 			elseif ( preg_match( '/^(?:utm_|gclid$|fbclid$)/', $key ) ) { $kinds['跟踪参数'] = true; }
-			elseif ( in_array( $key, array( 'paged', 'page', 'product-page' ), true ) ) { $kinds['分页参数'] = true; }
+			elseif ( pagination_parameter( $key ) ) { $kinds['分页参数'] = true; }
 		}
 		foreach ( $kinds as $kind => $yes ) { $counts[$kind] = 1 + ( $counts[$kind] ?? 0 ); }
 	}
-	foreach ( $counts as $kind => $count ) { $out[] = $kind . '链接 ' . $count . ' 处。请核对这些入口是否产生重复内容。'; }
+	foreach ( $counts as $kind => $count ) {
+		$out[] = $kind . '链接 ' . $count . ' 处。' . ( '分页参数' === $kind ? '请核对下一页是否可达及规范网址是否正确。' : '请核对这些入口是否产生重复内容。' );
+	}
 	if ( ! empty( $fields['canonical'] ) && inspection_robot_limits( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) )[0] ) {
 		foreach ( $fields['canonical'] as $canonical ) {
 			if ( inspection_canonical_key( $canonical['value'], $url ) !== inspection_canonical_key( $url, '' ) ) {

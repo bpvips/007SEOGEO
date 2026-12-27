@@ -68,6 +68,10 @@ namespace {
 	$empty_button = read_images( '<button aria-labelledby="missing"><img alt=""></button>' );
 	verify_image_test( 1 === $empty_button['unnamed_controls'] && 'review' === L\coverage_priority( array( 'fresh' => true, 'title' => array(), 'images' => $empty_button ) ), 'broken label is not a control name' );
 	$url = 'https://example.test/';
+	$d = read_images( '<img alt="A" data-src="/a.jpg"><img alt="B" data-srcset="b.jpg 2x"><picture><source srcset="c.jpg"><img alt="C"></picture><img alt="D" src="https://cdn.example.test/d.jpg?token=secret"><img loading="lazy" src="/ok.jpg" srcset="/ok.jpg 1x" alt="E">', $url );
+	verify_image_test( 3 === $d['discovery']['fallback'] && 2 === $d['discovery']['lazy'] && 3 === $d['discovery']['responsive'], 'native lazy fallback and responsive markup' );
+	verify_image_test( 1 === $d['discovery']['external'] && 1 === $d['discovery']['unmatched'] && 128 === strlen( $d['keys'] ) && false === strpos( serialize( $d ), 'secret' ), 'only distinct unsigned image URLs can match the map' );
+	verify_image_test( 0 === $gallery['discovery']['fallback'] && false !== strpos( L\public_image_summary( $d ), 'CDN' ), 'image source evidence hints' );
 	$index = $url . 'wp-sitemap.xml';
 	$map = $url . 'wp-sitemap-llqimages-page-1.xml';
 	$attrs = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:pic="http://www.google.com/schemas/sitemap-image/1.1"';

@@ -86,21 +86,23 @@ function render_start_guide( array $items, bool $first ): void {
 }
 
 /** Report missing references only in our own complete graph; external IDs may be intentional. */
-function graph_link_issues( array $entities ): array {
-	$ids = $issues = array();
+function graph_link_issues( array $entities, array $known = array(), string $base = '' ): array {
+	$issues = array();
+	$ids = array_fill_keys( $known, true );
 	foreach ( $entities as $entity ) {
 		if ( is_array( $entity ) && is_string( $entity['@id'] ?? null ) ) { $ids[$entity['@id']] = true; }
 	}
 	foreach ( $entities as $entity ) {
 		foreach ( array( 'isPartOf', 'publisher', 'mainEntity', 'mainEntityOfPage', 'breadcrumb', 'primaryImageOfPage' ) as $key ) {
 			$id = $entity[$key]['@id'] ?? '';
-			if ( is_string( $id ) && '' !== $id && ! isset( $ids[$id] ) ) { $issues[] = '本站图谱缺少 ' . $key . ' 引用的节点：' . wp_html_excerpt( $id, 160, '…' ); }
+			if ( is_string( $id ) && '' !== $id && ! isset( $ids[$id] ) && ( ! $known || ! isset( $ids[inspected_schema_id( $id, $base )] ) ) ) { $issues[] = '本站图谱缺少 ' . $key . ' 引用的节点：' . wp_html_excerpt( $id, 160, '…' ); }
 		}
 	}
 	return array_unique( $issues );
 }
 
 function inspection_schema_advice( array $fields, array $preview, array $context ): array {
+	if ( ! empty( $fields['schema'][0]['partial'] ) ) { return array(); }
 	$expected = inspection_entities( $preview['schema'] ?? '' );
 	$observed = $types = $notes = array();
 	foreach ( $fields['schema'] ?? array() as $row ) {
@@ -121,6 +123,10 @@ function inspection_schema_advice( array $fields, array $preview, array $context
 		if ( ! in_array( 'Product', $types, true ) && ! in_array( 'ProductGroup', $types, true ) ) {
 			$notes[] = $product['managed'] ? '本页由商城负责，请检查商城的商品输出钩子和主题页脚。' : '本次未见商品实体。请核对型号、商品来源和规范网址。';
 		}
+		if ( count( array_keys( $types, 'Product', true ) ) > 1 || in_array( 'ProductGroup', $types, true ) ) {
+			$notes[] = '多个商品或一组变体，请按独立编号和规格逐一核对，未将其他变体与当前商品直接比较。';
+			return array_unique( $notes );
+		}
 		foreach ( $observed as $entity ) {
 			if ( ! in_array( 'Product', inspection_schema_types( $entity ), true ) ) { continue; }
 			foreach ( array( 'model' => '型号', 'sku' => '货号' ) as $key => $label ) {
@@ -133,6 +139,7 @@ function inspection_schema_advice( array $fields, array $preview, array $context
 
 /** Optional improvements are separate from parse failures and required SEO checks. */
 function public_schema_help( array $fields, array $context, array $settings ): array {
+	if ( ! empty( $fields['schema'][0]['partial'] ) ) { return array(); }
 	$help = $types = array();
 	$home = in_array( $context['kind'] ?? '', array( 'home', 'static_home' ), true );
 	$has_publisher = false;

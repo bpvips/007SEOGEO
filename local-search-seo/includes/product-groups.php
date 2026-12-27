@@ -59,27 +59,60 @@ function product_group_data( int $id ): array {
 }
 
 function rich_product_checks( array $entity ): array {
+	require_once __DIR__ . '/schema-validation.php';
 	$notes = array();
-	$valid = false;
-	$offers = $entity['offers'] ?? array();
-	if ( isset( $offers['@type'] ) || isset( $offers['price'] ) ) { $offers = array( $offers ); }
-	foreach ( (array) $offers as $offer ) {
-		if ( ! is_array( $offer ) ) { continue; }
-		$price = $offer['price'] ?? $offer['lowPrice'] ?? $offer['priceSpecification']['price'] ?? null;
-		$currency = $offer['priceCurrency'] ?? $offer['priceSpecification']['priceCurrency'] ?? null;
-		if ( ! is_numeric( $price ) || (float) $price < 0 ) { $notes[] = '公开报价缺少有效价格，请核对原文。'; }
-		elseif ( ! is_string( $currency ) || ! schema_meta_clean( 'schema_currency', $currency ) ) { $notes[] = '公开报价缺少币种或币种无效。'; }
-		else { $valid = true; }
+	$valid = $merchant = false;
+	$offers = inspected_list( $entity['offers'] ?? null );
+	foreach ( $offers as $offer ) {
+		if ( ! is_array( $offer ) ) { $notes[] = '未识别报价对象，核对 offers。'; continue; }
+		if ( isset( $offer['@id'] ) && 1 === count( $offer ) ) { $notes[] = '报价仅有引用，本次未确认报价资料。'; continue; }
+		$types = inspection_schema_types( $offer );
+		$aggregate = in_array( 'AggregateOffer', $types, true );
+		$ordinary = in_array( 'Offer', $types, true );
+		if ( ! $aggregate && ! $ordinary ) { $notes[] = '未确认报价类型，请区分 Offer 和 AggregateOffer。'; }
+		$spec = ! $aggregate && ! isset( $offer['price'] ) && is_array( $offer['priceSpecification'] ?? null ) ? $offer['priceSpecification'] : array();
+		$price = $aggregate ? ( $offer['lowPrice'] ?? null ) : ( $offer['price'] ?? $spec['price'] ?? null );
+		$currency = $spec ? ( $spec['priceCurrency'] ?? null ) : ( $offer['priceCurrency'] ?? null );
+		$money = is_string( $currency ) && schema_meta_clean( 'schema_currency', $currency );
+		if ( ! $money ) {
+			$notes[] = $aggregate ? '聚合报价缺少币种或币种无效。' : '公开报价缺少币种或币种无效。普通商品摘要建议提供，商家展示需要有效币种。';
+		}
+		if ( ! is_numeric( $price ) || ! is_finite( (float) $price ) || (float) $price < 0 ) {
+			$notes[] = $aggregate ? '聚合报价缺少有效的 lowPrice。' : '公开报价缺少有效价格，请核对 price。';
+			continue;
+		}
+		if ( $aggregate && isset( $offer['highPrice'] ) && ( ! is_numeric( $offer['highPrice'] ) || (float) $offer['highPrice'] < (float) $price ) ) {
+			$notes[] = '聚合报价最高价无效或低于最低价。';
+			continue;
+		}
+		if ( isset( $offer['priceValidUntil'] ) ) {
+			$until = inspected_label( $offer['priceValidUntil'] );
+			if ( 10 !== strlen( $until ) || ! inspection_valid_date( $until ) ) { $notes[] = '报价截止日期格式待核对。'; continue; }
+			if ( $until < wp_date( 'Y-m-d', time() ) ) { $notes[] = '报价已过期，请先核对 priceValidUntil 与前台价格。'; continue; }
+		}
+		// Untyped legacy offers can supply clues, never confirm a merchant listing.
+		if ( $aggregate ? $money : ( $ordinary || ( ! $types && $money ) ) ) { $valid = true; }
+		if ( $ordinary && ! $aggregate && $money && (float) $price > 0 ) { $merchant = true; }
 	}
 	$rating = $entity['aggregateRating'] ?? array();
 	$count = $rating['reviewCount'] ?? $rating['ratingCount'] ?? 0;
 	if ( is_numeric( $rating['ratingValue'] ?? null ) && is_numeric( $count ) && (int) $count > 0 ) { $valid = true; }
-	$reviews = $entity['review'] ?? array();
-	foreach ( isset( $reviews['author'] ) ? array( $reviews ) : (array) $reviews as $review ) {
-		if ( ! empty( $review['author'] ) && is_numeric( $review['reviewRating']['ratingValue'] ?? null ) ) { $valid = true; }
+	foreach ( inspected_list( $entity['review'] ?? null ) as $review ) {
+		$by = $review['author'] ?? null;
+		if ( inspected_label( is_array( $by ) ? ( $by['name'] ?? null ) : $by ) && is_numeric( $review['reviewRating']['ratingValue'] ?? null ) ) { $valid = true; }
 	}
-	if ( empty( $entity['name'] ) || ! $valid ) {
-		$notes[] = '商品摘要条件待核对：需名称及至少一种真实报价、评价或汇总评分。询盘页可只保留商品身份，勿虚构数据。';
-	} else { $notes[] = '商品摘要已见名称及报价或评价线索，仍须确认真实内容与平台要求，不保证展示。'; }
+	$name = inspected_label( $entity['name'] ?? null );
+	if ( $name && $valid ) {
+		$notes[] = '商品摘要已见名称及报价或评价线索，仍须确认真实内容与平台要求，不保证展示。';
+	} elseif ( ! $offers && ! isset( $entity['review'] ) && ! isset( $entity['aggregateRating'] ) ) {
+		$notes[] = '仅核对商品身份。询盘页可不标价，勿虚构报价、库存或评价。';
+	} else {
+		$notes[] = '商品摘要条件待核对，请确认名称及真实报价、评价或汇总评分。';
+	}
+	if ( $offers ) {
+		$notes[] = $merchant && $name && inspected_image_url( $entity['image'] ?? null )
+			? '商家展示已见商品图、正价格和币种。请另核实直接购买流程、价格与库存，不保证展示。'
+			: '商家展示仅适用于可购买页，请核对名称、商品图、有效的单项 Offer、正价格及币种。';
+	}
 	return array_unique( $notes );
 }

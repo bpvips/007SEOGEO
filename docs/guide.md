@@ -2,11 +2,19 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers 1.11.0. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
+This guide covers 1.12.0. The admin menu is **凌凌漆 SEO + GEO**. The labels below match the Simplified Chinese interface.
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first.
 
-## Catalogs, images and sharing in 1.11.0
+## Reviewing a public response in 1.12.0
+
+Open **公开页面复检**. Check the canonical declaration in HTML and any HTTP Link header separately. Expand crawler instructions to distinguish a global restriction from rules scoped to Googlebot, Baiduspider, Bingbot or Slurp. Use the robots.txt and sitemap option for path evidence. Search engine indexing still requires separate verification.
+
+Select **对比手机与桌面 HTML** to compare server responses, up to one extra anonymous same-site request per page. A redirect, timeout or unclear freshness prevents a verified comparison. Inspect real devices separately. Check **内容核对** in the public URL scan for possible soft 404s, template issues and navigation that depends on interaction. Verify before editing.
+
+Inspect lastmod dates in the sitemap details and nested JSON-LD in the structured data panel. Distinguish inquiry-only pages from purchasable products. Large image catalogs may need several WordPress scheduled runs or map requests before a complete snapshot is available. Recheck after a temporary 503.
+
+## Catalogs, images and sharing
 
 1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. Reopen the link report. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
 2. For a single primary list on a public page, use **系统设置 → 公开输出 → 动态目录分页**. Supply the post ID, the query key (for example catalog_page), and the verified last page. Preview page 2 and confirm. Optional title and description settings support numbering. Keep the last page current. Clear caches and recheck the first, second and last pages. The template must render the content and links. Remove the rule to revert. Native pagination and mixed filters stay unchanged.

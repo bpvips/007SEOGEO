@@ -178,6 +178,10 @@ function coverage_sample( array $entry, float $deadline ): array {
 	$row['public_checks'] = public_content_report( $document, $fields, $final, $context, $row['images'] )['checks'];
 	$row['cache_state'] = $fetch['cache_state'] ?? 'unknown';
 	foreach ( $row['public_checks'] as $check ) {
+		if ( 0 === strpos( $check['rule'] ?? '', 'quality_' ) ) {
+			$row['quality'][] = $check['label'] . ' · ' . $check['detail'];
+			if ( '待核对' === $check['status'] ) { $row['quality_review'] = true; }
+		}
 		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }
 	}
 	$row['anchors'] = site_link_sample( $document, $final, $context );
@@ -189,6 +193,12 @@ function coverage_sample( array $entry, float $deadline ): array {
 		if ( inspection_canonical_key( $canonical['value'], $final ) !== inspection_canonical_key( $final, '' ) ) {
 			$row['alternate'] = true;
 		}
+	}
+	$scope_note = inspection_scoped_note( $fields );
+	if ( $scope_note ) { $errors[] = $scope_note; }
+	if ( ( $context['paged'] ?? 1 ) > 1 ) { $row['map_context']['paged'] = true; }
+	if ( ! empty( $context['content_id'] ) && meta_value( (int) $context['content_id'], 'schema_group_id' ) ) {
+		$row['map_context']['variant'] = true;
 	}
 	$row['critical'] = public_critical_errors( $errors );
 	$row['errors'] = array_slice( array_unique( array_merge(

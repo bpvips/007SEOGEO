@@ -24,7 +24,10 @@ function lifecycle_activate( bool $network_wide = false ): void {
 }
 
 function lifecycle_deactivate( bool $network_wide = false ): void {
-	lifecycle_each_site( $network_wide, __NAMESPACE__ . '\unschedule_404_cleanup' );
+	lifecycle_each_site( $network_wide, static function () {
+		unschedule_404_cleanup();
+		wp_unschedule_hook( 'local_search_seo_refresh_image_map' );
+	} );
 }
 
 function geo_draft_key_prefix(): string {
@@ -69,6 +72,7 @@ function render_lifecycle_settings(): void {
 
 function lifecycle_uninstall_site(): void {
 	unschedule_404_cleanup();
+	wp_unschedule_hook( 'local_search_seo_refresh_image_map' );
 	if ( ! lifecycle_cleanup_enabled() ) { return; }
 
 	global $wpdb;
@@ -116,13 +120,13 @@ function lifecycle_uninstall_site(): void {
 	}
 	$transients = array( 'llq_inspection_', 'llq_title_sample_', 'llq_title_observations_', 'llq_sitemap_', 'llq_preview_', 'local_seo_invalid_' );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 卸载时查询本站残留的缓存与锁名称，逐项校验归属后清理。
-	$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+	$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
 		$wpdb->esc_like( '_transient_llq_' ) . '%', $wpdb->esc_like( '_transient_timeout_llq_' ) . '%',
 		$wpdb->esc_like( '_transient_local_seo_invalid_' ) . '%', $wpdb->esc_like( '_transient_timeout_local_seo_invalid_' ) . '%',
-		$wpdb->esc_like( 'llq_geo_lock_' ) . '%' ) );
+		$wpdb->esc_like( 'llq_geo_lock_' ) . '%', $wpdb->esc_like( 'llq_img_lock_' ) . '%' ) );
 	$check();
 	foreach ( $names as $name ) {
-		if ( preg_match( '/^llq_geo_lock_[1-9][0-9]*$/D', $name ) ) {
+		if ( preg_match( '/^llq_(?:geo_lock_[1-9][0-9]*|img_lock_[a-f0-9]{32})$/D', $name ) ) {
 			delete_option( $name );
 			$check();
 			continue;

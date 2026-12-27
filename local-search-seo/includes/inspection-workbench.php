@@ -157,6 +157,7 @@ function render_inspection_form(): void {
 				<button class="button button-primary" type="submit"><?php echo wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ); ?>运行公开页面复检</button>
 			</div>
 			<p class="description" data-llq-product-compare>最多 3 页。仅对已验证的标准页进行跨页对比。</p>
+			<label class="llq-check-links"><input type="checkbox" name="check_mobile" value="1"> 对比手机与桌面 HTML（每页最多加查 1 次，不执行脚本）</label>
 			<label class="llq-check-links"><input type="checkbox" name="check_index" value="1"> 同时核对 robots.txt 和站点地图（整批最多加查 14 次）</label>
 			<label class="llq-check-links"><input type="checkbox" name="check_links" value="1"> <?php esc_html_e( '抽查规范网址和内链（最多额外请求 5 次）', 'local-search-seo' ); ?></label>
 			<?php if ( $by_id && ctype_digit( $ids ) ) :
@@ -242,7 +243,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 					<?php render_inspection_page_evidence( $item, $id, $settings ); ?>
 				</section>
 				<section id="<?php echo esc_attr( $prefix . 'headers' ); ?>" data-llq-tab-panel="headers" class="llq-inspection-panel-body" aria-label="响应头">
-					<?php render_inspection_headers( $item ); ?>
+					<?php render_inspection_headers( $item ); render_device_response( $item ); ?>
 				</section>
 				<section id="<?php echo esc_attr( $prefix . 'schema' ); ?>" data-llq-tab-panel="schema" class="llq-inspection-panel-body" aria-label="结构化数据">
 					<?php render_inspection_schema_evidence( $item, $comparison ); ?>
@@ -282,6 +283,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 				<?php if ( isset( $retry['ids'] ) || ! empty( $retry['target'] ) ) : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-llq-loading="正在复检…">
 					<input type="hidden" name="action" value="llq_inspect">
+					<?php if ( ! empty( $item['check_mobile'] ) ) { echo '<input type="hidden" name="check_mobile" value="1">'; } ?>
 					<?php if ( ! empty( $item['index_review'] ) ) { echo '<input type="hidden" name="check_index" value="1">'; } ?>
 					<?php wp_nonce_field( 'llq_inspect' ); ?>
 					<?php if ( isset( $retry['ids'] ) ) : ?>
@@ -336,6 +338,7 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 					<?php foreach ( $row['observed'] as $entry ) : ?>
 						<div class="llq-inspection-reading">
 							<?php inspection_value( $graph ? inspection_structured_summary( $entry['value'] ) : $entry['value'], '展开公开实测值' ); ?>
+							<?php if ( 'canonical' === $field && ! empty( $entry['raw'] ) && $entry['value'] !== $entry['raw'] ) { echo '<small>原始地址 · ' . esc_html( $entry['raw'] ) . '</small>'; } ?>
 							<?php if ( PLUGIN_NAME !== $entry['owner'] ) : ?><small><?php echo esc_html( $entry['owner'] ); ?></small><?php endif; ?>
 						</div>
 					<?php endforeach; ?>
@@ -456,6 +459,12 @@ function render_inspection_headers( array $item ): void {
 		array_fill_keys( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-robots-tag' ), true ) );
 	echo '<h3>公开响应头</h3><dl class="llq-inspection-headers">';
 	$shown = 0;
+	foreach ( $item['hops'] ?? array() as $i => $hop ) {
+		foreach ( $hop['canonical'] ?? array() as $value ) {
+			++$shown;
+			echo '<div><dt>Link · 第 ' . ( (int) $i + 1 ) . ' 跳</dt><dd>' . esc_html( $value ?: '规范地址未确认' ) . '</dd></div>';
+		}
+	}
 	foreach ( $headers as $key => $values ) {
 		foreach ( inspection_report_strings( (array) $values ) as $value ) {
 			if ( '' === trim( $value ) ) { continue; }

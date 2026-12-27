@@ -2,7 +2,7 @@
 Requires at least: 6.8
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPL v3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -35,6 +35,12 @@ Site checks store local findings and link information in the site database. Admi
 停用保留数据。删除插件也默认保留数据。在「系统设置 → 卸载与数据保留」可以明确确认下次删除插件时清理本站的插件资料与维护记录。已发布的正文保留。多站点使用每站独立策略，历史无法归属站点的 GEO 草稿保留。
 
 == Changelog ==
+
+= 1.12.0 =
+* 统一索引指令检查，补充 Bingbot、Slurp 与中文路径。对照 HTTP Link、页面 Canonical 和分页入口。
+* 公开页面复检可选手机对照，每页最多增加一次匿名本站请求。新增疑似内容死链、模板残留、交互翻页和日期提示。
+* 核对同页 JSON-LD 引用、嵌套实体、文章资料、面包屑和商品报价。区分询盘与商家展示条件。
+* 图片地图分批刷新，保留可用快照。按需使用 WordPress 计划任务，补充图片加载方式及 XML 更新时间核验。
 
 = 1.11.0 =
 * 合并可核实的目录分页路径，核对分页规范网址和分享地址。管理员可为独立列表确认分页范围。
@@ -135,7 +141,7 @@ v1.0.0 增加四模块导航、统一报告总览、独立 GEO 品牌档案与�
 固定提交：2eb2e8e962ea6f4b025dc29e1f164940cd4ff945
 源代码：https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags
 上游版权：Copyright (C) 2010–2025 Tran Ngoc Tuan Anh.
-本地版本 1.11.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
+本地版本 1.12.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
 
 includes/frontend.php 改编自 Context、Title、Description、CanonicalUrl。保留首页与单页分流、摘要输出和规范网址分页等处理，改用本站字段和 WordPress 的原生标题及 robots 输出。
 includes/excerpt.php 改编自 Helper 的文本清理与截取逻辑，直接处理已保存内容。移除了上游模板渲染和短代码执行。

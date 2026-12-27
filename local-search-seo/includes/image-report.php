@@ -43,6 +43,8 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 	$keys = array();
 	$base = $xpath->query( '//head/base[@href]' )->item( 0 );
 	if ( $page_url && $base ) { $page_url = inspection_canonical_key( $base->getAttribute( 'href' ), $page_url ); }
+	$page_host = strtolower( (string) wp_parse_url( $page_url, PHP_URL_HOST ) );
+	$discovery = array( 'standard' => 0, 'fallback' => 0, 'lazy' => 0, 'responsive' => 0, 'external' => 0, 'unmatched' => 0 );
 	$total = $missing = $empty = $size = $filename = $content_images = $unnamed_controls = 0;
 	$examples = array();
 	$groups = array( 'gallery' => 0, 'named' => 0, 'unnamed' => 0, 'decorative' => 0, 'other' => 0 );
@@ -52,7 +54,10 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 		$region = public_anchor_region( $image, false );
 		if ( '' === $region ) { continue; }
 		++$total;
-		$src = $image->getAttribute( 'src' ) ?: $image->getAttribute( 'data-src' );
+		$src = trim( $image->getAttribute( 'src' ) );
+		$deferred = trim( $image->getAttribute( 'data-src' ) ?: $image->getAttribute( 'data-lazy-src' ) );
+		$responsive = trim( $image->getAttribute( 'srcset' ) ) || trim( $image->getAttribute( 'data-srcset' ) )
+			|| ( in_array( $image->parentNode->nodeName, array( 'source', 'picture' ), true ) && $xpath->query( 'ancestor::picture[1]//source[@srcset]', $image )->length );
 		$label = preg_match( '/^(?:blob|data):/i', $src ) ? '' : rawurldecode( basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) );
 		$label = mb_substr( seo_plain_text( $label ), 0, 90 );
 		$alt = inspection_normalize_text( $image->getAttribute( 'alt' ) );
@@ -66,12 +71,24 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 				$issue = '操作控件未见名称';
 			}
 		}
-		if ( ! $decorative && ! ( $gallery && '' === $alt && $control && $controls[$control] ) && ! in_array( $region, array( '导航', '相关推荐' ), true )
-			&& ( $src || $image->getAttribute( 'srcset' ) || $image->getAttribute( 'data-srcset' ) ) ) {
-			++$content_images;
-			if ( $page_url && count( $keys ) < 24 ) {
-				$key = image_url_key( $src, $page_url );
-				if ( $key ) { $keys[$key] = true; }
+		if ( ! $decorative && ! ( $gallery && '' === $alt && $control && $controls[$control] ) && ! in_array( $region, array( '导航', '相关推荐' ), true ) ) {
+			$standard = '' !== $src && '#' !== $src[0] && ! preg_match( '~^(?!https?://)[a-z][a-z0-9+.-]*:~i', $src );
+			if ( $standard || $deferred || $responsive ) { ++$content_images; }
+			if ( $responsive ) { ++$discovery['responsive']; }
+			if ( $deferred || $image->getAttribute( 'data-srcset' ) ) { ++$discovery['lazy']; }
+			if ( $standard ) {
+				++$discovery['standard'];
+				$host = strtolower( (string) wp_parse_url( $src, PHP_URL_HOST ) );
+				if ( ! $host && $page_url && $base ) { $host = strtolower( (string) wp_parse_url( $page_url, PHP_URL_HOST ) ); }
+				if ( $page_host && $host && $host !== $page_host ) { ++$discovery['external']; }
+			} elseif ( $deferred || $responsive || '' === $src ) {
+				++$discovery['fallback'];
+				$issue = $issue ? $issue . '，缺少标准 src 回退' : '缺少标准 src 回退';
+			}
+			if ( $page_url && ( $standard || $deferred ) ) {
+				$key = image_url_key( $standard ? $src : $deferred, $page_url );
+				if ( ! $key ) { ++$discovery['unmatched']; }
+				elseif ( count( $keys ) < 24 ) { $keys[$key] = true; }
 			}
 		}
 		if ( ! $image->hasAttribute( 'alt' ) ) {
@@ -94,7 +111,7 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 		}
 	}
 	$keys = implode( '', array_keys( $keys ) );
-	return compact( 'keys', 'total', 'missing', 'empty', 'size', 'filename', 'examples', 'groups', 'unnamed_controls', 'content_images' );
+	return compact( 'keys', 'total', 'missing', 'empty', 'size', 'filename', 'examples', 'groups', 'unnamed_controls', 'content_images', 'discovery' );
 }
 
 function public_image_summary( array $info ): string {
@@ -108,6 +125,13 @@ function public_image_summary( array $info ): string {
 	if ( ! empty( $info['unnamed_controls'] ) ) {
 		$summary .= sprintf( '%d 个图片按钮或链接未见操作名称，请在原组件补充用途明确的名称。', $info['unnamed_controls'] );
 	}
+	$source = $info['discovery'] ?? array();
+	if ( $source && array_sum( $source ) ) {
+		$summary .= sprintf( '正文图中，标准 src %d 张，响应式候选 %d 张，脚本延迟加载线索 %d 张。', $source['standard'], $source['responsive'], $source['lazy'] );
+		if ( $source['fallback'] ) { $summary .= sprintf( '%d 张未见标准 src 回退。请保留真实图片地址，并核对脚本执行前的 HTML。', $source['fallback'] ); }
+		if ( $source['external'] ) { $summary .= sprintf( '%d 张指向其他主机。请核对 CDN 或图源归属，本站图片地图仅收录可验证的本地附件。', $source['external'] ); }
+		if ( $source['unmatched'] ) { $summary .= sprintf( '%d 个地址带参数、锚点或不可解析，未作精确匹配。', $source['unmatched'] ); }
+	}
 	return $summary;
 }
 
@@ -116,6 +140,7 @@ function render_coverage_images( array $row ): void {
 	if ( empty( $info['total'] ) ) { return; }
 	if ( ! empty( $row['image_map']['label'] ) ) { echo '<p>图片地图 · ' . esc_html( $row['image_map']['label'] ) . '</p>'; }
 	echo '<details class="llq-image-proof"><summary>图片 ' . (int) $info['total'] . ' 张';
+	if ( ! empty( $info['discovery']['fallback'] ) ) { echo ' · 缺少标准 src ' . (int) $info['discovery']['fallback'] . ' 张'; }
 	if ( $info['missing'] ) { echo ' · 缺少 Alt ' . (int) $info['missing'] . ' 张'; }
 	if ( ! empty( $info['unnamed_controls'] ) ) { echo ' · 操作名称待核对 ' . (int) $info['unnamed_controls'] . ' 处'; }
 	echo '</summary><p>' . esc_html( public_image_summary( $info ) ) . '</p>';

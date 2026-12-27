@@ -16,50 +16,100 @@ function crawl_match_key( string $value ): string {
 	}, $value );
 }
 
-/** Group exact crawler rules before wildcard rules. Never infer access from the site's own HTTP status. */
+/**
+ * Compare literal segments rather than executing a regex built from the site's
+ * robots.txt. Both callers use the same encoded path and count the terminal $.
+ */
+function crawl_path_matches( string $path, string $pattern, bool $end ): bool {
+	$parts = explode( '*', $pattern );
+	$first = array_shift( $parts );
+	if ( 0 !== strpos( $path, $first ) ) { return false; }
+	$pos = strlen( $first );
+	foreach ( $parts as $i => $piece ) {
+		if ( $end && count( $parts ) === $i + 1 ) {
+			$offset = strlen( $path ) - strlen( $piece );
+			return $offset >= $pos && $piece === substr( $path, $offset );
+		}
+		if ( '' === $piece ) { continue; }
+		$start = strpos( $path, $piece, $pos );
+		if ( false === $start ) { return false; }
+		$pos = $start + strlen( $piece );
+	}
+	return ! $end || $pos === strlen( $path );
+}
+
+/** Group exact crawler rules first. Yahoo Slurp uses its first matching group. */
 function crawl_rule( string $text, string $url, string $agent ): string {
+	if ( strlen( $text ) > 512000 ) { return '超过 500 KiB，未确认'; }
 	$text = preg_replace( '/^\xEF\xBB\xBF/', '', $text );
 	if ( preg_match( '/<\s*(?:!doctype|html|body)\b|^\s*<[a-z][\w:-]*\b/im', $text )
-		|| ( trim( $text ) && ! preg_match( '/^\s*(?:user-agent|sitemap)\s*:/mi', $text ) ) ) {
+		|| ! preg_match( '//u', $text ) || false !== strpos( $text, "\0" ) ) {
 		return '内容不像 robots.txt，未确认';
 	}
-	$agents = $specific = $general = array();
-	$started = false;
-	foreach ( preg_split( '/[\n\r]+/', $text ) as $line ) {
-		$pair = explode( ':', trim( explode( '#', $line, 2 )[0] ), 2 );
-		if ( count( $pair ) !== 2 ) { continue; }
+	$parts = wp_parse_url( $url );
+	$path = crawl_match_key( ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' ) );
+	$agent = strtolower( $agent );
+	$slurp = 'slurp' === $agent;
+	$group = $priority = $selected = $rank = $lines = 0;
+	$start = $recognized = $nonempty = $complex = false;
+	$length = -1;
+	$match = '未见匹配的抓取限制';
+	foreach ( preg_split( '/[\n\r]+/', $text, 32769 ) as $line ) {
+		if ( ++$lines > 32768 ) { return '超过 32,768 行，未确认'; }
+		$line = trim( explode( '#', $line, 2 )[0] );
+		if ( '' === $line ) { continue; }
+		$nonempty = true;
+		$pair = explode( ':', $line, 2 );
+		if ( 2 !== count( $pair ) ) { continue; }
 		$name = strtolower( trim( $pair[0] ) );
 		$value = trim( $pair[1] );
+		if ( 'sitemap' === $name ) { $recognized = true; }
 		if ( 'user-agent' === $name ) {
-			if ( $started ) { $agents = array(); $started = false; }
-			$agents[] = strtolower( $value );
+			if ( $start ) { ++$group; $rank = 0; $start = false; }
+			if ( '' === $value ) { continue; }
+			$recognized = true;
+			$token = strtolower( $value );
+			if ( $token === $agent || ( $slurp && false !== strpos( $token, 'slurp' ) ) ) { $rank = 2; }
+			elseif ( '*' === $token && ! $rank ) { $rank = 1; }
 			continue;
 		}
 		if ( ! in_array( $name, array( 'allow', 'disallow' ), true ) ) { continue; }
-		$started = true;
-		if ( in_array( strtolower( $agent ), $agents, true ) ) { $specific[] = array( $name, $value ); }
-		elseif ( in_array( '*', $agents, true ) ) { $general[] = array( $name, $value ); }
-	}
-	$parts = wp_parse_url( $url );
-	$path = ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' );
-	$path = crawl_match_key( $path );
-	$length = -1;
-	$match = '未见匹配的抓取限制';
-	foreach ( $specific ?: $general as list( $name, $value ) ) {
+		$start = true;
+		if ( ! $rank || $rank < $priority || ( $slurp && $rank === $priority && $selected !== $group ) ) { continue; }
+		if ( $rank > $priority ) {
+			$priority = $rank;
+			$selected = $group;
+			$complex = false;
+			$length = -1;
+			$match = '未见匹配的抓取限制';
+		}
 		if ( '' === $value ) { continue; }
-		if ( '/' !== $value[0] || strlen( $value ) > 2048 || substr_count( $value, '*' ) > 8 ) { return '存在复杂规则，请人工核对'; }
+		if ( '/' !== $value[0] || strlen( $value ) > 2048 || substr_count( $value, '*' ) > 8 ) { $complex = true; continue; }
 		$end = '$' === substr( $value, -1 );
 		$pattern = crawl_match_key( $end ? substr( $value, 0, -1 ) : $value );
-		$regex = str_replace( '\*', '.*', preg_quote( $pattern, '~' ) );
-		$hit = preg_match( '~(*LIMIT_MATCH=20000)^' . $regex . ( $end ? '$' : '' ) . '~D', $path );
-		if ( false === $hit ) { return '规则无法解析，未确认'; }
 		$size = strlen( $pattern ) + (int) $end;
-		if ( $hit && ( $size > $length || ( $size === $length && 'allow' === $name ) ) ) {
+		if ( ( $size > $length || ( $size === $length && 'allow' === $name ) ) && crawl_path_matches( $path, $pattern, $end ) ) {
 			$length = $size;
 			$match = ( 'allow' === $name ? '允许 · ' : '限制抓取 · ' ) . $name . ' ' . $value;
 		}
 	}
-	return $match;
+	if ( $nonempty && ! $recognized ) { return '内容不像 robots.txt，未确认'; }
+	return $complex ? '存在复杂规则，请人工核对' : $match;
+}
+
+/** Network failures must never be treated as an Allow. */
+function crawl_sample_rule( array $sample, string $url, string $agent ): string {
+	if ( isset( $sample['body'] ) ) { return crawl_rule( $sample['body'], $url, $agent ); }
+	$chain = $sample['chain'] ?? array();
+	$last = $chain ? end( $chain ) : array();
+	$code = (int) ( $last['code'] ?? 0 );
+	if ( in_array( $code, array( 404, 410 ), true ) ) { return '未提供 robots.txt · HTTP ' . $code . '，未见文件级限制'; }
+	if ( 'Googlebot' === $agent && $code >= 400 && $code < 500 && 429 !== $code ) {
+		return 'HTTP ' . $code . ' · Google 按无规则处理，实际抓取未确认';
+	}
+	if ( 429 === $code || $code >= 500 ) { return 'HTTP ' . $code . ' · 服务异常，爬虫可能暂停或沿用缓存，请稍后复查'; }
+	$note = $sample['note'] ?? '';
+	return '未确认 · ' . ( false !== strpos( $note, '检测上限' ) ? '超过 500 KiB 采样上限' : $note );
 }
 
 function index_map_evidence( array $result, array $inventory, string $url ): array {
@@ -67,7 +117,10 @@ function index_map_evidence( array $result, array $inventory, string $url ): arr
 	$doc = $result['document'] ?? '';
 	if ( isset( $inventory[$doc] ) && 'urlset' === $inventory[$doc]['kind'] ) {
 		foreach ( $inventory[$doc]['locations'] as $loc => $entry ) {
-			if ( $url === $loc ) { $found[] = $doc . ' · 第 ' . implode( '、', $entry['positions'] ) . ' 项'; }
+			if ( $url === $loc ) {
+				$found[] = $doc . ' · 第 ' . implode( '、', $entry['positions'] ) . ' 项';
+				if ( ! empty( $entry['lastmod_note'] ) ) { $found[] = $entry['lastmod_note']; }
+			}
 		}
 	}
 	foreach ( $result['children'] ?? array() as $child ) {
@@ -87,9 +140,9 @@ function collect_index_review( array &$items ): void {
 		$rows = array();
 		foreach ( array_unique( array_merge( array( $url ), $item['chain'] ?? array() ) ) as $hop ) {
 			$rules = array();
-			foreach ( array( 'Googlebot', 'Baiduspider' ) as $agent ) {
+			foreach ( array( 'Googlebot', 'Baiduspider', 'Bingbot', 'Slurp' ) as $agent ) {
 				$rules[$agent] = ! same_url( $root, home_url( '/robots.txt' ) ) ? '域根规则超出本站目录，未确认'
-					: ( isset( $robots['body'] ) ? crawl_rule( $robots['body'], $hop, $agent ) : '未确认 · ' . ( $robots['note'] ?? '' ) );
+					: crawl_sample_rule( $robots, $hop, $agent );
 			}
 			$maps = array();
 			$listed = false;
@@ -102,6 +155,7 @@ function collect_index_review( array &$items ): void {
 			}
 			$rows[] = compact( 'hop', 'rules', 'maps', 'listed' );
 		}
+		review_map_dates( $item, $inventory );
 		$item['index_review'] = array( 'time' => time(), 'robots' => $root, 'rows' => $rows );
 	}
 }
@@ -129,14 +183,46 @@ function index_review_notes( array $item, array $rows ): array {
 		$notes[] = ( $last['listed'] ? '地图列出了这个地址，但' : '' ) . '响应包含索引限制，请核对适用爬虫和收录意图。';
 	}
 	$canonical = $item['fields']['canonical'] ?? array();
-	if ( count( $canonical ) === 1 && ! same_url( $last['hop'], \WP_Http::make_absolute_url( $canonical[0]['value'], $last['hop'] ) ) ) {
+	if ( ( 1 === count( $canonical ) || canonical_agreement( $canonical ) )
+		&& inspection_canonical_key( $last['hop'], '' ) !== inspection_canonical_key( $canonical[0]['value'], $last['hop'] ) ) {
 		$notes[] = '规范标签指向其他网址，请核对是否希望当前页独立收录。';
 	}
 	return array_merge( $notes, $item['errors'] ?? array() );
 }
 
+/** Explain agent-specific scope without requesting more pages or inferring live indexing. */
+function render_robot_scope( array $fields, bool $fresh, bool $with_file ): void {
+	$meta = inspection_field_rows( $fields['robots'] ?? array() );
+	$headers = inspection_field_rows( $fields['X-Robots-Tag'] ?? array() );
+	$rules = inspection_robot_rules( array_merge( $meta, $headers ) );
+	$agents = array( 'googlebot' => 'Googlebot', 'bingbot' => 'Bingbot', 'baiduspider' => 'Baiduspider', 'slurp' => 'Yahoo Slurp' );
+	if ( isset( $rules['googlebot-news'] ) ) { $agents['googlebot-news'] = 'Google 新闻'; }
+	$note = inspection_scoped_note( array( 'robots' => $meta, 'X-Robots-Tag' => $headers ) );
+	echo '<details class="llq-question"><summary>本次响应的索引指令 · ' . esc_html( ! $fresh ? '时效未验证' : ( $note ?: ( isset( $rules['robots']['noindex'] ) ? '通用 noindex' : '按爬虫核对' ) ) ) . '</summary>';
+	foreach ( $agents as $code => $label ) {
+		$effective = ( $rules['robots'] ?? array() ) + ( $rules[$code] ?? array() );
+		$parts = array();
+		if ( ! empty( $effective['noindex'] ) ) { $parts[] = isset( $rules['robots']['noindex'] ) ? '通用 noindex' : '专用 noindex'; }
+		if ( ! empty( $effective['nofollow'] ) ) { $parts[] = 'nofollow'; }
+		if ( ! empty( $effective['expiry'] ) ) { $parts[] = '请核对截止时间'; }
+		echo '<p><strong>' . esc_html( $label ) . '</strong> · ' . esc_html( $parts ? implode( '、', $parts ) : '未见适用的 noindex 或 nofollow' ) . '</p>';
+	}
+	foreach ( array_merge( $meta, $headers ) as $row ) {
+		$label = array( 'head' => 'HTML 头部', 'body' => 'HTML 正文（仅核对 Google）' )[ $row['location'] ?? '' ] ?? 'HTML / HTTP';
+		if ( ! isset( $row['location'] ) && in_array( $row, $headers, true ) ) { $label = 'X-Robots-Tag'; }
+		echo '<p class="description">' . esc_html( $label . ' · ' . mb_substr( $row['value'], 0, 300 ) ) . '</p>';
+	}
+	echo '<p>依据同一次匿名响应核对声明。不同爬虫可能收到不同响应，对专用指令的支持也可能不同。不能由此判断实际收录。</p>';
+	if ( ! $with_file ) { echo '<p>本次未读取抓取规则。复检时可勾选「同时核对 robots.txt 和站点地图」。</p>'; }
+	echo '</details>';
+}
+
 function render_index_review( array $item ): void {
 	$data = $item['index_review'] ?? array();
+	$fields = $item['fields'] ?? array();
+	if ( ! empty( $item['observed_html'] ) && is_array( $fields ) ) {
+		render_robot_scope( $fields, empty( $item['needs_recheck'] ) && '已验证' === ( $item['status'] ?? '' ), ! empty( $data['rows'] ) );
+	}
 	if ( empty( $data['rows'] ) ) { return; }
 	$notes = index_review_notes( $item, $data['rows'] );
 	echo '<details class="llq-question llq-index-review"><summary>抓取与索引诊断 · ' . esc_html( wp_date( 'm-d H:i', $data['time'] ) ) . ( $notes ? ' · 请核对' : '' ) . '</summary>';

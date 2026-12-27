@@ -3,7 +3,12 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/material-dates.php';
+
 function register_schema(): void {
+	add_action( 'update_post_meta', __NAMESPACE__ . '\material_meta_event', 10, 4 );
+	add_action( 'updated_post_meta', __NAMESPACE__ . '\material_meta_event', 10, 4 );
+	add_action( 'woocommerce_product_object_updated_props', __NAMESPACE__ . '\material_store_event', 10, 2 );
 	add_action( 'llq_seo_public_metadata', __NAMESPACE__ . '\schema_output' );
 	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\schema_remember_dates', 30, 4 );
 	add_filter( 'wp_sitemaps_posts_entry', __NAMESPACE__ . '\schema_sitemap_date', 10, 2 );
@@ -39,8 +44,8 @@ function schema_dates( int $id ): array {
 }
 
 function schema_sitemap_date( array $entry, $post ): array {
-	$settings = (array) get_option( 'llq_output_settings' );
-	if ( empty( $settings['schema'] ) || ! owns_output( 'schema', (int) $post->ID ) || isset( $entry['lastmod'] ) ) { return $entry; }
+	// A missing core sitemap timestamp is independent of JSON-LD ownership.
+	if ( isset( $entry['lastmod'] ) || ! route_public_post( (int) $post->ID ) ) { return $entry; }
 	$dates = schema_dates( (int) $post->ID );
 	if ( $dates ) { $entry['lastmod'] = $dates['dateModified'] ?? $dates['datePublished']; }
 	return $entry;

@@ -78,10 +78,11 @@ def verify():
         subprocess.run(["node", "--check", str(path)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
-    for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php"):
+    for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php", "image-index-probes.php", "schema112-probes.php"):
         subprocess.run(["php", str(ROOT / "tests" / probe)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
+    subprocess.run(["node", str(ROOT / "tests" / "bot-probes.js")], check=True)
     verify_channels()
     print(f"Verified local-search-seo {header['Version']}")
 

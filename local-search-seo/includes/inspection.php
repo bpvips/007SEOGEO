@@ -9,6 +9,7 @@ require_once __DIR__ . '/index-review.php';
 require_once __DIR__ . '/schema-guidance.php';
 require_once __DIR__ . '/review-progress.php';
 require_once __DIR__ . '/public-content.php';
+require_once __DIR__ . '/device-review.php';
 require_once __DIR__ . '/public-links.php';
 require_once __DIR__ . '/sitemap-inspection.php';
 require_once __DIR__ . '/map-controls.php';
@@ -56,7 +57,7 @@ function inspection_cache_state( array $headers ): string {
 	return $origin && ! $unknown_age ? 'fresh' : 'unknown';
 }
 
-function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '' ): array {
+function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '' ): array {
 	$chain = $hops = array();
 	for ( $hop = 0; $hop < 4; ++$hop ) {
 		if ( ! inspection_scope( $url ) || ( $directory && ! public_source_url( $url ) ) || ( $coverage && ! coverage_safe_url( $url ) ) || in_array( $url, $chain, true ) ) {
@@ -66,14 +67,19 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		$time = $deadline - microtime( true );
 		if ( $time < 0.25 ) { break; }
 		$send = array( 'Accept' => 'text/html', 'Cache-Control' => 'no-cache', 'Pragma' => 'no-cache' );
+		if ( $device ) { $send['User-Agent'] = device_user_agent( $device ); }
 		if ( ! $hop && $share_check ) { $send['X-LLQ-Check'] = $share_check; }
 		$response = public_probe_get( $url, min( 4, $time ), 1048576, $send );
 		if ( is_wp_error( $response ) ) {
 			return array( 'status' => '未验证', 'note' => $response->get_error_message(), 'chain' => $chain, 'hops' => $hops );
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
-		$hops[] = array( 'url' => $url, 'status' => $code );
+		$http_links = canonical_link_headers( (array) wp_remote_retrieve_header( $response, 'link' ) );
+		$hops[] = array( 'url' => $url, 'status' => $code, 'canonical' => $http_links );
 		if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
+			if ( 'mobile' === $device ) {
+				return array( 'status' => '未验证', 'http_status' => $code, 'note' => '手机响应发生跳转，未跟随，请核对跳转目标。', 'chain' => $chain, 'hops' => $hops );
+			}
 			$next = wp_remote_retrieve_header( $response, 'location' );
 			if ( ! is_string( $next ) || '' === trim( $next ) ) { break; }
 			$url = \WP_Http::make_absolute_url( explode( '#', $next, 2 )[0], $url );
@@ -85,6 +91,7 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 			$values = (array) wp_remote_retrieve_header( $response, $header );
 			$headers[$header] = array_values( array_filter( array_map( 'trim', array_filter( $values, 'is_string' ) ), 'strlen' ) );
 		}
+		if ( $http_links ) { $headers['canonical-link'] = $http_links; }
 		$trace = array( 'chain' => $chain, 'hops' => $hops, 'http_status' => $code, 'headers' => $headers );
 		if ( 200 !== $code || strlen( $body ) > 1048576 || false === stripos( (string) wp_remote_retrieve_header( $response, 'content-type' ), 'text/html' )
 			|| preg_match( '/\bid=["\']loginform["\']|name=["\']post_password["\']/i', $body ) ) {
@@ -141,59 +148,53 @@ function inspection_parse( string $html, array $headers, string $base = '', ?\DO
 	$xpath = new \DOMXPath( $dom );
 	$document = $xpath;
 	$head_sources = inspection_head_sources( $xpath );
-	$identities = $schema_checks = $declarations = array();
+	$schema_scripts = $schema_checks = array();
 	$queries = array(
 		'title' => array( '//head/title', '' ), 'description' => array( '//head/meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="description"]', 'content' ),
 		'canonical' => array( '//head/link[contains(concat(" ",normalize-space(translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"))," ")," canonical ")]', 'href' ),
-		'robots' => array( '//head/meta[contains("|robots|googlebot|baiduspider|",concat("|",translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz"),"|"))]', 'content' ),
+		'robots' => array( '//head/meta[@name] | //body//meta[@name and not(ancestor::template or ancestor::noscript or ancestor::svg or ancestor::math or ancestor::textarea or ancestor::script or ancestor::style)]', 'content' ),
 		'dateUpdate' => array( '//head/meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="dateupdate"]', 'content' ),
 		'schema' => array( jsonld_xpath(), '' ),
 	);
 	foreach ( $queries as $field => list( $query, $attribute ) ) {
 		foreach ( $xpath->query( $query ) as $node ) {
 			$value = $attribute ? $node->getAttribute( $attribute ) : $node->textContent;
-			if ( 'robots' === $field ) { $value = $node->getAttribute( 'name' ) . ': ' . $value; }
 			$owner = $node->getAttribute( 'data-llq-output' ) === $field ? PLUGIN_NAME : ( $head_sources[$node->getNodePath()] ?? '来源未确认' );
-			if ( 'schema' === $field ) {
-				$graph = json_decode( $value, true );
-				if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $graph ) ) { $errors[] = 'JSON-LD 解析失败或缺少对象（第 ' . ( count( $fields[$field] ) + 1 ) . ' 段）。'; }
-				elseif ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' yoast-schema-graph ' ) !== false ) { $owner = 'Yoast SEO（图谱标记）'; }
-				elseif ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' rank-math-schema ' ) !== false ) { $owner = 'Rank Math（图谱标记）'; }
-				if ( is_array( $graph ) ) {
-					$entities = $graph['@graph'] ?? ( isset( $graph['@type'] ) ? array( $graph ) : $graph );
-					if ( PLUGIN_NAME === $owner ) { $errors = array_merge( $errors, graph_link_issues( (array) $entities ) ); }
-					foreach ( (array) $entities as $entity ) {
-						if ( ! is_array( $entity ) ) { continue; }
-						if ( in_array( 'BreadcrumbList', inspection_schema_types( $entity ), true ) ) {
-							$fields['BreadcrumbList'][] = array( 'value' => mb_substr( (string) wp_json_encode( $entity, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), 0, 2500, 'UTF-8' ), 'owner' => $owner );
-						}
-						$schema_checks = array_merge( $schema_checks, schema_entity_checks( $entity ) );
-						$keys = inspection_entity_keys( $entity, $base );
-						$matches = array_intersect_key( $identities, $keys );
-						if ( $matches ) {
-							$key = array_key_first( $matches );
-							$previous = $declarations[$key];
-							$errors[] = 'JSON-LD 重复声明实体 ' . $matches[$key] . '（' . $previous['owner'] . ' / ' . $owner . '）';
-							foreach ( array( 'name', 'headline', 'model', 'sku', 'datePublished', 'dateModified' ) as $property ) {
-								$a = $previous['data'][$property] ?? null;
-								$b = $entity[$property] ?? null;
-								if ( is_string( $a ) && is_string( $b ) && trim( $a ) !== trim( $b ) ) {
-									if ( 0 === strpos( $property, 'date' ) && strtotime( $a ) && strtotime( $a ) === strtotime( $b ) ) { continue; }
-									$errors[] = 'JSON-LD 同一实体的 ' . $property . ' 不一致：' . wp_html_excerpt( $a, 80, '…' ) . ' / ' . wp_html_excerpt( $b, 80, '…' );
-								}
-							}
-						}
-						foreach ( array_diff_key( $keys, $identities ) as $key => $label ) { $declarations[$key] = array( 'data' => $entity, 'owner' => $owner ); }
-						$identities += $keys;
-						$published = isset( $entity['datePublished'] ) && is_string( $entity['datePublished'] ) ? strtotime( $entity['datePublished'] ) : false;
-						$modified = isset( $entity['dateModified'] ) && is_string( $entity['dateModified'] ) ? strtotime( $entity['dateModified'] ) : false;
-						if ( $published && $modified && $modified < $published ) { $errors[] = 'JSON-LD 的 dateModified 早于 datePublished。'; }
-					}
+			if ( 'robots' === $field ) {
+				$name = strtolower( trim( $node->getAttribute( 'name' ) ) );
+				$body = 'head' !== $node->parentNode->nodeName;
+				$agents = $body ? array( 'robots', 'googlebot', 'googlebot-news' )
+					: array( 'robots', 'googlebot', 'googlebot-news', 'baiduspider', 'bingbot', 'slurp' );
+				if ( ! in_array( $name, $agents, true ) ) { continue; }
+				if ( count( $fields['robots'] ) >= 128 || strlen( $value ) > 12000 ) {
+					$errors[] = 'Robots 声明超出解析上限，请人工核对。';
+					continue;
 				}
+				// Only Google documents body-level support. Preserve the original name and source.
+				$fields[$field][] = array(
+					'value' => $name . ': ' . $value,
+					'owner' => $body ? '来源未确认（正文，仅核对 Google）' : $owner,
+					'location' => $body ? 'body' : 'head',
+					'scope' => $body && 'robots' === $name ? 'googlebot' : $name,
+				);
+				continue;
+			}
+			if ( 'schema' === $field ) {
+				if ( count( $schema_scripts ) >= 64 ) {
+					$fields['schema'][0]['partial'] = 'JSON-LD 超过 64 段，未完整核对。';
+					break;
+				}
+				if ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' yoast-schema-graph ' ) !== false ) { $owner = 'Yoast SEO（图谱标记）'; }
+				elseif ( strpos( ' ' . $node->getAttribute( 'class' ) . ' ', ' rank-math-schema ' ) !== false ) { $owner = 'Rank Math（图谱标记）'; }
+				$schema_scripts[] = compact( 'value', 'owner' );
 			}
 			$excerpt = mb_substr( $value, 0, 12000, 'UTF-8' );
 			$fields[$field][] = array( 'value' => $excerpt === $value ? $value : $excerpt . ' …（展示已截断，解析使用完整字段）', 'owner' => $owner );
 		}
+	}
+	if ( $schema_scripts ) {
+		$schema_checks = inspect_schema_scripts( $schema_scripts, $base, $fields, $errors, $xpath );
+		unset( $schema_scripts );
 	}
 	foreach ( $xpath->query( '//head/meta[@name or @property]' ) as $node ) {
 		$key = strtolower( trim( $node->getAttribute( 'property' ) ?: $node->getAttribute( 'name' ) ) );
@@ -214,19 +215,22 @@ function inspection_parse( string $html, array $headers, string $base = '', ?\DO
 			$fields['X-Robots-Tag'][] = array( 'value' => trim( $value ), 'owner' => '来源未确认（HTTP 响应头）' );
 		}
 	}
+	$fields['canonical'] = canonical_evidence( $fields['canonical'], $headers, $base, $xpath, $errors );
 	foreach ( array( 'description' => '重复 description', 'canonical' => '多个 canonical', 'title' => '多个 title' ) as $key => $label ) {
+		if ( 'canonical' === $key && canonical_agreement( $fields[$key] ) ) { continue; }
 		if ( count( $fields[$key] ) > 1 ) { $errors[] = $label; }
 	}
 	$canonicals = array_map( static function ( $item ) use ( $base ) {
 		return inspection_canonical_key( $item['value'], $base );
 	}, $fields['canonical'] );
 	if ( count( array_unique( array_filter( $canonicals ) ) ) > 1 ) { $errors[] = 'Canonical 指向冲突'; }
-	$robots_names = array_map( static function ( $item ) { return strtolower( explode( ':', $item['value'], 2 )[0] ); }, $fields['robots'] );
+	$robots_names = array_map( static function ( $item ) { return $item['scope']; }, $fields['robots'] );
 	foreach ( array_count_values( $robots_names ) as $name => $total ) {
 		if ( $total > 1 ) { $errors[] = '同一爬虫范围内的多个 Robots meta · ' . $name; }
 	}
 	$rules = inspection_robot_rules( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) );
-	foreach ( array( 'googlebot', 'baiduspider' ) as $agent ) {
+	foreach ( array( 'googlebot', 'baiduspider', 'bingbot', 'slurp', 'googlebot-news' ) as $agent ) {
+		if ( ! isset( $rules[$agent] ) && 'googlebot-news' === $agent ) { continue; }
 		$effective = ( $rules['robots'] ?? array() ) + ( $rules[$agent] ?? array() );
 		if ( isset( $effective['index'], $effective['noindex'] ) ) { $errors[] = "robots 索引指令冲突（{$agent}）"; }
 		if ( isset( $effective['follow'], $effective['nofollow'] ) ) { $errors[] = "robots 链接跟随指令冲突（{$agent}）"; }
@@ -255,7 +259,7 @@ function share_missing_fields( array $fields ): array {
 	return $missing;
 }
 
-function schema_entity_checks( array $entity ): array {
+function schema_entity_checks( array $entity, string $base = '' ): array {
 	$types = inspection_schema_types( $entity );
 	$checks = array();
 	$recommend = array(
@@ -284,20 +288,13 @@ function schema_entity_checks( array $entity ): array {
 		$checks[] = empty( $entity['logo'] ) ? 'Organization 可补充适用的公开品牌标志。' : 'Organization 已检测到品牌标志。';
 	}
 	if ( array_intersect( $types, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ) ) ) {
-		$missing = array_filter( array( '作者' => $entity['author'] ?? null, '代表图' => $entity['image'] ?? null, '发布日期' => $entity['datePublished'] ?? null ), static function ( $value ) { return empty( $value ); } );
-		$checks[] = $missing ? '文章建议核对以下可用信息：' . implode( '、', array_keys( $missing ) ) . '。' : '文章已检测到作者、代表图和发布日期。';
+		$checks = array_merge( $checks, inspected_article( $entity ) );
 	}
 	if ( in_array( 'BreadcrumbList', $types, true ) ) {
-		$items = $entity['itemListElement'] ?? null;
-		if ( is_array( $items ) && count( $items ) >= 2 ) {
-			foreach ( array_values( $items ) as $pos => $item ) {
-				if ( ! is_array( $item ) || ! is_numeric( $item['position'] ?? null ) || (float) $item['position'] !== (float) ( $pos + 1 )
-					|| ( empty( $item['name'] ) && empty( $item['item']['name'] ) ) || ( $pos < count( $items ) - 1 && empty( $item['item'] ) ) ) {
-					return array( 'BreadcrumbList 第 ' . ( $pos + 1 ) . ' 项缺少名称、地址或序号不连续。' );
-				}
-			}
-		}
-		$checks[] = is_array( $items ) && count( $items ) >= 2 ? 'BreadcrumbList 已检测到至少两个路径节点。' : 'BreadcrumbList 至少需要两个顺序明确的节点。';
+		$checks[] = inspected_breadcrumbs( $entity, $base );
+	}
+	if ( in_array( 'ProductGroup', $types, true ) ) {
+		$checks = array_merge( $checks, inspected_variants( $entity ) );
 	}
 	if ( in_array( 'Product', $types, true ) ) {
 		if ( empty( $entity['model'] ) && empty( $entity['sku'] ) && empty( $entity['mpn'] ) && empty( $entity['gtin'] ) ) { $checks[] = 'Product 未见明确的型号或商品标识。'; }
@@ -333,12 +330,12 @@ function inspect_submit(): void {
 	if ( ( '' === $override && ! $tokens ) || count( $tokens ) > ( '' === $override ? 3 : 1 ) ) {
 		wp_die( '请填写 1 至 3 个内容编号（首页用 0），或单独输入一个本站 URL。', '', array( 'response' => 400, 'back_link' => true ) );
 	}
-	inspection_save_report( inspection_collect( $tokens, $override, '1' === maintenance_input( $_POST, 'check_links' ), '1' === maintenance_input( $_POST, 'check_index' ) ) );
+	inspection_save_report( inspection_collect( $tokens, $override, '1' === maintenance_input( $_POST, 'check_links' ), '1' === maintenance_input( $_POST, 'check_index' ), 12, '1' === maintenance_input( $_POST, 'check_mobile' ) ) );
 	wp_safe_redirect( inspection_url(), 303 );
 	exit;
 }
 
-function inspection_collect( array $tokens, string $override = '', bool $check_links = false, bool $check_index = false, int $seconds = 12 ): array {
+function inspection_collect( array $tokens, string $override = '', bool $check_links = false, bool $check_index = false, int $seconds = 12, bool $mobile = false ): array {
 	$report = $page_parameters = $targets = array();
 	$config = (array) get_option( 'llq_output_settings' );
 	$profile = geo_brand_profile( $config );
@@ -355,7 +352,7 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 				'context' => inspection_context( 'unknown', '不可公开采样的内容', $id ), 'requested_ids' => $token );
 			continue;
 		}
-		$fetched = inspection_fetch( (string) $url, $deadline );
+		$fetched = inspection_fetch( (string) $url, $deadline, false, false, '', $mobile ? 'desktop' : '' );
 		$chain = $fetched['chain'];
 		$final = $chain ? end( $chain ) : $url;
 		$standard = ! $manual && same_url( $url, $final );
@@ -398,12 +395,14 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 			}
 			if ( $document instanceof \DOMXPath && $fields ) {
 				$fetched['observed_html'] = true;
+				if ( $mobile ) { $fetched['desktop'] = device_sample( $document, $fields, $final ); }
 				$fetched['link_sample'] = public_link_sample( $document, $final, $context, '已验证' === $fetched['status'], $fields, $fetched['cache_state'] ?? '' );
 				$fetched['schema_checks'] = array_values( array_unique( array_merge( $fetched['schema_checks'], inspection_schema_advice( $fields, $preview, $context ) ) ) );
 				$fetched['schema_help'] = public_schema_help( $fields, $context, $config );
 				$parameters = array();
 				$details = public_content_report( $document, $fields, $final, $context );
 				$fetched['content_checks'] = $details['checks'];
+				$fetched['date_evidence'] = $details['dates'] ?? array();
 				if ( $check_links ) { $targets[count( $report )] = $details['targets']; }
 				$geo_context = geo_context( $content_id ?? 0, $profile, null !== $content_id && is_homepage_id( $content_id ) );
 				$geo = geo_page_report( $fetched['body'], $config, $geo_context, true, $parameters );
@@ -422,6 +421,13 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 		$report[] = $fetched + array( 'id' => $content_id ?? 0, 'time' => time(), 'fields' => $fields, 'errors' => $errors, 'preview' => $preview, 'standard' => $standard,
 			'context' => $context, 'requested_url' => $url, 'requested_ids' => $manual ? '' : $token,
 			'config_signature' => output_settings_signature( $config ) );
+	}
+	if ( $mobile ) {
+		foreach ( $report as &$pair ) {
+			device_review( $pair, $deadline );
+			unset( $pair['desktop'] );
+		}
+		unset( $pair );
 	}
 	geo_compare_pages( $report, $page_parameters );
 	if ( $targets ) { check_public_targets( $report, $targets, $deadline ); }

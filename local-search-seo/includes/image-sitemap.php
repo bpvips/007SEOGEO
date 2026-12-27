@@ -26,7 +26,12 @@ function render_image_map(): void {
 		$entries = $provider->get_url_list( (int) $page, $type );
 	}
 	if ( ! $entries ) {
-		status_header( 404 );
+		if ( $provider->temporary ) {
+			status_header( 503 );
+			header( 'Retry-After: 60' );
+		} else {
+			status_header( 404 );
+		}
 		nocache_headers();
 		exit;
 	}
@@ -49,12 +54,37 @@ function image_map_cache_key( string $type ): string {
 	return 'llq_preview_imgmap_' . md5( $type );
 }
 
+function image_map_schedule( string $type ): void {
+	$args = array( $type );
+	if ( ! wp_next_scheduled( 'local_search_seo_refresh_image_map', $args ) ) {
+		wp_schedule_single_event( time() + 10, 'local_search_seo_refresh_image_map', $args );
+	}
+}
+
+function image_map_background( string $type ): void {
+	if ( ! image_map_enabled() ) { return; }
+	$provider = wp_sitemaps_get_server()->registry->get_provider( 'llqimages' );
+	if ( $provider instanceof Image_Provider ) { $provider->get_max_num_pages( $type ); }
+}
+
+function image_map_dirty( string $type ): void {
+	$key = image_map_cache_key( $type );
+	set_transient( $key . '_dirty', wp_generate_uuid4(), 2 * DAY_IN_SECONDS );
+	if ( image_map_enabled() && ( get_transient( $key . '_ready' ) || get_transient( $key . '_job' ) ) ) { image_map_schedule( $type ); }
+}
+
+function image_map_pending( string $type ): bool {
+	$key = image_map_cache_key( $type );
+	$ready = get_transient( $key . '_ready' );
+	return get_transient( $key . '_job' ) || ( $ready && $ready['dirty'] !== (string) get_transient( $key . '_dirty' ) );
+}
+
 function image_map_invalidate( $post_id, $post ): void {
 	if ( ! image_map_enabled() || ! $post instanceof \WP_Post || 'revision' === $post->post_type ) { return; }
 	if ( 'attachment' === $post->post_type ) {
-		foreach ( managed_post_types() as $type ) { delete_transient( image_map_cache_key( $type ) ); }
-	} else {
-		delete_transient( image_map_cache_key( $post->post_type ) );
+		clear_image_map_cache();
+	} elseif ( in_array( $post->post_type, managed_post_types(), true ) ) {
+		image_map_dirty( $post->post_type );
 	}
 }
 
@@ -65,10 +95,11 @@ function image_map_meta_change( $meta_id, $post_id, $key ): void {
 }
 
 function clear_image_map_cache(): void {
-	foreach ( managed_post_types() as $type ) { delete_transient( image_map_cache_key( $type ) ); }
+	foreach ( managed_post_types() as $type ) { image_map_dirty( $type ); }
 }
 
 function image_map_register_hooks(): void {
+	add_action( 'local_search_seo_refresh_image_map', __NAMESPACE__ . '\image_map_background' );
 	foreach ( array( 'llq_image_map', 'llq_output_settings', 'llq_site_profile', 'llq_map_exclusions' ) as $option ) {
 		add_action( 'update_option_' . $option, __NAMESPACE__ . '\\clear_image_map_cache' );
 	}
@@ -97,6 +128,11 @@ function render_image_map_settings(): void {
 	}
 	echo '<p>仅列出公开页面及可核对的本站媒体库图片。不会创建附件详情页。各页可在「分享与图片」单独排除。</p>';
 	if ( $on && $provider instanceof Image_Provider ) {
+		foreach ( $provider->get_object_subtypes() as $slug => $subtype ) {
+			$job = get_transient( image_map_cache_key( $slug ) . '_job' );
+			if ( ! is_array( $job ) ) { continue; }
+			echo '<p role="status">' . esc_html( sprintf( '%s 图片地图已扫描 %d 条。由 WordPress 定时任务分批继续，也可以重新打开地图索引推进。完成前沿用上一份完整清单，首次生成时请稍后再查。', $slug, $job['offset'] ) ) . '</p>';
+		}
 		$report = (array) get_transient( 'llq_sitemap_' . get_current_user_id() );
 		$sample = (array) ( $report['image_map'] ?? array() );
 		$recent = ( $report['time'] ?? 0 ) > time() - HOUR_IN_SECONDS && ( $report['scope'] ?? array() ) === get_option( 'llq_map_exclusions', array() );

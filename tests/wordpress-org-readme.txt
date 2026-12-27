@@ -54,6 +54,12 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.12.0 =
+* Compare crawler directives, HTTP and HTML canonical links, and pagination in WordPress query blocks.
+* Optionally compare mobile and desktop responses with one extra anonymous same-site request per page. Review possible soft 404s, content gaps and dates.
+* Inspect nested structured data, local identifiers, article details, breadcrumbs and offer quality.
+* Refresh image sitemaps in bounded batches using WordPress scheduled events and check image discovery and sitemap timestamps.
+
 = 1.11.0 =
 * Include observed links from paginated listings in path analysis. Allow administrators to preview and confirm a primary listing before changing pagination metadata.
 * Compare sampled pages and images with image sitemaps. Separate sitemap exclusions from broken links and distinguish intentionally empty alt text on labelled controls.
