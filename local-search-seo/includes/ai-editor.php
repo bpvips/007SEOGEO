@@ -8,7 +8,8 @@ function enqueue_tools(): void {
 	$url = plugin_dir_url( __DIR__ ) . 'assets/';
 	wp_enqueue_style( 'llq-ai-editor', $url . 'ai-editor.css', array(), \LocalSearchSEO\ASSET_VERSION );
 	wp_enqueue_script( 'llq-ai-locate', $url . 'ai-locate.js', array(), \LocalSearchSEO\ASSET_VERSION, true );
-	wp_enqueue_script( 'llq-ai-editor', $url . 'ai-editor.js', array( 'llq-ai-locate' ), \LocalSearchSEO\ASSET_VERSION, true );
+	wp_enqueue_script( 'llq-ai-review', $url . 'ai-review.js', array(), \LocalSearchSEO\ASSET_VERSION, true );
+	wp_enqueue_script( 'llq-ai-editor', $url . 'ai-editor.js', array( 'llq-ai-locate', 'llq-ai-review' ), \LocalSearchSEO\ASSET_VERSION, true );
 }
 
 /** No nested form or named inputs: an ordinary post save must never include the AI excerpt. */
@@ -20,6 +21,10 @@ function render_tools( \WP_Post $post, string $mode ): void {
 	?>
 	<section class="llq-ai-tools" data-llq-ai-tools="<?php echo esc_attr( $mode ); ?>" hidden
 		data-endpoint="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
+		<?php if ( isset( $features['links'] ) && 'editor' === $mode && 'publish' === $post->post_status ) : ?>
+			data-link-endpoint="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"
+			data-link-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_maintenance_link_preview' ) ); ?>"
+		<?php endif; ?>
 		data-post-id="<?php echo (int) $post->ID; ?>"
 		data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_ai_seo_' . $post->ID ) ); ?>"
 		data-intents="<?php echo esc_attr( wp_json_encode( \LocalSearchSEO\topic_intents() ) ); ?>">
@@ -42,6 +47,13 @@ function render_tools( \WP_Post $post, string $mode ): void {
 					<div class="llq-ai-checks" data-ai-checks hidden>
 						<strong>本次还将发送的本站检查项</strong>
 						<ul></ul>
+					</div>
+				<?php endif; ?>
+				<?php if ( isset( $features['links'] ) || isset( $features['overlap'] ) ) : ?>
+					<div class="llq-ai-related" data-ai-related hidden>
+						<strong>选择要对照的页面</strong>
+						<p class="llq-ai-note" data-ai-related-note></p>
+						<div data-ai-pages></div>
 					</div>
 				<?php endif; ?>
 				<label class="llq-ai-part" data-ai-part-row hidden>正文分段<select data-ai-part></select></label>
@@ -73,6 +85,10 @@ function render_tools( \WP_Post $post, string $mode ): void {
 			<p data-ai-status role="status" aria-live="polite" aria-atomic="true"></p>
 			<div data-ai-undo hidden></div>
 			<div data-ai-results tabindex="-1" hidden></div>
+			<details class="llq-ai-log" data-ai-log>
+				<summary>我的优化记录</summary>
+				<div data-ai-log-items></div>
+			</details>
 			<?php if ( $edit ) : ?>
 				<a class="llq-ai-edit" href="<?php echo esc_url( add_query_arg( 'llq_panel', 'seo', $edit ) ); ?>" target="_blank" rel="noopener">编辑原页面 ↗</a>
 			<?php endif; ?>

@@ -70,8 +70,8 @@ function render(): void {
 			</div>
 			<div class="llq-ai-analysis">
 				<fieldset data-ai-preferences disabled aria-describedby="llq-ai-access-note">
-					<legend>单页 AI 功能</legend>
-					<p id="llq-ai-access-note">仅有页面编辑权限的管理员可用。每次分析前，确认要发送的页面摘录和所选功能。</p>
+					<legend>AI 优化功能</legend>
+					<p id="llq-ai-access-note">仅有页面编辑权限的管理员可用。跨页分析需额外勾选候选页面。</p>
 					<div class="llq-ai-switches">
 						<?php foreach ( feature_labels() as $feature => $label ) : ?>
 							<label class="llq-ai-toggle">
@@ -105,8 +105,8 @@ function render(): void {
 			</div>
 			<details class="llq-ai-privacy">
 				<summary>数据发送与密钥保管</summary>
-				<p>读取模型使用 GET /models，测试连接和单页分析使用 POST /chat/completions。请求会向所选服务发送密钥，服务商可见服务器 IP。测试使用固定消息，分析会发送确认过的页面资料、模型 ID、任务指令及生成参数。勾选问题解读时还会发送本页命中的本地规则名称。</p>
-				<p>读取模型和测试连接不占分析次数。每日上限控制分析请求次数，实际费用和用量以服务商账单为准。</p>
+				<p>读取模型使用 GET /models，测试连接和单页分析使用 POST /chat/completions。请求会向所选服务发送密钥，服务商可见服务器 IP。测试使用固定消息，分析会发送确认过的页面资料、模型 ID、任务指令及生成参数。问题解读附带本地检查项。智能内链和主题重叠仅附带勾选候选的序号、名称、目标词、摘要与链接状态。</p>
+				<p>读取模型和测试连接不占分析次数。每日上限控制分析请求次数，费用以服务商账单为准。每位管理员在每页最多保留 8 条加密建议摘要，最长 30 天。</p>
 				<p>本站按站点和接口加密保存密钥。停用保留配置，更改服务商或地址需重新填密钥。更换 WordPress 安全密钥后可能需要重填。删除本地配置不会注销服务商账号或撤销密钥。</p>
 			</details>
 		</form>

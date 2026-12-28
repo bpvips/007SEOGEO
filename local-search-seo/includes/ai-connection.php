@@ -19,6 +19,8 @@ function feature_labels(): array {
 		'diagnosis'   => '内容诊断',
 		'explain'     => '问题解读',
 		'rewrite'     => '正文改写',
+		'links'       => '智能内链',
+		'overlap'     => '主题重叠',
 	);
 }
 

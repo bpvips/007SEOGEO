@@ -631,7 +631,13 @@ function save_editor_panel( $post_id, $post ) {
 		$old = meta_value( $post_id, $key );
 		if ( $old !== trim( $values[$key] ) && editor_output_route( $post_id, $key ) ) { $routed[$key] = $old; }
 	}
+	$markers = filter_var( wp_unslash( $_POST['llq_ai_pick'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS );
+	$prior = array();
+	foreach ( array_intersect_key( (array) $markers, AI\LOG_FIELDS ) as $key => $ref ) {
+		$prior[ $key ] = meta_value( $post_id, $key );
+	}
 	$valid = save_meta_values( $post_id, $values );
+	if ( $prior ) { AI\record_adoption( $post_id, (array) $markers, $prior ); }
 	$changed = array();
 	foreach ( $routed as $key => $old ) {
 		if ( meta_value( $post_id, $key ) !== $old ) { $changed[] = $labels[$key]; }

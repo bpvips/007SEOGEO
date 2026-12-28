@@ -1,6 +1,6 @@
 (() => {
 	'use strict';
-	if (!window.fetch || !window.AbortController) return;
+	if (!window.fetch || !window.AbortController || !window.llqAiReview) return;
 	const element = (name, text, className) => {
 		const node = document.createElement(name);
 		if (className) node.className = className;
@@ -32,7 +32,8 @@
 		const selected = () => choices.filter(node => node.checked).map(node => node.dataset.aiFeature);
 		const undo = new Map(), expected = new Map();
 		let preview, busy = false, lastInput = '', applying = false, initialExcerpt = '';
-		const inputKey = () => JSON.stringify([preview?.part, excerpt.value, selected()]);
+		const review = window.llqAiReview(box, sourceButton);
+		const inputKey = () => JSON.stringify([preview?.part, excerpt.value, selected(), review.refs()]);
 
 		function message(text, error = false) {
 			status.textContent = text;
@@ -41,12 +42,13 @@
 		function controls() {
 			const count = Array.from(excerpt.value).length;
 			const invalid = !excerpt.value.trim() || count > 3200;
+			const validPages = review.selection(selected(), busy);
 			const repeat = lastInput === inputKey();
 			for (const node of choices) node.disabled = busy || (node === explain && !get('no-checks').hidden);
 			part.disabled = busy;
 			excerpt.readOnly = busy;
 			get('refresh').disabled = busy;
-			get('run').disabled = busy || !selected().length || invalid;
+			get('run').disabled = busy || !selected().length || invalid || !validPages;
 			get('run').textContent = repeat ? '优先读取缓存' : '发送并分析';
 			get('force').hidden = !repeat;
 			get('force').disabled = busy || !preview?.remaining;
@@ -56,7 +58,7 @@
 			// This estimate is for the reviewed fields only. Actual usage comes from the provider.
 			if (checks) checks.hidden = !explain.checked;
 			const text = Object.values({...preview.sample, body: excerpt.value}).join('') +
-				(explain?.checked ? JSON.stringify(preview.checks) : '');
+				(explain?.checked ? JSON.stringify(preview.checks) : '') + review.extra();
 			const size = Array.from(text).length;
 			const ascii = (text.match(/[\x00-\x7F]/g) || []).length;
 			const low = Math.ceil(ascii / 4) + size - ascii;
@@ -100,6 +102,7 @@
 				const revert = button('还原' + fieldNames[key], () => {
 					if (!writable(key)) return;
 					syncField(key, value);
+					review.mark(key, false);
 					undo.delete(key);
 					undoRow();
 					message('已还原' + fieldNames[key] + '。');
@@ -114,6 +117,7 @@
 			for (const key of expected.keys()) {
 				if (field(key) !== e.target || e.target.value === expected.get(key)) continue;
 				expected.delete(key);
+				review.mark(key, false);
 				undo.delete(key);
 				const current = output.querySelector('[data-ai-current="' + key + '"]');
 				if (current) current.textContent = '该字段已手动修改，建议仅供参考。';
@@ -125,6 +129,8 @@
 		if (builder) {
 			new MutationObserver(() => {
 				expected.clear();
+				for (const key of undo.keys()) review.mark(key, false);
+				review.history();
 				undo.clear();
 				undoRow();
 				if (!output.hidden) message('SEO 设置已保存，重新读取本站后可再分析。');
@@ -142,6 +148,7 @@
 				!window.confirm('“' + fieldNames[key] + '”已在编辑器中改动。用该建议替换未保存的值？')) return;
 			if (!undo.has(key)) undo.set(key, target.value);
 			syncField(key, value);
+			review.mark(key, true);
 			undoRow();
 			message('已填入' + fieldNames[key] + '，请核对后保存。');
 		}
@@ -293,9 +300,11 @@
 			const label = data.cached ? '已复用缓存 · 本次未调用模型' :
 				Number.isInteger(data.tokens) ? '本次用量 ' + data.tokens + ' tokens' : '服务商未返回用量';
 			output.append(element('h3', '分析建议'), element('p', label, 'llq-ai-note'));
+			review.record(data.ticket);
 			for (const key of keys) {
 				const item = data.results[key];
-				if (key === 'diagnosis') diagnosis(item);
+				if (key === 'links' || key === 'overlap') review.recommendations(key, item, output);
+				else if (key === 'diagnosis') diagnosis(item);
 				else if (key === 'explain') explanations(item);
 				else if (key === 'rewrite') rewrites(item);
 				else if (key === 'intent' && intents[item.type]) suggestions(key, [item.type], item.reason);
@@ -307,6 +316,7 @@
 		}
 		function showPreview(data) {
 			preview = data;
+			review.populate(data.candidates || []);
 			lastInput = '';
 			preview.part = data.part ?? 0;
 			preview.parts = data.parts ?? 1;
@@ -349,8 +359,10 @@
 					'优先复用 30 分钟内的相同结果。无缓存时将发送已核对的字段和摘录，可能计费。是否继续？';
 				const segment = preview.parts > 1 ? ' · 第 ' + (preview.part + 1) + ' 段' : '';
 				const extra = explain?.checked ? '\n附带本站检查项：' + Object.values(preview.checks).join('、') : '';
-				if (!window.confirm(tasks + segment + extra + '\n' + preview.base + '\n' + preview.model + '\n\n' + prompt)) return;
+				const related = review.refs() ? '\n附带所选 ' + review.refs().split(',').length + ' 页的名称、目标词、摘要与链接状态。' : '';
+				if (!window.confirm(tasks + segment + extra + related + '\n' + preview.base + '\n' + preview.model + '\n\n' + prompt)) return;
 				body.set('features', keys.join(','));
+				if (review.refs()) body.set('refs', review.refs());
 				body.set('stamp', preview.stamp);
 				body.set('body', excerpt.value);
 				body.set('confirmed', 'yes');
@@ -385,7 +397,7 @@
 				lastInput = inputKey();
 				preview.remaining = reply.data.remaining;
 				showResults(reply.data, keys);
-				message('分析完成。');
+				message(reply.data.ticket ? '分析完成。' : '分析完成，本次未能记录到历史。');
 			} catch (error) {
 				message(run ? '未收到有效结果。请求可能已计费，请先核对用量。' : '无法读取页面，请刷新后重试。', true);
 			} finally {
@@ -417,7 +429,7 @@
 			box.addEventListener(type, e => {
 				// Do not schedule editor checks for a private AI-only excerpt.
 				e.stopPropagation();
-				if (e.target === excerpt || e.target.matches('[data-ai-feature]')) {
+				if (e.target === excerpt || e.target.matches('[data-ai-feature], [data-ai-candidate]')) {
 					if (lastInput !== inputKey()) output.hidden = true;
 					locationNote.textContent = '';
 					message('');

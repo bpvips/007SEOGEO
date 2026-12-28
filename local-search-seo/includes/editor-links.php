@@ -14,7 +14,7 @@ function editor_link_controls( int $id ): void {
 }
 
 function editor_link_matches(): void {
-	if ( 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_send_json_error( null, 405 ); }
+	if ( 'POST' !== request_http_method() ) { wp_send_json_error( null, 405 ); }
 	$id = isset( $_POST['id'] ) && is_string( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 	check_ajax_referer( 'llq_matches_' . $id, 'nonce' );
 	if ( ! $id || ! bulk_eligible( $id ) || ! in_array( get_post_type( $id ), audit_content_types(), true ) ) { wp_send_json_error( null, 403 ); }

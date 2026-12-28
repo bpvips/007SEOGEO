@@ -14,7 +14,7 @@
 | 内容站或知识库 | 发布前检查标题层级、重复段落和内链，复核作者、日期和出处 | 编辑建议不等于排名规则，常青内容不必定期改日期 |
 | 开发者或代运营团队 | 区分负责方，比较不同页面，按字段恢复修改，提供只读进度摘要 | 个人趋势会过期，不能当作永久团队审计日志 |
 
-## 七个可以自己验证的特点
+## 九个可以自己验证的特点
 
 ### 1. 找得到应该修改的位置
 
@@ -58,6 +58,18 @@
 
 **试一试**　在测试站选一篇长文，开启「正文改写」。切换到一段含有具体条件的说明，确认后分析这一段。在建议旁点击「定位原句」，检查数值、时间、例外和否定词是否保留。无法在编辑器中唯一定位时，先核对摘录中的文字。点击「复制建议」后，文章仍应保持原样。是否修改、如何保存由编辑决定。
 
+### 8. 自己选页面，区分补链接与分主题
+
+例如《第一次露营带什么》和《怎样挑选帐篷》都谈到帐篷。装备清单可以链接到具体选购指南。若另有两篇指南都在回答「第一次买帐篷怎么选」，编辑可以检查是否需要分别讲预算与使用场景。真实排名是否受影响仍需查询和流量数据。
+
+**试一试**　先用编辑器里的「查找可链接页面」做本地检查。需要进一步比较时，开启「智能内链」或「主题重叠」，从最多 6 个候选里只勾选要比较的页面。核对摘要和现有链接状态，再确认发送。候选网址和真实页面 ID 留在本站。模型可指出原句和目标，是否加入链接、调整内容由编辑决定。
+
+### 9. 能分清建议、保存和公开生效
+
+例如本页说明「到期后不自动续费」，改写丢掉了“不”字，或者把另一页的 30 天试用期带进当前标题。事实保护能拦截部分这类变化，其他条件和例外仍需人工核实。
+
+**试一试**　采用一条不同于原值的标题。只点「采用」时仍需保存。保存后打开「我的优化记录」，复检原网址，用保存后取得且距今不超过一小时的有效标准页样本检查公开标题。目标词和读者意图只核对站内字段。每页按管理员分别加密缓存最近最多 8 次成功分析，最长 30 天，缓存可能提前清除。
+
 ## 哪些需求需要配合其他工具
 
 - 想知道搜索平台是否已收录、展示多少次或有哪些搜索词带来点击，需要查看平台提供的数据。
@@ -87,6 +99,9 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 6. **Try just one AI task.** Enable title suggestions only. Open a non-sensitive sample page as an administrator who can edit it. Review the saved page name, search title, description, focus phrase and excerpt before confirming. The task switch controls the requested suggestions. The provider can still receive all of those fields. Try a candidate and restore the previous value before saving.
 7. **Check a revision in context.** Choose one segment of a long article. If you request explanations, review the additional local finding codes and labels before sending. For rewrite suggestions, locate the quote in the editor or the reviewed excerpt. Verify the facts, units and exceptions before copying. Copying leaves the page unchanged.
 
+8. **Limit a cross-page review.** Pick from up to six candidates. Review the selected page names, focus phrases, excerpts and link status before confirming. The provider receives temporary references. Candidate IDs and URLs stay local. Check the anchor in context before linking. Compare the intended audience before changing the pages. Ranking changes require separate search data.
+9. **Follow a saved change.** Check the title against the page name and excerpt. Local rules can flag some unsupported numbers, identifiers or promises. Review negation and conditions yourself. Adopt a different title, save it, then inspect the exact public URL. An eligible sample must be newer than the save and at most one hour old. Encrypted history holds up to eight successful analyses per page and administrator for up to 30 days. Caches can expire earlier.
+
 ### When the same result calls for different actions
 
 | What you see | What to check next |
@@ -96,7 +111,7 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 | A removed URL is absent from the sitemap but still returns 404 | Find the pages linking to it. Removing a sitemap entry leaves existing links intact. |
 | A product has no public price | Keep the inquiry workflow. Add an offer only when the corresponding price and currency are public and accurate. |
 
-Saved-content checks and the GEO Q&A editor work without an AI account. All seven AI tasks start off on a fresh installation. An upgrade from 1.14.0 preserves the existing choices and leaves the two new tasks off. Optional AI analysis sends reviewed inputs to the configured provider after confirmation when a new request is needed. It may incur charges. The default limit is 20 analyses per site per day. Reusing a matching encrypted result within 30 minutes avoids a new call. Read the [user guide](guide.md) and the [AI setup guide in Chinese](ai.zh-CN.md) before enabling it.
+Saved-content checks and the GEO Q&A editor work without an AI account. All nine AI tasks start off on a fresh installation. An upgrade from 1.15.0 preserves existing choices and leaves internal link suggestions and topic overlap off. Optional AI analysis sends reviewed inputs to the configured provider after confirmation when a new request is needed. It may incur charges. The default limit is 20 analyses per site per day. Reusing a matching encrypted result within 30 minutes avoids a new call. Read the [user guide](guide.md) and the [AI setup guide in Chinese](ai.zh-CN.md) before enabling it.
 
 The GitHub distribution separately contacts GitHub for release metadata and installation assets. See [updates](updates.md) for channel details.
 

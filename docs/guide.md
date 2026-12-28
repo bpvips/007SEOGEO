@@ -2,12 +2,13 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.15.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.16.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
 | 优化总览 · Overview | [Install and run your first check](#first-run), test homepage access and select a priority task |
 | SEO 优化 · SEO | [Read an audit](#reading-the-audit), [inspect public HTML](#reviewing-the-public-response), [edit content](#edit-a-page-and-verify-the-outcome), [make bulk edits](#bulk-editing-migration-and-recovery) or [fix old URLs](#old-urls-and-team-access) |
+| AI 页面分析 · AI page analysis | [Compare selected pages](#ai-pages), check claims and [verify saved choices](#ai-history) |
 | GEO 优化 · GEO | [Review facts, citations and questions](#geo-and-published-qa) for one page |
 | 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification), [check paginated listings](#paginated-archives) or [enable selected AI features](#ai-review) |
 
@@ -88,7 +89,7 @@ Reserve a custom canonical for genuinely equivalent content. Use the default on 
 
 ## Internal links, images and structured data
 
-**Links.** Save the source page, then open **内链建议 · 已保存正文**. A phrase such as *equipment checklist* may match an existing guide. Inspect the sentence, anchor and destination before applying a link. The shortlist is bounded. Use the site audit for incoming links and **内链与死链** for navigation, list, directory and body links. A page without body links can still be reachable.
+**Links.** Save the source page, then open **内链建议 · 已保存正文**. A phrase such as *equipment checklist* may match an existing guide. Inspect the sentence, anchor and destination before applying a link. This local shortlist is bounded. For a separate comparison with other pages, see [optional AI link suggestions](#ai-pages). Use the site audit for incoming links and **内链与死链** for navigation, list, directory and body links. A page without body links can still be reachable.
 
 **Images.** Check the image in the post as well as its Media Library entry. A deliberately decorative image can have an empty Alt value. Bulk filling targets supported images with missing attributes and preserves existing empty attributes.
 
@@ -108,7 +109,7 @@ For a first trial, enable just **标题建议** (title suggestions). Opening a p
 
 1. As an administrator, open **凌凌漆 SEO + GEO → 系统设置 → AI 接入** over HTTPS. Turn on **启用 AI 接入**. Keep the default Linglingqi endpoint `https://newapi.bpvips.com/v1` or choose **自定义接口** and enter the HTTPS base URL of a trusted OpenAI-compatible provider. Custom endpoints need public IPv4, port 443 and Chat Completions support. A bare origin gets `/v1`. Include the complete path if the provider uses another prefix.
 2. Enter your API key without the Bearer prefix. Confirm the destination before choosing **读取模型** to retrieve model IDs, or enter an ID manually. The optional **测试连接** sends a fixed test message with generation parameters and may incur charges. A text response confirms connectivity. The model must also support the structured responses required for analysis.
-3. Under **单页 AI 功能**, switch on the individual tasks you need, set the site-wide daily limit and select **保存设置**. On a new installation the main switch and all seven tasks start off. An upgrade from 1.14.0 keeps your existing choices and leaves the two new tasks, **问题解读** and **正文改写**, off. An existing connection without task preferences also starts with no tasks selected. When all tasks are off, the analysis panel stays hidden.
+3. Under **AI 优化功能**, switch on the individual tasks you need, set the site-wide daily limit and select **保存设置**. On a new installation the main switch and all nine tasks start off. An upgrade from 1.15.0 preserves your choices and daily limit. **智能内链** (internal links) and **主题重叠** (topic overlap) start off. An existing connection without task preferences also starts with no tasks selected. When all tasks are off, the analysis panel stays hidden.
 
 | Task | What you can do |
 | --- | --- |
@@ -118,13 +119,15 @@ For a first trial, enable just **标题建议** (title suggestions). Opening a p
 | 内容诊断 | Review up to five findings about the excerpt, each with a quotation and a suggestion |
 | 问题解读 | Understand up to five local checks and see what to verify next |
 | 正文改写 | Compare up to three original passages with suggested rewrites and the reasons for each edit |
+| 智能内链 | Locate up to three proposed anchor phrases and review their intended destinations |
+| 主题重叠 | Review up to three pages that may address the same reader need and consider how to distinguish them |
 
 ### Review the exact input and apply a suggestion
 
 1. Use an account with both site administration and permission to edit the post. Open **AI 页面分析** in a supported native editor or compatible builder SEO panel. A single record under **SEO 优化 → 网站检查 → 查看详情** offers read-only suggestions. Private, password-protected and unsupported content is excluded.
 2. Choose one or more tasks and inspect **本次发送内容**. The source is the **saved page**. Unsaved editor or builder changes are not included automatically. Save and select **重新读取本站** to refresh the sample, or revise just the excerpt for this request. You can supply an excerpt for an empty draft.
 3. For long posts, use **正文分段** to review one segment at a time. Switching segments reads data locally and may replace manual edits to the excerpt. Each analysis sends only the current excerpt of 1–3,200 plain-text characters and requires separate confirmation. If the raw post body exceeds 512 KiB, paste a passage manually.
-4. **Review all fields even for a title-only request.** The provider receives the page name, search title, page description, focus phrase, reviewed excerpt, task instructions, model ID and generation settings. Selecting **问题解读** also includes the codes and names of the local checks listed in the preview. Other tasks omit that list. Requests use your API key and expose the server IP to the provider. The plugin attempts to mask common contact details, URLs and keys. Remove sensitive material yourself or cancel if you cannot remove it. Check the provider's data policy, destination, model and usage estimate before selecting **发送并分析** and confirming.
+4. **Review all fields even for a title-only request.** The provider receives the page name, search title, page description, focus phrase, reviewed excerpt, task instructions, model ID and generation settings. Selecting **问题解读** also includes the codes and names of the local checks listed in the preview. Other tasks omit that list. The two [cross-page tasks](#ai-pages) also require you to select which candidate summaries may be sent. Requests use your API key and expose the server IP to the provider. The plugin attempts to mask common contact details, URLs and keys. Remove sensitive material yourself or cancel if you cannot remove it. Check the provider's data policy, destination, model and usage estimate before selecting **发送并分析** and confirming.
 5. For a title, description, focus phrase or reader intent, **采用** fills the corresponding editor field. Use **还原** before saving to restore its earlier value. If the field has since changed, review the current value first. Save or update the post in WordPress, or choose **保存 SEO 设置** in the builder and save the canvas separately. Recheck the public URL. Existing output ownership still applies.
 
 ### Explain a finding or revise a passage
@@ -137,10 +140,38 @@ Checks cover the saved page, so the issue may lie outside the selected segment o
 
 Use **复制建议** to copy a suggestion, then paste and save it yourself. If the browser blocks clipboard access, copy the selected text manually. For pasted text, use the editor's own undo or revisions. The plugin never replaces or publishes the body automatically. A rewrite requires a unique match in the excerpt. A detected change in numbers or units rejects the response. Verify facts, conditions, negations and exceptions yourself. Passing validation cannot guarantee factual accuracy.
 
+### Check facts before using a suggestion
+
+Suppose the excerpt says “The trial lasts 7 days for business accounts only. It does not renew automatically.” A suggestion promising a free 30-day trial for everyone or automatic renewal would change the offer. For titles and descriptions, the plugin checks the page name and reviewed excerpt. The old SEO fields and focus phrase alone cannot substantiate a claim. For a rewrite, it compares the proposed wording with the quoted sentence.
+
+Local rules look for changes involving common English and Chinese expressions of quantities, units, model numbers, eligibility, negation, promotions and certifications. A detected discrepancy can reject the whole response. That request can still incur a charge. Check whether the selected segment includes the relevant evidence before trying again. The rules can miss changes in meaning and can reject legitimate paraphrases. Verify claims, conditions and exceptions yourself.
+
+<a id="ai-pages"></a>
+
+### Compare selected pages
+
+1. Enable **智能内链** or **主题重叠** under **系统设置 → AI 接入** and save. In **AI 页面分析**, select the task for this request. Selecting both uses the same set of candidates.
+2. The site first finds up to **six** relevant public pages you can edit. Review each page name, focus phrase, summary and whether the saved body already links to it. Pages with existing links remain available for topic comparisons. Search visibility, content size and the available text can limit the shortlist.
+3. Tick the pages you approve. Review the excerpt and confirm the request. The provider receives the selected candidates’ temporary sequence numbers, names, focus phrases, summaries and link status. Actual candidate WordPress IDs and permalinks stay on your site. No candidate records are sent for other tasks. If the source or candidates changed, refresh the preview and review your selection again.
+4. **Internal links** require at least one destination with no detected link in the saved body. For example, if a night walk page mentions an equipment checklist, review the suggested guide and the phrase in context. Use **定位原句** to locate the anchor and **复制网址** to copy the URL. The anchor must occur exactly once in the reviewed excerpt.
+5. **Topic overlap** can help separate a page about scheduling a night walk from a page about preparing equipment. The comparison covers the selected candidates only. It cannot establish competition in search rankings. Analysis does not insert links, merge or delete pages, or set redirects. Either task can return no suggestions.
+
+For a published page in the native editor, save any current edits before using **检查目标并预览内链**. Review the existing link tool’s preview in a new window. Applying it requires separate confirmation. If the page is locked, the destination cannot be verified or the paragraph is unsuitable, edit manually instead. Check the public page afterwards, since template links or scripts can differ from the saved body.
+
+<a id="ai-history"></a>
+
+### Verify what you adopted
+
+Open **AI 页面分析 → 我的优化记录** on the page. A new successful analysis creates an entry. Reusing cached suggestions does not add another entry. The encrypted local history holds up to **eight entries per administrator and page on this site**, for up to **30 days**. It may disappear sooner if storage limits are reached or the cache is cleared. It includes field suggestions, short notes, reported usage and save status. The history does not store the raw body, full model conversation or API key.
+
+- **未记录采用** means no save has been linked to that suggestion. Clicking **采用** only fills the form. Save a changed, matching field value in WordPress or use **保存 SEO 设置** in the builder. Restoring the old value, editing a proposed value or manually pasting text may leave no matching adoption.
+- Focus phrases and intent are checked against the saved fields only. Later changes are shown separately. This record does not undo edits. Check manually pasted copy and links in the original editor or revisions.
+- After saving a title or description, choose **前往公开复检** or inspect the page by ID. Reopen the history. Matching requires a subsequent, verified standard-page sample from the past hour at that exact URL with no redirects. A missing tag, duplicate tags, mismatched text or unverified response calls for reviewing field ownership and cache state. A public match confirms that response only. It does not establish indexing or a ranking improvement.
+
 ### Usage, caching and disabling AI
 
 - The default daily limit is **20 analyses** across the site. Choose 1–500 per site-local calendar day. Selecting multiple tasks in a single analysis uses at most one model call. Model listing and connection tests do not use this allowance. The plugin reserves a slot before dispatch, so failed requests and timeouts can count. The input estimate excludes system instructions. Output is capped at 2,000 tokens. Settings show reported usage and calls with missing usage. Check the provider's bill for actual costs.
-- Encrypted results can be reused for up to 30 minutes for the same user, page, configuration, segment, excerpt and tasks. Switching segments or changes to local findings may lead to a new call. **优先读取缓存** checks for a matching result first. A cache hit uses no allowance. If it expires, confirming can send a new request. **重新分析** explicitly bypasses the cache and may incur another charge. Reload the saved sample if the page or configuration changed.
+- Encrypted results can be reused for up to 30 minutes for the same user, page, configuration, segment, excerpt, selected candidates and tasks. Switching segments, changing the shortlist or a change in local findings can lead to a new call. **优先读取缓存** checks for a matching result first. A cache hit uses no allowance. If it expires, confirming can send a new request. **重新分析** explicitly bypasses the cache and may incur another charge. Reload the saved sample if the page or configuration changed.
 - Turn off individual tasks and save to keep the others. Turning off the main switch and selecting **保存并停用** retains your saved connection and preferences. The key is encrypted locally. Changing provider, endpoint or WordPress security keys may require re-entry. **删除密钥与配置** removes the local connection and resets the choices and limit. To revoke the key, use the provider's console. See the [AI guide in Chinese](ai.zh-CN.md).
 
 ## Sharing and verification

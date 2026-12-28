@@ -81,6 +81,8 @@ def verify():
     for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php", "image-index-probes.php", "schema112-probes.php", "memory121-probes.php", "archive121-probes.php", "cache121-probes.php"):
         subprocess.run(["php", str(ROOT / "tests" / probe)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
+    for probe in ("admin-submit-probes.php", "ai-facts-probes.php", "ai-related-probes.php", "ai-history-probes.php"):
+        subprocess.run(["php", str(ROOT / "tests" / probe)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-model-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-analysis-probes.php")], check=True)

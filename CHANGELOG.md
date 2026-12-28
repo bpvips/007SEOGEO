@@ -4,6 +4,24 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.16.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.16.0) · 2026-12-28
+
+**比较相关页面，跟进保存结果。** 在「系统设置 → AI 接入」按需启用「智能内链」或「主题重叠」。两项默认关闭，升级保留原连接、已选项目和每日分析上限。
+
+- **智能内链与主题重叠**　先在本站查看最多 6 个候选，逐页勾选并确认后再发送。服务商收到所选候选的临时序号、名称、目标词、摘要和已有链接状态，候选网址和真实页面编号留在本站。可定位锚文本、复制网址或核对两页如何分工。不会自动插入内链、合并或删除页面。主题接近不能证明两页在争夺排名。
+- **事实保护**　将搜索标题、描述里的关键说法与本页名称和摘录核对，改写则与原句核对。发现部分数值、型号、否定、适用范围或承诺缺少支持时，拒绝本组建议。仍需人工核实条件、例外和出处。
+- **我的优化记录**　按页面和管理员加密缓存最近最多 8 次成功分析，最长 30 天。标题、描述、目标词和读者意图经「采用」并实际保存为相应新值后才记录。标题、描述可继续与保存后取得、距今不超过 1 小时的公开复检样本对照。
+- **四项修复**　修正后台请求方法判断，恢复编辑器「查找可链接页面」、结构化数据模板预览与保存、站点验证标签复检与保存，以及团队只读摘要权限保存。格式错误的角色列表会被拒绝，仍可经确认清空全部勾选。
+
+**升级后可先检查**　无需启用 AI 即可在普通文章中查找内链、预览模板。需要跨页分析时，先确认候选资料可以外发，调用可能计费。采用新标题并保存后，重新复检原网址，检查实际标题的内容与数量。
+
+[插件 ZIP](https://github.com/bpvips/007SEOGEO/releases/download/v1.16.0/007SEOGEO-1.16.0.zip) · [SHA-256 摘要](https://github.com/bpvips/007SEOGEO/releases/download/v1.16.0/007SEOGEO-1.16.0.zip.sha256) · [AI 操作说明](docs/ai.zh-CN.md) · [升级与回退](docs/updates.md)
+
+**English** · Two opt-in tasks suggest internal links and compare search intent across individually selected pages. Review up to six candidates before confirming. Their actual IDs and URLs stay local. New checks flag unsupported claims in titles, descriptions and sentence rewrites. Private, encrypted history keeps up to eight successful analyses per page and administrator for up to 30 days. A field must change and be saved to count as adopted. Recheck the public title and description separately. This release also fixes submissions for editor link lookup, Schema templates, site verification tags and team access. [User guide](docs/guide.md)
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.15.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.15.0) · 2026-12-28
 
 **从检查结果找到要改的那句话**　「系统设置 → AI 接入」新增「问题解读」和「正文改写」。两项各有开关，升级后均关闭。1.14.0 已保存的连接、原五项选择和全站每日上限继续有效。新安装的站点默认关闭 AI 和全部七项功能。

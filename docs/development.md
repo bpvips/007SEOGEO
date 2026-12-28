@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.15.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.16.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.15.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.16.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.15.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.15.0.zip
+python tests/build-release.py 007SEOGEO-1.16.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.16.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,18 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1160"></a>
+
+## 1.16.0 测试与范围 · Validation and limits
+
+- [表单提交](../tests/admin-submit-probes.php)覆盖请求方式、权限、校验和保存。使用隔离站验证编辑器内链、结构化规则、站点标签和团队权限的提交路径。
+- [事实保护](../tests/ai-facts-probes.php)核对数值、型号、否定及适用条件的典型变化。规则有误报和遗漏，编辑仍需核实原文。它不能验证外部事实。
+- [候选页](../tests/ai-related-probes.php)检查公开性、编辑权限、排除条件、已有内链和临时序号。[优化记录](../tests/ai-history-probes.php)检查用户隔离、保存标记、后续编辑、时效及公开证据。字段由外部插件负责时仍须复检实际输出。
+- PHP 7.4.33 和 8.3.30 下分别执行离线套件，再加载 WordPress 的 sodium_compat 及 HTML 解析器补测。表单 50 项、事实规则 194 项、页面候选 63 项、历史记录 37 项通过。目录包在 Plugin Check 新装和更新两种模式下分别检查 36 项。
+- 本地使用 WordPress 隔离站和受控模型响应验证交互与错误处理。离线测试不评估模型服务可用性、排名或流量。目录版另跑 Plugin Check。GitHub 更新包保留更新器。
+
+Cross-page and history tests use controlled responses. Review source claims manually. No ranking, traffic or live provider result is inferred from these tests.
 
 <a id="checks-1150"></a>
 

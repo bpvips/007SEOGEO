@@ -25,10 +25,15 @@ function render_team_options(): void {
 }
 
 function save_team_options(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_team', '_llq_team_nonce' );
 	$old = (array) get_option( 'llq_report_roles', array() );
-	$roles = array_map( 'sanitize_key', array_filter( (array) filter_var( wp_unslash( $_POST['roles'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS ), 'is_string' ) );
+	$roles = filter_var( wp_unslash( $_POST['roles'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS );
+	// Only a genuinely empty selection may clear all existing viewers.
+	if ( ! is_array( $roles ) || array_filter( $roles, 'is_string' ) !== $roles ) {
+		wp_die( '角色格式无效，请刷新后重新选择。', '', array( 'response' => 409 ) );
+	}
+	$roles = array_map( 'sanitize_key', $roles );
 	if ( array_diff( $roles, array_keys( team_roles() ) ) || ! hash_equals( wp_hash( serialize( $old ) ), maintenance_input( $_POST, 'stamp' ) ) ) {
 		wp_die( '角色无效或配置已变化。', '', array( 'response' => 409 ) );
 	}

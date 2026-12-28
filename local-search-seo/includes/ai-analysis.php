@@ -4,6 +4,7 @@ namespace LocalSearchSEO\AI;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/ai-usage.php';
+require_once __DIR__ . '/ai-history.php';
 require_once __DIR__ . '/ai-explanations.php';
 require_once __DIR__ . '/ai-editor.php';
 
@@ -70,14 +71,17 @@ function analysis_preview( \WP_Post $post, array $config, int $part = 0 ): array
 		$sample[ $field ] = reviewed_text( \LocalSearchSEO\meta_value( $post->ID, $field ), $size, $redacted, $truncated );
 	}
 	$checks = in_array( 'explain', $config['features'], true ) ? local_checks( $post ) : array();
+	$candidates = array_intersect( array( 'links', 'overlap' ), $config['features'] )
+		? related_candidates( $post, $sample ) : array();
 	// Bind the preview to the editor, page, complete saved body, service, model and switches.
-	$binding = array( get_current_user_id(), $post->ID, $post->post_status, $post->post_modified_gmt, hash( 'sha256', $post->post_content ), stamp( $config ), $part, $sample, $checks );
+	$binding = array( get_current_user_id(), $post->ID, $post->post_status, $post->post_modified_gmt, hash( 'sha256', $post->post_content ), stamp( $config ), $part, $sample, $checks, $candidates );
 	$usage = usage_today();
 	return array(
 		'sample'     => $sample,
 		'part'       => $part,
 		'parts'      => $parts,
 		'checks'     => $checks,
+		'candidates' => $candidates,
 		'stamp'      => wp_hash( wp_json_encode( $binding ) ),
 		'base'       => $config['base'],
 		'model'      => $config['model'],
@@ -138,6 +142,24 @@ function analyze( \WP_Post $post, array $input ) {
 		$sample['checks'] = $preview['checks'];
 		$characters += mb_strlen( implode( '', $sample['checks'] ), 'UTF-8' );
 	}
+	if ( array_intersect( array( 'links', 'overlap' ), $features ) ) {
+		// Use only fresh server-side rows. The browser submits positions, never URLs or candidate text.
+		$selected = selected_candidates( $preview['candidates'], $input['refs'] ?? '', in_array( 'links', $features, true ) );
+		if ( is_wp_error( $selected ) ) { return $selected; }
+		$sample['candidates'] = related_payload( $selected );
+		if ( ! valid_related_payload( $sample['candidates'] ) ) {
+			return new \WP_Error( 'candidates', '候选页面内容不适合发送，请取消选择或重新读取。' );
+		}
+		foreach ( $sample['candidates'] as $candidate ) {
+			foreach ( array( 'name', 'focus', 'summary' ) as $field ) {
+				$text = $candidate[ $field ];
+				if ( mask_text( $text ) !== $text || false !== strpos( $text, $secret ) ) {
+					return new \WP_Error( 'candidates', '候选页面可能包含敏感资料，请取消勾选后再试。' );
+				}
+				$characters += mb_strlen( $text, 'UTF-8' );
+			}
+		}
+	}
 	$hash = wp_hash( wp_json_encode( array( \LocalSearchSEO\PLUGIN_VERSION, $preview['stamp'], $features, $sample ) ) );
 	$cache = 'llq_preview_ai_' . $hash;
 	$scope = array( 'provider' => 'analysis-cache', 'base' => $hash );
@@ -180,6 +202,24 @@ function analyze( \WP_Post $post, array $input ) {
 	}
 }
 
+function selected_candidates( array $rows, string $refs, bool $needs_target ) {
+	if ( ! preg_match( '/^[1-6](?:,[1-6]){0,5}$/D', $refs ) ) {
+		return new \WP_Error( 'candidates', '请先勾选本次允许发送的候选页面。' );
+	}
+	$chosen = array();
+	foreach ( explode( ',', $refs ) as $ref ) {
+		$index = (int) $ref - 1;
+		if ( ! isset( $rows[ $index ] ) || isset( $chosen[ $index ] ) ) {
+			return new \WP_Error( 'candidates', '候选页面已变化或重复，请重新读取。' );
+		}
+		$chosen[ $index ] = $rows[ $index ];
+	}
+	if ( $needs_target && ! in_array( false, array_column( $chosen, 'linked' ), true ) ) {
+		return new \WP_Error( 'candidates', '请选择至少一个正文尚未链接的页面。' );
+	}
+	return array_values( $chosen );
+}
+
 function seo_ajax(): void {
 	$id = filter_var( wp_unslash( $_POST['post_id'] ?? '' ), FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
 	if ( ! $id || 'POST' !== \LocalSearchSEO\request_http_method() || ! current_user_can( 'manage_options' )
@@ -191,7 +231,7 @@ function seo_ajax(): void {
 		wp_send_json_error( array( 'message' => '当前页面未开放 AI 分析，请核对权限和开关。' ), 403 );
 	}
 	$input = array();
-	foreach ( array( 'operation', 'stamp', 'body', 'features', 'confirmed', 'force', 'part' ) as $key ) {
+	foreach ( array( 'operation', 'stamp', 'body', 'features', 'confirmed', 'force', 'part', 'refs' ) as $key ) {
 		$pattern = 'body' === $key ? '/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]{0,3200}$/uD' : '/^[a-z0-9,_-]{0,128}$/iD';
 		$field = filter_var( wp_unslash( $_POST[ $key ] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => $pattern ) ) );
 		if ( ! is_string( $field ) ) {
@@ -199,11 +239,16 @@ function seo_ajax(): void {
 		}
 		$input[ $key ] = 'part' === $key && '' === $field ? '0' : $field;
 	}
+	if ( 'history' === $input['operation'] ) { wp_send_json_success( history_summary( $post ) ); }
 	$reply = analyze( $post, $input );
 	if ( is_wp_error( $reply ) ) {
 		$status = array( 'stale' => 409, 'denied' => 403, 'limit' => 429, 'busy' => 409 );
 		$remaining = max( 0, settings()['daily_limit'] - usage_today()['calls'] );
 		wp_send_json_error( array( 'message' => $reply->get_error_message(), 'remaining' => $remaining ), $status[ $reply->get_error_code() ] ?? 400 );
+	}
+	if ( 'run' === $input['operation'] ) {
+		$identity = wp_hash( wp_json_encode( array( $input['stamp'], $input['body'], $input['refs'], $reply['results'] ) ) );
+		$reply['ticket'] = record_analysis( $id, $identity, (int) $input['part'], $reply );
 	}
 	wp_send_json_success( $reply );
 }

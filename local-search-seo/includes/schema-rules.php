@@ -24,7 +24,7 @@ function schema_policy_kind( \WP_Post $post, array $rules ): string {
 }
 
 function schema_policy_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_schema_policy', '_llq_policy_nonce' );
 	$old = schema_policies();
 	$action = maintenance_input( $_POST, 'operation' );

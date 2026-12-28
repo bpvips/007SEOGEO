@@ -132,5 +132,9 @@ function builder_editor_save(): void {
 	}
 	$stored = builder_values( $id );
 	if ( array_replace( $old, $next ) !== $stored ) { wp_send_json_error( '部分字段未确认保存，请刷新后核对。', 409 ); }
+	if ( $next && isset( $_POST['llq_ai_pick'] ) && is_array( $_POST['llq_ai_pick'] ) ) {
+		$markers = filter_var( wp_unslash( $_POST['llq_ai_pick'] ), FILTER_VALIDATE_REGEXP, REQUEST_KEYS );
+		AI\record_adoption( $id, (array) $markers, $old );
+	}
 	wp_send_json_success( array( 'values' => $stored, 'signature' => builder_signature( $id, $stored ) ) );
 }

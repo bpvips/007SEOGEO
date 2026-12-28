@@ -1,8 +1,8 @@
 # 第一次用 007SEOGEO，怎样改好一个页面
 
-[项目首页](../README.md) · [下载 1.15.0](https://github.com/bpvips/007SEOGEO/releases/download/v1.15.0/007SEOGEO-1.15.0.zip) · [功能全览](features.zh-CN.md) · [完整操作手册](guide.zh-CN.md) · [English guide](guide.md)
+[项目首页](../README.md) · [下载 1.16.0](https://github.com/bpvips/007SEOGEO/releases/download/v1.16.0/007SEOGEO-1.16.0.zip) · [功能全览](features.zh-CN.md) · [完整操作手册](guide.zh-CN.md) · [English guide](guide.md)
 
-1.15.0 的单页 AI 功能另见[问题解读与改写对照](ai.zh-CN.md)。下面九步不需要 AI 账号。
+下面九步不需要 AI 账号。若想用模型辅助编辑，可另看 [1.16.0 AI 使用教程](ai.zh-CN.md)，了解如何选择内链目标、区分相似页面的用途以及核对保存后的公开输出。
 
 **只想先试试看？** 做完第 1、2、3 步就可以停下来。你会得到一份首页的公开输出记录和一份站内检查结果，无需切换输出负责方、修改正文或开启 AI 服务。
 
@@ -19,7 +19,7 @@
 ## 1. 选对安装包，准备一个测试页面
 
 1. 使用有插件安装权限的账户，确认 WordPress 6.8+ 和 PHP 7.4+。先备份站点文件和数据库。已有站点建议先在副本操作。
-2. 打开 [GitHub Releases](https://github.com/bpvips/007SEOGEO/releases/tag/v1.15.0)，在 **Assets** 下载 **007SEOGEO-1.15.0.zip**。同名的 `.sha256` 是[校验文件](updates.md)。请勿将 GitHub 自动生成的 Source code 压缩包上传到 WordPress。
+2. 打开 [GitHub Releases](https://github.com/bpvips/007SEOGEO/releases/tag/v1.16.0)，在 **Assets** 下载 **007SEOGEO-1.16.0.zip**。同名的 `.sha256` 是[校验文件](updates.md)。请勿将 GitHub 自动生成的 Source code 压缩包上传到 WordPress。
 3. 在「插件 → 安装插件 → 上传插件」选择 ZIP，安装并启用。已有安装时选择替换。同一个站点只保留一份 `local-search-seo`。若当前使用目录版，先看[更新渠道区别](updates.md)。
 4. 在左栏找到「凌凌漆 SEO + GEO」。进入「优化总览」，首次使用可先检查。已有 SEO 插件时，暂时保留原来的分工。
 5. 准备首页和一个无需密码的已发布页面。用退出登录的浏览器确认访客能打开这个页面，再复制最终网址。
@@ -125,6 +125,16 @@
 ![凌凌漆构造器中的 SEO 侧边面板，画布与 SEO 字段分别保存](images/1.12.2/builder.png)
 
 在支持的构造器编辑页打开 SEO 侧栏。修改搜索字段后点击「保存 SEO 设置」，画布上的改动仍需在构造器里单独保存。兼容范围与版本、文档类型和编辑权限有关。找不到入口时可回原生编辑器。截图展示凌凌漆构造器。
+
+</details>
+
+<details>
+<summary><strong>可选 · 在编辑器里用 AI 辅助核对</strong></summary>
+
+1. 在「系统设置 → AI 接入」连接受信任的服务，选择模型，只启用需要的功能并保存。升级到 1.16.0 不会自动开启「智能内链」或「主题重叠」。
+2. 进入已保存的页面，打开「AI 页面分析」。先检查本次发送的字段与摘录，去掉敏感内容。如要[对照其他页面](ai.zh-CN.md#related)，再逐一勾选候选页。核准服务、模型和用量后再确认发送，调用可能计费。
+3. 对照原文检查型号、数字、承诺和条件。遇到[事实核对提示](ai.zh-CN.md#facts)时，先核实依据。点击「采用」只填写搜索字段，仍需保存。内链另行预览确认，改写建议需回原文手动编辑。
+4. 已发布页面可从[我的优化记录](ai.zh-CN.md#history)前往公开复检。复检后重新展开记录，查看标题和描述是否分别与访客收到的内容一致。
 
 </details>
 

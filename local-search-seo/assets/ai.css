@@ -49,7 +49,7 @@
 .llq-ai .llq-ai-analysis legend { color:var(--llq-ink); font-size:16px; font-weight:600; padding:0; }
 .llq-ai .llq-ai-analysis p { color:var(--llq-muted); margin:6px 0 0; line-height:1.6; }
 .llq-ai .llq-ai-switches {
-	display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px 20px; margin-block:14px 18px;
+	display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 16px; margin-block:14px 18px;
 }
 .llq-ai .llq-ai-switches .llq-ai-toggle {
 	justify-content:space-between; gap:6px; min-height:40px; font-weight:500; font-size:14px;

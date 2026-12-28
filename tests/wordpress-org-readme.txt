@@ -54,13 +54,16 @@ AI access is disabled by default. In Settings > AI 接入 an administrator may o
 
 Only an explicit, confirmed action contacts the selected provider. GET /models sends the API key to list available model IDs. POST /chat/completions sends the key, model ID, fixed message "Reply with OK.", stream=false and max_tokens=16 to check for a text response. A test may incur charges. The service sees the server IP. Saving settings does not contact any model. Keys are encrypted in site options using WordPress security material. Disabling retains the configuration. Deleting it removes the stored key but does not revoke it at the provider.
 
-Seven optional AI analysis features are individually off by default. An administrator who can edit the page may request title, description, focus phrase, search intent, content diagnosis, local issue explanations or sentence rewrites. After confirmation, POST /chat/completions sends the key, model ID, instructions, generation parameters, page name, SEO title, description, focus phrase and up to 3,200 characters of reviewed body text to the chosen service. When issue explanations are selected, up to five local check codes and their labels are also sent. Long text can be reviewed one segment at a time. Rewrites are for comparison or copying only. Remove sensitive information before sending. Fees may apply. Suggestions require manual adoption and saving. The plugin caches encrypted suggestions for 30 minutes per user and page and records daily aggregate usage on this site.
+Nine optional AI analysis features are individually off by default. An administrator who can edit the page may request title, description, focus phrase, search intent, content diagnosis, local issue explanations, sentence rewrites, internal links or possible topic overlap. After confirmation, POST /chat/completions sends the key, model ID, instructions, generation parameters, page name, SEO title, description, focus phrase and up to 3,200 characters of reviewed body text to the chosen service. When issue explanations are selected, up to five local check codes and their labels are also sent. For internal links or overlap, the administrator must first select candidate pages. Only their temporary reference numbers, names, focus phrases, short summaries and existing link status are added. No candidate post ID or permalink is submitted. Long text can be reviewed one segment at a time. Rewrites are for comparison or copying only. Remove sensitive information before sending. Fees may apply. Suggestions require manual adoption and saving. The plugin caches encrypted suggestions for 30 minutes per user and page and records daily aggregate usage on this site. Up to eight encrypted analysis summaries and adoption records per user and page are cached for up to 30 days.
 
 == Credits ==
 
 The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php adapts parts of Slim SEO 4.11.7, copyright (C) 2010-2025 Tran Ngoc Tuan Anh, under GPLv3. [Upstream source](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags). This is an independent derivative work. The full license is in LICENSE.txt.
 
 == Changelog ==
+
+= 1.16.0 =
+* Repair link, schema template, verification tag and team permission submissions. Add opt-in internal links and topic comparison, factual consistency checks and a private review history.
 
 = 1.15.0 =
 * Optional local issue explanations, excerpt selection and side-by-side sentence suggestions. Locate or copy text for manual review.

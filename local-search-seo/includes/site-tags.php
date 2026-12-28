@@ -28,7 +28,7 @@ function site_tag_sample( \DOMXPath $doc ): array {
 }
 
 function site_tag_submit(): void {
-	if ( ! current_user_can( 'manage_options' ) || 'post' !== sanitize_key( wp_unslashrequest_http_method() ) ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
+	if ( ! current_user_can( 'manage_options' ) || 'POST' !== request_http_method() ) { wp_die( '无权限。', '', array( 'response' => 403 ) ); }
 	check_admin_referer( 'llq_site_tags', '_llq_site_nonce' );
 	$old = (array) get_option( 'llq_site_tags', array() );
 	$home = 'page' === get_option( 'show_on_front' ) ? absint( get_option( 'page_on_front' ) ) : 0;

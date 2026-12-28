@@ -486,7 +486,7 @@ function inspection_save_report( array $report ): void {
 	foreach ( $report as $item ) {
 		// 标题读数只关联到该内容的标准地址，分页与手工网址保留在完整报告。
 		if ( ! empty( $item['standard'] ) ) {
-			$compact = array_intersect_key( $item, array_flip( array( 'id', 'time', 'status', 'note', 'chain', 'standard' ) ) );
+			$compact = array_intersect_key( $item, array_flip( array( 'id', 'time', 'status', 'note', 'chain', 'standard', 'input_signature' ) ) );
 			$compact['fields'] = array_intersect_key( $item['fields'], array( 'title' => true, 'description' => true ) );
 			set_transient( 'llq_title_sample_' . get_current_user_id() . '_' . $item['id'], $compact, HOUR_IN_SECONDS );
 		}

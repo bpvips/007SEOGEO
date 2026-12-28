@@ -4,6 +4,8 @@ namespace LocalSearchSEO\AI;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/content-topics.php';
+require_once __DIR__ . '/ai-facts.php';
+require_once __DIR__ . '/ai-related.php';
 
 const SEO_TOKENS = 2000;
 
@@ -26,6 +28,8 @@ function seo_messages( array $features, array $sample ) {
 		'intent'      => 'intent 为对象，type 只能用 learn（了解学习）、compare（比较选择）、act（购买咨询）、find（寻找品牌或地点）之一，reason 用不超过 160 字说明判断依据。',
 		'diagnosis'   => 'diagnosis 为最多 5 个对象的数组。每项仅含 issue（具体内容问题，100 字内）、quote（逐字复制 body 中连续的 1–120 字，不改标点、不加省略号）、suggestion（可执行的编辑建议，220 字内）。关注读者问题、逻辑和信息缺口。没有可靠原文依据时返回空数组。',
 		'explain'     => 'explain 为对象数组，逐一解释 checks 中本站已检出的项目。每个键恰好一次，不新增问题。每项只含 code（原样复制键名）、meaning（用通俗的话解释对读者的影响，100 字内）、action（编辑能做的一步核对，120 字内）。不建议修改索引、规范网址、跳转、脚本、插件或输出分工，不承诺排名或收录。',
+		'links'       => 'links 为 0–3 个对象的数组，按对读者的帮助排序。每项只有 ref（candidates 中 linked=false 的整数编号，不重复）、anchor（逐字取自 body 且只出现一次的 2–80 字锚文本）、reason（一句简短理由）。不得编造地址或文字。无合适锚点时返回空数组。',
+		'overlap'     => 'overlap 为 0–3 个对象的数组。每项只有 ref（candidates 中的整数编号，不重复）、reason（说明与本页搜索意图重叠之处）、action（给编辑一句区分两页内容的建议）。仅列解决同一读者问题的页面，不能推断排名竞争，不建议删除、合并、跳转或更改索引。无重叠返回空数组。',
 		'rewrite'     => 'rewrite 为 0–3 个对象组成的数组，每项只含 quote（逐字复制 body 中只出现一次的连续原句，160 字内）、replacement（忠实改写，200 字内）、reason（解释如何改善可读性，100 字内）。如有重复用词、空泛修饰或绕口长句，至少提供一处可验证的精简版本，直接说明读者可以做什么。原句互不重叠，不含链接、短代码或隐藏标记。保留事实、条件和否定，数值、单位及顺序必须原样保留，不增删。无合适改写时返回空数组。',
 	);
 	if ( ! $features || ordered_features( $features ) !== $features || array_diff( $features, array_keys( $rules ) ) ) {
@@ -61,6 +65,13 @@ function seo_messages( array $features, array $sample ) {
 		$data['checks'] = $sample['checks'];
 	} elseif ( '' === trim( implode( '', $data ) ) ) {
 		return new \WP_Error( 'sample', '没有可供分析的页面资料。' );
+	}
+	if ( array_intersect( array( 'links', 'overlap' ), $features ) ) {
+		if ( ! valid_related_payload( $sample['candidates'] ?? null ) ) {
+			return new \WP_Error( 'candidates', '请重新核对本次选择的关联页面。' );
+		}
+		$data['candidates'] = $sample['candidates'];
+		$instructions[] = 'candidates 仅供跨页比较，不得将候选页的信息移入当前页面的标题、描述或正文。所有理由和操作建议使用 80 字以内的纯文本，不要返回网址或链接代码。';
 	}
 	$content = wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 	if ( false === $content ) { return new \WP_Error( 'sample', '页面资料无法编码，请重新预览。' ); }
@@ -128,7 +139,7 @@ function rewrite_quantities( string $text ): array {
 	return preg_replace( '/\h+/u', '', $matches[0] );
 }
 
-function parse_suggestions( string $text, array $features, string $body, string $key, array $checks = array() ) {
+function parse_suggestions( string $text, array $features, string $body, string $key, array $checks = array(), array $candidates = array() ) {
 	$invalid = new \WP_Error( 'suggestions', '模型结果不符合所选项目的格式要求，未采用任何建议。' );
 	$data    = json_decode( $text, false, 8 );
 	if ( ! $features || ordered_features( $features ) !== $features || ! suggestion_fields( $data, $features ) ) {
@@ -184,6 +195,10 @@ function parse_suggestions( string $text, array $features, string $body, string 
 				$by_code[ $item->code ] = (array) $item;
 			}
 			$result['explain'] = array_values( $by_code );
+		} elseif ( in_array( $feature, array( 'links', 'overlap' ), true ) ) {
+			$related = validate_related( $feature, $value, $candidates, $body, $key );
+			if ( is_wp_error( $related ) ) { return $related; }
+			$result[ $feature ] = $related;
 		} elseif ( 'rewrite' === $feature ) {
 			if ( ! is_array( $value ) || count( $value ) > 3 ) { return $invalid; }
 			$result['rewrite'] = array();
@@ -246,7 +261,8 @@ function suggest( array $config, array $features, array $sample ) {
 		return new \WP_Error( 'incomplete', '模型未完整返回建议，未采用任何内容。', array( 'tokens' => $tokens ) );
 	}
 	$checks = in_array( 'explain', $features, true ) ? $sample['checks'] : array();
-	$results = parse_suggestions( $choice['message']['content'], $features, $sample['body'] ?? '', $key, $checks );
+	$results = parse_suggestions( $choice['message']['content'], $features, $sample['body'] ?? '', $key, $checks, $sample['candidates'] ?? array() );
+	if ( ! is_wp_error( $results ) ) { $results = fact_guard( $results, $sample ); }
 	if ( is_wp_error( $results ) ) {
 		return new \WP_Error( $results->get_error_code(), $results->get_error_message(), array( 'tokens' => $tokens ) );
 	}

@@ -153,6 +153,9 @@
 			const deadline = setTimeout(()=>controller.abort(),15000);
 			try {
 				const body = new URLSearchParams({...next,action:'llq_builder_seo',id,nonce:shell.dataset.ticket,signature:shell.dataset.signature,confirm:'1'});
+				form.querySelectorAll('[data-ai-picked]').forEach(input => {
+					if (changed.includes(input.dataset.aiPicked)) body.set(input.name, input.value);
+				});
 				const response = await fetch(shell.dataset.endpoint,{method:'POST',body,credentials:'same-origin',redirect:'error',signal:controller.signal});
 				const result = await response.json();
 				if (!response.ok || !result.success) {
