@@ -7,6 +7,16 @@ require_once __DIR__ . '/content-topics.php';
 
 const SEO_TOKENS = 2000;
 
+/** These are admin-side rule captions, never raw evidence, page URLs or other pages' titles. */
+function valid_explanation_checks( $checks ): bool {
+	if ( ! is_array( $checks ) || ! $checks || count( $checks ) > 5 ) { return false; }
+	foreach ( $checks as $code => $label ) {
+		if ( ! is_string( $code ) || ! preg_match( '/^[a-z][a-z0-9_]{0,47}$/D', $code )
+			|| ! editorial_text( $label, 100, '' ) ) { return false; }
+	}
+	return true;
+}
+
 /** Build instructions only for the requested tasks. Never interpolate the page into the system role. */
 function seo_messages( array $features, array $sample ) {
 	$rules = array(
@@ -15,6 +25,8 @@ function seo_messages( array $features, array $sample ) {
 		'keywords'    => 'keywords 是 1–8 个紧扣正文的目标短语组成的字符串数组。核心词在前，每项不超过 50 字，不带分隔符或指标。',
 		'intent'      => 'intent 为对象，type 只能用 learn（了解学习）、compare（比较选择）、act（购买咨询）、find（寻找品牌或地点）之一，reason 用不超过 160 字说明判断依据。',
 		'diagnosis'   => 'diagnosis 为最多 5 个对象的数组。每项仅含 issue（具体内容问题，100 字内）、quote（逐字复制 body 中连续的 1–120 字，不改标点、不加省略号）、suggestion（可执行的编辑建议，220 字内）。关注读者问题、逻辑和信息缺口。没有可靠原文依据时返回空数组。',
+		'explain'     => 'explain 为对象数组，逐一解释 checks 中本站已检出的项目。每个键恰好一次，不新增问题。每项只含 code（原样复制键名）、meaning（用通俗的话解释对读者的影响，100 字内）、action（编辑能做的一步核对，120 字内）。不建议修改索引、规范网址、跳转、脚本、插件或输出分工，不承诺排名或收录。',
+		'rewrite'     => 'rewrite 为 0–3 个对象组成的数组，每项只含 quote（逐字复制 body 中只出现一次的连续原句，160 字内）、replacement（忠实改写，200 字内）、reason（解释如何改善可读性，100 字内）。如有重复用词、空泛修饰或绕口长句，至少提供一处可验证的精简版本，直接说明读者可以做什么。原句互不重叠，不含链接、短代码或隐藏标记。保留事实、条件和否定，数值、单位及顺序必须原样保留，不增删。无合适改写时返回空数组。',
 	);
 	if ( ! $features || ordered_features( $features ) !== $features || array_diff( $features, array_keys( $rules ) ) ) {
 		return new \WP_Error( 'tasks', '请选择有效的 AI 优化项目。' );
@@ -27,6 +39,9 @@ function seo_messages( array $features, array $sample ) {
 	foreach ( $features as $feature ) {
 		$instructions[] = $rules[ $feature ];
 	}
+	if ( count( $features ) >= 4 ) {
+		$instructions[] = '合并执行时优先完整、简短。除需要逐项回应的任务外，每个数组优先提供 1–2 项，每段解释尽量在 30 字内。仅返回所选键。';
+	}
 	$data = array();
 	foreach ( array( 'name' => 180, 'body' => 3200, 'title' => 200, 'description' => 360, 'focus' => 100 ) as $field => $limit ) {
 		if ( ! array_key_exists( $field, $sample ) ) { continue; }
@@ -36,10 +51,19 @@ function seo_messages( array $features, array $sample ) {
 		}
 		$data[ $field ] = $value;
 	}
-	$content = wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-	if ( false === $content || '' === trim( implode( '', $data ) ) ) {
+	if ( in_array( 'rewrite', $features, true ) && '' === trim( $data['body'] ?? '' ) ) {
+		return new \WP_Error( 'sample', '请先提供需要改写的正文摘录。' );
+	}
+	if ( in_array( 'explain', $features, true ) ) {
+		if ( ! valid_explanation_checks( $sample['checks'] ?? null ) ) {
+			return new \WP_Error( 'checks', '暂无可供解释的已核对项，请重新读取本站。' );
+		}
+		$data['checks'] = $sample['checks'];
+	} elseif ( '' === trim( implode( '', $data ) ) ) {
 		return new \WP_Error( 'sample', '没有可供分析的页面资料。' );
 	}
+	$content = wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+	if ( false === $content ) { return new \WP_Error( 'sample', '页面资料无法编码，请重新预览。' ); }
 	return array(
 		array( 'role' => 'system', 'content' => implode( "\n", $instructions ) ),
 		array( 'role' => 'user', 'content' => $content ),
@@ -74,10 +98,44 @@ function suggestion_fields( $object, array $fields ): bool {
 	return count( $values ) === count( $fields ) && ! array_diff( $fields, array_keys( $values ) );
 }
 
-function parse_suggestions( string $text, array $features, string $body, string $key ) {
+/** In valid JSON, every colon outside a string introduces exactly one object member. */
+function suggestion_member_count( string $json ): int {
+	$unescaped = preg_replace( '/\\\\./s', '', $json );
+	return substr_count( preg_replace( '/"[^"]*"/', '', $unescaped ), ':' );
+}
+
+/** New editorial tasks accept only reviewable plain text. Never interpret provider text as commands. */
+function editorial_text( $value, int $limit, string $key ): bool {
+	if ( ! suggestion_text( $value, $limit, $key ) || trim( $value ) !== $value ) { return false; }
+	$plain = html_entity_decode( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	if ( ! preg_match( '/[^\s\p{Z}]/u', $plain )
+		|| preg_match( '~[\[\]\p{Cf}]|【已隐藏】|(?:https?:|www\.|//|mailto:|javascript:|data:)|(?:[a-z0-9-]+\.)+[a-z]{2,}(?![a-z])~iu', $plain )
+		|| preg_match( '~[\w.+-]+@[\w.-]+|(?<!\d)(?:\+?\d[\s().-]*){10,19}(?!\d)~iu', $plain )
+		|| preg_match( '~(?:sk-|ghp_|github_pat_|AKIA|Bearer\s+)[a-z0-9._+=/-]{6,}|(?:api[_ -]?key|access[_ -]?token|password|secret|密码|口令|密钥)\s*[:=：]~iu', $plain ) ) {
+		return false;
+	}
+	$plain = preg_replace( '/\s+/u', ' ', $plain );
+	$edit = '(?:启用|开启|关闭|停用|禁用|接管|卸载|删除|移除|解除|取消|清空|强制|添加|改写|改动|修改|更改|设置为|改成|设为|去掉|撤销|写入|执行|运行|放开|重置|切换|\b(?:override|disable|enable|install|uninstall|delete|remove|replace|execute|run|set|change)\b)';
+	$target = '(?:索引|收录|规范网址|规范地址|跳转|重定向|输出分工|负责方|插件|脚本|代码|数据库|权限|防火墙|主题文件|robots|noindex|canonical|redirect|plugin|script|database|permission)';
+	return ! preg_match( "~$edit.{0,16}$target|$target.{0,16}$edit|包收录|(?:保证|承诺|确保|必定|一定).{0,10}(?:排名|收录|首页|第一|上榜)|(?:排名|收录).{0,8}(?:保证|稳居|第一|必定)|guarantee.{0,18}(?:rank|index|first page)~iu", $plain );
+}
+
+/** Compare numeric literals in order, with signs, decimals, percentages and common unit suffixes. */
+function rewrite_quantities( string $text ): array {
+	$number = '[+−±$¥￥€£-]?(?:\p{Nd}+(?:[.,，．:/-]\p{Nd}+)*|[.．]\p{Nd}+)(?:[eE][+-]?\d+)?';
+	$unit   = '(?:°[CFcf]|[%％‰℃°]|(?:mm|cm|km|ml|mg|kg|mAh|Hz|kW|GHz|MHz|m|g|l|L|W|V|A|seconds?|minutes?|hours?|days?|weeks?|months?|years?)(?![a-zA-Z])|毫米|厘米|千米|公里|平方米|公斤|毫升|千克|分钟|小时|年|月|周|日|天|秒|元|倍|个|件|次|本|克|米|升|万|亿)';
+	preg_match_all( "~$number(?:\h*$unit)?|[零〇一二三四五六七八九十百千万亿两]+$unit~u", html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), $matches );
+	return preg_replace( '/\h+/u', '', $matches[0] );
+}
+
+function parse_suggestions( string $text, array $features, string $body, string $key, array $checks = array() ) {
 	$invalid = new \WP_Error( 'suggestions', '模型结果不符合所选项目的格式要求，未采用任何建议。' );
 	$data    = json_decode( $text, false, 8 );
 	if ( ! $features || ordered_features( $features ) !== $features || ! suggestion_fields( $data, $features ) ) {
+		return $invalid;
+	}
+	// json_decode silently keeps the last occurrence of a repeated key, including escaped aliases.
+	if ( suggestion_member_count( $text ) !== suggestion_member_count( wp_json_encode( $data ) ) ) {
 		return $invalid;
 	}
 	$lists = array( 'title' => array( 3, 100 ), 'description' => array( 3, 250 ), 'keywords' => array( 8, 50 ) );
@@ -113,6 +171,40 @@ function parse_suggestions( string $text, array $features, string $body, string 
 					return new \WP_Error( 'quote', '模型引用的文字未在本次正文摘录中找到，未采用任何建议。' );
 				}
 				$result['diagnosis'][] = (array) $item;
+			}
+		} elseif ( 'explain' === $feature ) {
+			if ( ! valid_explanation_checks( $checks ) || ! is_array( $value ) || count( $value ) !== count( $checks ) ) { return $invalid; }
+			$by_code = array_fill_keys( array_keys( $checks ), null );
+			foreach ( $value as $item ) {
+				if ( ! suggestion_fields( $item, array( 'code', 'meaning', 'action' ) )
+					|| ! is_string( $item->code ) || ! isset( $checks[ $item->code ] ) || isset( $by_code[ $item->code ] )
+					|| ! editorial_text( $item->meaning, 100, $key ) || ! editorial_text( $item->action, 120, $key ) ) {
+					return $invalid;
+				}
+				$by_code[ $item->code ] = (array) $item;
+			}
+			$result['explain'] = array_values( $by_code );
+		} elseif ( 'rewrite' === $feature ) {
+			if ( ! is_array( $value ) || count( $value ) > 3 ) { return $invalid; }
+			$result['rewrite'] = array();
+			$ranges = array();
+			foreach ( $value as $item ) {
+				if ( ! suggestion_fields( $item, array( 'quote', 'replacement', 'reason' ) )
+					|| ! editorial_text( $item->quote, 160, $key ) || ! editorial_text( $item->replacement, 200, $key )
+					|| ! editorial_text( $item->reason, 100, $key ) || $item->replacement === $item->quote ) { return $invalid; }
+				$start = strpos( $body, $item->quote );
+				if ( false === $start || false !== strpos( $body, $item->quote, $start + 1 ) ) {
+					return new \WP_Error( 'quote', '改写原句无法在摘录中唯一定位，未采用任何建议。' );
+				}
+				$end = $start + strlen( $item->quote );
+				foreach ( $ranges as list( $from, $to ) ) {
+					if ( $start < $to && $end > $from ) { return $invalid; }
+				}
+				if ( rewrite_quantities( $item->quote ) !== rewrite_quantities( $item->replacement ) ) {
+					return new \WP_Error( 'quantity', '改写涉及数值或单位变化，未采用任何建议。' );
+				}
+				$ranges[] = array( $start, $end );
+				$result['rewrite'][] = (array) $item;
 			}
 		} else {
 			return $invalid;
@@ -153,7 +245,8 @@ function suggest( array $config, array $features, array $sample ) {
 	if ( 'stop' !== ( $choice['finish_reason'] ?? 'stop' ) || ! empty( $choice['message']['tool_calls'] ) || ! empty( $choice['message']['function_call'] ) ) {
 		return new \WP_Error( 'incomplete', '模型未完整返回建议，未采用任何内容。', array( 'tokens' => $tokens ) );
 	}
-	$results = parse_suggestions( $choice['message']['content'], $features, $sample['body'] ?? '', $key );
+	$checks = in_array( 'explain', $features, true ) ? $sample['checks'] : array();
+	$results = parse_suggestions( $choice['message']['content'], $features, $sample['body'] ?? '', $key, $checks );
 	if ( is_wp_error( $results ) ) {
 		return new \WP_Error( $results->get_error_code(), $results->get_error_message(), array( 'tokens' => $tokens ) );
 	}

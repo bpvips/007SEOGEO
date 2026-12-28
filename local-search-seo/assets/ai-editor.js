@@ -26,11 +26,13 @@
 		const get = key => box.querySelector('[data-ai-' + key + ']');
 		const open = get('open'), sheet = box.querySelector('.llq-ai-sheet');
 		const choices = Array.from(box.querySelectorAll('[data-ai-feature]'));
+		const explain = choices.find(node => node.dataset.aiFeature === 'explain');
+		const part = get('part'), checks = get('checks'), locationNote = get('location');
 		const excerpt = get('excerpt'), output = get('results'), status = get('status');
 		const selected = () => choices.filter(node => node.checked).map(node => node.dataset.aiFeature);
 		const undo = new Map(), expected = new Map();
-		let preview, busy = false, lastInput = '', applying = false;
-		const inputKey = () => JSON.stringify([excerpt.value, selected()]);
+		let preview, busy = false, lastInput = '', applying = false, initialExcerpt = '';
+		const inputKey = () => JSON.stringify([preview?.part, excerpt.value, selected()]);
 
 		function message(text, error = false) {
 			status.textContent = text;
@@ -40,7 +42,8 @@
 			const count = Array.from(excerpt.value).length;
 			const invalid = !excerpt.value.trim() || count > 3200;
 			const repeat = lastInput === inputKey();
-			for (const node of choices) node.disabled = busy;
+			for (const node of choices) node.disabled = busy || (node === explain && !get('no-checks').hidden);
+			part.disabled = busy;
 			excerpt.readOnly = busy;
 			get('refresh').disabled = busy;
 			get('run').disabled = busy || !selected().length || invalid;
@@ -51,7 +54,9 @@
 			excerpt.setAttribute('aria-invalid', String(invalid));
 			if (!preview) return;
 			// This estimate is for the reviewed fields only. Actual usage comes from the provider.
-			const text = Object.values({...preview.sample, body: excerpt.value}).join('');
+			if (checks) checks.hidden = !explain.checked;
+			const text = Object.values({...preview.sample, body: excerpt.value}).join('') +
+				(explain?.checked ? JSON.stringify(preview.checks) : '');
 			const size = Array.from(text).length;
 			const ascii = (text.match(/[\x00-\x7F]/g) || []).length;
 			const low = Math.ceil(ascii / 4) + size - ascii;
@@ -166,15 +171,121 @@
 			}
 			output.append(group);
 		}
+		function selectExcerpt(start, end) {
+			get('inputs').open = true;
+			excerpt.focus({preventScroll: true});
+			excerpt.setSelectionRange(start, end);
+			// Selection ranges alone don't scroll a long, wrapped textarea in Chromium.
+			if (excerpt.scrollHeight > excerpt.clientHeight) {
+				const probe = excerpt.cloneNode(false);
+				probe.removeAttribute('id');
+				probe.tabIndex = -1;
+				probe.style.cssText = 'position:absolute;visibility:hidden;overflow:hidden;box-sizing:border-box;border:0;height:1px;min-height:0';
+				probe.style.width = excerpt.clientWidth + 'px';
+				probe.value = excerpt.value.slice(0, start + Math.ceil((end - start) / 2));
+				excerpt.after(probe);
+				excerpt.scrollTop = probe.scrollHeight - excerpt.clientHeight / 2;
+				probe.remove();
+			}
+			excerpt.scrollIntoView({block: 'center'});
+		}
+
+		function sourceButton(quote, number) {
+			const locate = button('定位原句', () => {
+				const start = excerpt.value.indexOf(quote);
+				const repeated = start !== excerpt.value.lastIndexOf(quote);
+				if (start < 0 || lastInput !== inputKey()) return message('摘录已变更，请重新核对。', true);
+				locationNote.textContent = '';
+				if (mode !== 'audit' && !repeated && sameDocument()) {
+					// A builder may switch documents or detach its frame while this panel is open.
+					try {
+						if (window.llqAiLocate?.(quote, mode, postId) === true) {
+							message('已在当前编辑器中定位原句。');
+							return;
+						}
+					} catch (error) { /* Keep the reviewed excerpt available. */ }
+				}
+				locationNote.textContent = repeated ? '摘录中有多处相同文字，已选中第一处。请核对上下文。' :
+					mode === 'audit' ? '已在本次摘录中选中原句。' : '未能在编辑器中唯一定位，已选中本次摘录中的原句。';
+				selectExcerpt(start, start + quote.length);
+			});
+			locate.dataset.aiLocate = '';
+			locate.setAttribute('aria-label', '定位第 ' + number + ' 条原句 · ' + quote);
+			return locate;
+		}
+
+		function copyButton(replacement, notice, number) {
+			const copy = button('复制建议', async () => {
+				try {
+					await navigator.clipboard.writeText(replacement.textContent);
+					notice.textContent = '已复制，正文未改动。';
+				} catch (error) {
+					if (!replacement.isConnected || output.hidden) return;
+					const selection = window.getSelection();
+					if (selection) {
+						replacement.focus();
+						selection.selectAllChildren(replacement);
+					}
+					notice.textContent = '浏览器限制了剪贴板，请手动复制建议。';
+				}
+			});
+			copy.dataset.aiCopy = '';
+			copy.setAttribute('aria-label', '复制第 ' + number + ' 条改写建议');
+			return copy;
+		}
+
+		function explanations(rows) {
+			const group = element('div', '', 'llq-ai-group');
+			group.append(element('h4', '问题解读'));
+			for (const row of rows) {
+				const label = preview.checks[row.code];
+				if (typeof label !== 'string') continue;
+				const item = element('div', '', 'llq-ai-finding');
+				item.dataset.aiExplain = row.code;
+				const details = element('dl', '', 'llq-ai-values');
+				details.append(element('dt', 'AI 解读'), element('dd', row.meaning),
+					element('dt', '下一步'), element('dd', row.action));
+				item.append(element('span', '本站检查', 'llq-ai-source'), element('strong', label), details);
+				group.append(item);
+			}
+			output.append(group);
+		}
+
+		function rewrites(rows) {
+			const group = element('div', '', 'llq-ai-group');
+			group.append(element('h4', '正文改写'));
+			group.append(element('p', rows.length ? '核对后可复制到原编辑器。不会自动替换正文。' :
+				'本次摘录没有可对照的改写建议。', 'llq-ai-note'));
+			rows.forEach((row, i) => {
+				const item = element('div', '', 'llq-ai-finding');
+				item.dataset.aiRewrite = '';
+				const compare = element('div', '', 'llq-ai-compare');
+				const original = element('div', ''), proposed = element('div', '');
+				const replacement = element('p', row.replacement);
+				replacement.tabIndex = -1;
+				original.append(element('strong', '原句'), element('p', row.quote));
+				proposed.append(element('strong', '建议改写'), replacement);
+				compare.append(original, proposed);
+				const actions = element('div', '', 'llq-ai-actions-row');
+				const notice = element('span', '', 'llq-ai-note');
+				notice.setAttribute('role', 'status');
+				actions.append(sourceButton(row.quote, i + 1), copyButton(replacement, notice, i + 1), notice);
+				item.append(compare, element('p', row.reason), actions);
+				group.append(item);
+			});
+			output.append(group);
+		}
+
 		function diagnosis(rows) {
 			const group = element('div', '', 'llq-ai-group');
 			group.append(element('h4', '内容诊断'));
 			if (!rows.length) group.append(element('p', '本次未返回有原文依据的问题。'));
-			for (const row of rows) {
+			rows.forEach((row, i) => {
 				const issue = element('div', '', 'llq-ai-finding');
-				issue.append(element('strong', row.issue), element('blockquote', row.quote), element('p', row.suggestion));
+				issue.append(element('strong', row.issue), element('blockquote', row.quote),
+					element('p', row.suggestion), sourceButton(row.quote, i + 1));
 				group.append(issue);
-			}
+			});
 			output.append(group);
 		}
 		function showResults(data, keys) {
@@ -185,6 +296,8 @@
 			for (const key of keys) {
 				const item = data.results[key];
 				if (key === 'diagnosis') diagnosis(item);
+				else if (key === 'explain') explanations(item);
+				else if (key === 'rewrite') rewrites(item);
 				else if (key === 'intent' && intents[item.type]) suggestions(key, [item.type], item.reason);
 				else if (Array.isArray(item)) suggestions(key, item);
 			}
@@ -195,28 +308,48 @@
 		function showPreview(data) {
 			preview = data;
 			lastInput = '';
+			preview.part = data.part ?? 0;
+			preview.parts = data.parts ?? 1;
+			part.replaceChildren();
+			for (let n = 0; n < preview.parts; n++) part.add(new Option('第 ' + (n + 1) + ' 段 / 共 ' + preview.parts + ' 段', String(n)));
+			part.value = String(preview.part);
+			get('part-row').hidden = preview.parts < 2;
+			if (explain) {
+				const labels = Object.values(data.checks || {});
+				checks.querySelector('ul').replaceChildren(...labels.map(label => element('li', label)));
+				get('no-checks').hidden = labels.length > 0;
+				if (!labels.length && explain.checked) {
+					explain.checked = false;
+					const fallback = choices.find(node => node !== explain);
+					if (fallback && !selected().length) fallback.checked = true;
+				}
+			}
 			for (const node of box.querySelectorAll('[data-ai-value]')) node.textContent = data.sample[node.dataset.aiValue] || '—';
 			excerpt.value = data.sample.body;
+			initialExcerpt = excerpt.value;
+			locationNote.textContent = '';
 			get('model').textContent = data.model;
 			get('base').textContent = data.base;
-			get('note').textContent = (data.truncated ? '正文已截取。' : '') + (data.redacted ? '已遮盖部分信息。' : '') +
-				'仅改本次摘录，不改原文。请移除个人信息和密钥。';
+			get('note').textContent = (data.parts > 1 ? '正文只发送当前段。' : data.truncated ? '内容已截取。' : '') + (data.redacted ? '已遮盖部分信息。' : '') +
+				'编辑摘录不改原文。请移除个人信息和密钥。';
 			get('review').hidden = false;
 			get('inputs').open = true;
 			output.hidden = true;
 			message('');
 		}
-		async function request(run, force = false) {
+		async function request(run, force = false, nextPart = preview?.part ?? 0) {
 			if (busy) return;
 			if (!sameDocument()) return message('当前编辑的页面已切换，请刷新后再分析。', true);
 			const keys = selected();
-			const body = new URLSearchParams({action:'llq_ai_seo', nonce, post_id:postId, operation:run ? 'run' : 'preview'});
+			const body = new URLSearchParams({action:'llq_ai_seo', nonce, post_id:postId, operation:run ? 'run' : 'preview', part:String(nextPart)});
 			if (run) {
 				if (!preview || get('run').disabled) return;
 				const tasks = choices.filter(node => node.checked).map(node => node.closest('label').textContent.trim()).join('、');
 				const prompt = force ? '跳过缓存并再次调用模型？本次可能额外计费。' :
 					'优先复用 30 分钟内的相同结果。无缓存时将发送已核对的字段和摘录，可能计费。是否继续？';
-				if (!window.confirm(tasks + '\n' + preview.base + '\n' + preview.model + '\n\n' + prompt)) return;
+				const segment = preview.parts > 1 ? ' · 第 ' + (preview.part + 1) + ' 段' : '';
+				const extra = explain?.checked ? '\n附带本站检查项：' + Object.values(preview.checks).join('、') : '';
+				if (!window.confirm(tasks + segment + extra + '\n' + preview.base + '\n' + preview.model + '\n\n' + prompt)) return;
 				body.set('features', keys.join(','));
 				body.set('stamp', preview.stamp);
 				body.set('body', excerpt.value);
@@ -225,7 +358,9 @@
 				for (const key of keys) {
 					if (field(key)) expected.set(key, field(key).value);
 				}
-			} else if (preview && excerpt.value !== preview.sample.body && !window.confirm('重新读取将替换本次摘录，是否继续？')) return;
+			} else if (preview && excerpt.value !== initialExcerpt && !window.confirm('重新读取将替换手动修改的摘录，是否继续？')) return;
+			const previousResults = !output.hidden;
+			let refreshed = false;
 			busy = true;
 			controls();
 			output.hidden = true;
@@ -242,7 +377,11 @@
 					message(typeof reply.data?.message === 'string' ? reply.data.message : '无法完成请求，请刷新后重试。', true);
 					return;
 				}
-				if (!run) return showPreview(reply.data);
+				if (!run) {
+					showPreview(reply.data);
+					refreshed = true;
+					return;
+				}
 				lastInput = inputKey();
 				preview.remaining = reply.data.remaining;
 				showResults(reply.data, keys);
@@ -251,6 +390,7 @@
 				message(run ? '未收到有效结果。请求可能已计费，请先核对用量。' : '无法读取页面，请刷新后重试。', true);
 			} finally {
 				clearTimeout(timeout);
+				if (!run && !refreshed) output.hidden = !previousResults;
 				busy = false;
 				box.removeAttribute('aria-busy');
 				controls();
@@ -265,6 +405,12 @@
 		}
 		open.addEventListener('click', () => toggle(sheet.hidden));
 		get('refresh').addEventListener('click', () => request(false));
+		part.addEventListener('change', async () => {
+			const next = Number(part.value);
+			if (!preview || next === preview.part) return;
+			await request(false, false, next);
+			part.value = String(preview.part);
+		});
 		get('run').addEventListener('click', () => request(true));
 		get('force').addEventListener('click', () => request(true, true));
 		for (const type of ['input', 'change']) {
@@ -273,6 +419,7 @@
 				e.stopPropagation();
 				if (e.target === excerpt || e.target.matches('[data-ai-feature]')) {
 					if (lastInput !== inputKey()) output.hidden = true;
+					locationNote.textContent = '';
 					message('');
 					controls();
 				}
@@ -286,7 +433,7 @@
 				open.focus();
 			} else if (e.key === 'Enter') {
 				e.stopPropagation();
-				if (!e.target.closest('button, textarea, a, summary')) e.preventDefault();
+				if (!e.target.closest('button, textarea, select, a, summary')) e.preventDefault();
 			}
 		});
 		box.hidden = false;

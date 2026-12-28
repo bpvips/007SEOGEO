@@ -4,6 +4,23 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.15.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.15.0) · 2026-12-28
+
+**从检查结果找到要改的那句话**　「系统设置 → AI 接入」新增「问题解读」和「正文改写」。两项各有开关，升级后均关闭。1.14.0 已保存的连接、原五项选择和全站每日上限继续有效。新安装的站点默认关闭 AI 和全部七项功能。
+
+- **问题解读**　从已保存页面的本站检查结果中选取最多五项。勾选后，除本次预览的页面字段和摘录，还会发送这些检查项的代号与短标签。结果按原检查项展示含义与下一步操作。没有符合条件的问题时不提供解读。
+- **正文分段**　长文可切换摘录，每次只发送选中的一段，正文最多 3,200 字符。切换段落只读取本站内容。确认分析其他段落时，若没有可复用的缓存，会另计分析次数。
+- **定位与对照**　内容诊断和正文改写提供「定位原句」。无法在编辑器唯一定位时，回到本次摘录核对。改写建议展示原句、改写和理由。点击「复制建议」仅复制文本，需自行核对事实、单位和限制条件，再到原编辑器修改并保存。
+
+**验证示例**　从一篇有标题跳级的已保存文章开始。只勾选「问题解读」，核对预览里列出的本站检查项。再选一段长文试用「正文改写」，复制一条建议后检查原文仍保持原样。服务商可能计费。
+
+[插件 ZIP](https://github.com/bpvips/007SEOGEO/releases/download/v1.15.0/007SEOGEO-1.15.0.zip) · [SHA-256 摘要](https://github.com/bpvips/007SEOGEO/releases/download/v1.15.0/007SEOGEO-1.15.0.zip.sha256) · [AI 使用指南](docs/ai.zh-CN.md) · [升级与回退](docs/updates.md)
+
+**English** · Two new opt-in tasks explain existing checks and suggest sentence revisions. Upgrades preserve existing choices. Both additions start off. Enabling explanations for a request includes up to five local finding codes and labels alongside the reviewed page fields and excerpt. Choose one segment of a long article at a time. Locate a quoted sentence in the editor or review it in the excerpt. Copying a suggestion leaves the original text untouched. Check facts, conditions and units before editing and saving. [User guide](docs/guide.md)
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.14.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.14.0) · 2026-12-28
 
 **可选的单页 AI 分析**　已有站点可以直接从 1.12.2 升级。原有站内检查、公开复检和 GEO 问答整理仍然无需 AI 账号。

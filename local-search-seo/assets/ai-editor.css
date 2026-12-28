@@ -81,6 +81,26 @@
 }
 .llq-ai-tools .llq-ai-choices label:has(:checked) { background: #f4f8ff; border-color: #8fb4fa; color: var(--llq-tip-link); }
 .llq-ai-tools .llq-ai-choices input[type="checkbox"] { flex: none; margin: 0; accent-color: #1357ef; }
+.llq-ai-tools .llq-ai-choices label:has(:disabled) { cursor: default; }
+.llq-ai-tools .llq-ai-choices :disabled + span { color: var(--llq-tip-soft); }
+.llq-ai-tools .llq-ai-sheet [data-ai-no-checks] { margin-top: 6px; }
+.llq-ai-tools .llq-ai-checks { margin-top: 12px; padding: 10px 12px; background: #f4f8ff; border-radius: 7px; }
+.llq-ai-tools .llq-ai-checks strong { font-size: 13px; }
+.llq-ai-tools .llq-ai-checks ul { margin: 4px 0 0; padding-inline-start: 1.3em; list-style: disc; }
+.llq-ai-tools .llq-ai-checks li { margin: 0; }
+.llq-ai-tools .llq-ai-sheet label.llq-ai-part { margin-top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.llq-ai-tools .llq-ai-sheet .llq-ai-part select {
+	width: auto;
+	max-width: 100%;
+	min-width: 0;
+	min-height: 36px;
+	margin: 0;
+	padding: 5px 30px 5px 10px;
+	font-size: 14px;
+	color: var(--llq-tip-ink);
+	border: 1px solid #a8bcd9;
+	border-radius: 7px;
+}
 .llq-ai-tools .llq-ai-sheet [data-ai-inputs] { margin-block: 14px; }
 .llq-ai-tools .llq-ai-sheet summary { color: var(--llq-tip-link); cursor: pointer; font-size: 14px; font-weight: 560; }
 .llq-ai-tools .llq-ai-sheet .llq-ai-values { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px 16px; margin: 11px 0 16px; }
@@ -101,6 +121,8 @@
 	font: inherit;
 }
 .llq-ai-tools .llq-ai-sheet textarea[aria-invalid="true"] { border-color: #b45812; }
+.llq-ai-tools .llq-ai-sheet textarea::selection { background: #bed8ff; color: #102749; }
+.llq-ai-tools .llq-ai-sheet [data-ai-location]:not(:empty) { margin: 8px 0; color: var(--llq-tip-link); font-weight: 600; }
 .llq-ai-tools .llq-ai-sheet .llq-ai-destination { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-block-start: 12px; border-top: 1px solid var(--llq-tip-rule); }
 .llq-ai-tools .llq-ai-destination span { color: var(--llq-tip-soft); }
 .llq-ai-tools .llq-ai-sheet [data-ai-estimate] { margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
@@ -125,6 +147,15 @@
 .llq-ai-tools .llq-ai-finding { padding-block: 10px; }
 .llq-ai-tools .llq-ai-finding + .llq-ai-finding { border-top: 1px solid var(--llq-tip-rule); }
 .llq-ai-tools .llq-ai-finding blockquote { margin-block: 6px; padding: 8px 12px; color: #355074; background: #f5f8fd; border-inline-start: 3px solid #8bb3f6; white-space: pre-wrap; }
+.llq-ai-tools .llq-ai-finding .llq-ai-source { color: var(--llq-tip-link); font-size: 13px; margin-inline-end: 12px; }
+.llq-ai-tools .llq-ai-finding .llq-ai-values { margin: 8px 0 0; gap: 6px 12px; }
+.llq-ai-tools .llq-ai-finding > button, .llq-ai-tools .llq-ai-finding > .llq-ai-actions-row { margin-top: 10px; }
+.llq-ai-tools .llq-ai-compare { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 9px; }
+.llq-ai-tools .llq-ai-compare > div { padding: 10px 12px; border-radius: 7px; background: #f5f7fb; }
+.llq-ai-tools .llq-ai-compare > div + div { background: #edf5ff; }
+.llq-ai-tools .llq-ai-compare strong { font-size: 13px; color: var(--llq-tip-soft); }
+.llq-ai-tools .llq-ai-compare > div + div strong { color: var(--llq-tip-link); }
+.llq-ai-tools .llq-ai-compare p { white-space: pre-wrap; user-select: text; cursor: text; }
 .llq-ai-tools a.llq-ai-edit { display: inline-block; margin-top: 10px; }
 .llq-ai-tools .llq-ai-sheet :focus-visible, .llq-ai-tools button.llq-ai-launch:focus-visible { outline: 2px solid #1357ef; outline-offset: 2px; }
 .llq-ai-tools .llq-ai-sheet [data-ai-results]:focus { outline: none; }
@@ -136,6 +167,8 @@
 	.llq-ai-tools .llq-ai-sheet .llq-ai-values { gap: 6px 10px; }
 	.llq-ai-tools .llq-ai-sheet button { min-height: 40px; }
 	.llq-ai-tools .llq-ai-sheet textarea[data-ai-excerpt] { font-size: 16px; }
+	.llq-ai-tools .llq-ai-sheet .llq-ai-part select { min-height: 40px; font-size: 16px; }
+	.llq-ai-tools .llq-ai-compare { grid-template-columns: minmax(0,1fr); gap: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
 	.llq-ai-tools .llq-icon-chevron { transition: transform .15s ease; }

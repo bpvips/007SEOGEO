@@ -153,13 +153,36 @@ probe( 'Guide & tips 【已隐藏】' === $report['sample']['body'] && '【已�
 foreach ( array( 'www.example.invalid', 'a@example.invalid', '+1 234 567 8901', '密码：测试', 'Bearer dummyfixture' ) as $text ) {
 	probe( false === strpos( AI\mask_text( $text ), $text ), 'mask sensitive text' );
 }
+probe( 0 === $report['part'] && 1 === $report['parts'] && ! $report['checks'], 'old permissions default to one excerpt without checks' );
+foreach ( array( '01', '-1', '1.2', array( '0' ), '10000' ) as $invalid_part ) {
+	reject( array( 'operation' => 'preview', 'part' => $invalid_part ), 'part' );
+}
+reject( array( 'part' => '1' ), 'stale' );
+reject( array( 'features' => 'explain' ), 'denied' );
+reject( array( 'features' => 'rewrite' ), 'denied' );
+$story = clone $post;
+$first_part = str_repeat( '叙', 2750 ) . '。';
+$second_part = str_repeat( '文', 790 ) . '请在借阅期限内归还图书。';
+$story->post_content = $first_part . $second_part;
+$segment_one = AI\analyze( $story, $preview );
+$segment_two = AI\analyze( $story, array( 'part' => '1' ) + $preview );
+probe( 2 === $segment_one['parts'] && $segment_one['sample']['body'] === $first_part, 'long text breaks at a sentence' );
+probe( 1 === $segment_two['part'] && $segment_two['sample']['body'] === $second_part, 'second preview returns only the requested part' );
+probe( $segment_one['stamp'] !== $segment_two['stamp'], 'stamp covers chosen segment' );
+$swapped = AI\analyze( $story, array( 'part' => '1', 'stamp' => $segment_one['stamp'] ) + $run );
+probe( is_wp_error( $swapped ) && 'stale' === $swapped->code, 'cross-segment confirmation rejected' );
 $long = clone $post;
 $long->post_content = str_repeat( '界', AI\BODY_CHARS + 1 );
 $truncated = AI\analyze( $long, $preview );
 probe( $truncated['truncated'] && AI\BODY_CHARS === mb_strlen( $truncated['sample']['body'], 'UTF-8' ), 'character limit' );
+$tail = AI\analyze( $long, array( 'part' => '1' ) + $preview );
+probe( '界' === $tail['sample']['body'], 'last character remains accessible without punctuation' );
 $long->post_content .= 'tail';
 $stale = AI\analyze( $long, array( 'stamp' => $truncated['stamp'] ) + $run );
 probe( is_wp_error( $stale ) && 'stale' === $stale->code, 'bind beyond truncated sample' );
+$long->post_content = str_repeat( 'a', 524288 );
+$edge = AI\analyze( $long, array( 'part' => '163' ) + $preview );
+probe( is_array( $edge ) && 164 === $edge['parts'] && 2688 === strlen( $edge['sample']['body'] ), '512 KiB boundary including last chunk' );
 $long->post_content = str_repeat( 'x', 524289 );
 probe( '' === AI\analyze( $long, $preview )['sample']['body'], 'skip oversized raw body' );
 foreach ( array( '', 'unknown', 'title,title', 'title,keywords' ) as $tasks ) { reject( array( 'features' => $tasks ), 'denied' ); }

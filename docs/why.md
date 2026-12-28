@@ -14,7 +14,7 @@
 | 内容站或知识库 | 发布前检查标题层级、重复段落和内链，复核作者、日期和出处 | 编辑建议不等于排名规则，常青内容不必定期改日期 |
 | 开发者或代运营团队 | 区分负责方，比较不同页面，按字段恢复修改，提供只读进度摘要 | 个人趋势会过期，不能当作永久团队审计日志 |
 
-## 六个可以自己验证的特点
+## 七个可以自己验证的特点
 
 ### 1. 找得到应该修改的位置
 
@@ -52,6 +52,12 @@
 
 **试一试**　在测试站选一篇可公开的文章。先确认预览阶段没有模型调用，再决定是否付费发送。采用一个标题后，在保存前还原，确认描述与正文没有改变。相同结果可限时复用，重新分析可能再次计费。详见[如何控制分析范围和费用](ai.zh-CN.md)。
 
+### 7. 可以从检查结果回到原句
+
+发现「标题层级需核对」时，先看原始证据，判断模板和正文分别提供了哪些标题。需要进一步说明，可以选择「问题解读」。预览会列出随页面字段与摘录一同发送的检查项。最多五个检查代号与短标签会提供给模型，解读不改变本站判定。
+
+**试一试**　在测试站选一篇长文，开启「正文改写」。切换到一段含有具体条件的说明，确认后分析这一段。在建议旁点击「定位原句」，检查数值、时间、例外和否定词是否保留。无法在编辑器中唯一定位时，先核对摘录中的文字。点击「复制建议」后，文章仍应保持原样。是否修改、如何保存由编辑决定。
+
 ## 哪些需求需要配合其他工具
 
 - 想知道搜索平台是否已收录、展示多少次或有哪些搜索词带来点击，需要查看平台提供的数据。
@@ -79,6 +85,7 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 4. **Check local operation.** Run a saved-content audit without an AI account. Run anonymous inspection separately on a publicly reachable site. Those requests can traverse your own host, reverse proxy or CDN.
 5. **Inspect a finding.** Compare an image missing its `alt` attribute with a decorative image that has `alt=""`. Expand the public evidence and identify the right source to edit. The workspace also respects reduced motion preferences and lets you turn off animations.
 6. **Try just one AI task.** Enable title suggestions only. Open a non-sensitive sample page as an administrator who can edit it. Review the saved page name, search title, description, focus phrase and excerpt before confirming. The task switch controls the requested suggestions. The provider can still receive all of those fields. Try a candidate and restore the previous value before saving.
+7. **Check a revision in context.** Choose one segment of a long article. If you request explanations, review the additional local finding codes and labels before sending. For rewrite suggestions, locate the quote in the editor or the reviewed excerpt. Verify the facts, units and exceptions before copying. Copying leaves the page unchanged.
 
 ### When the same result calls for different actions
 
@@ -89,7 +96,7 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 | A removed URL is absent from the sitemap but still returns 404 | Find the pages linking to it. Removing a sitemap entry leaves existing links intact. |
 | A product has no public price | Keep the inquiry workflow. Add an offer only when the corresponding price and currency are public and accurate. |
 
-Saved-content checks and the GEO Q&A editor work without an AI account. Optional AI analysis sends reviewed inputs to the configured provider after confirmation when a new request is needed. It may incur charges. The default limit is 20 analyses per site per day. Reusing a matching encrypted result within 30 minutes avoids a new call. Read the [user guide](guide.md) and the [AI setup guide in Chinese](ai.zh-CN.md) before enabling it.
+Saved-content checks and the GEO Q&A editor work without an AI account. All seven AI tasks start off on a fresh installation. An upgrade from 1.14.0 preserves the existing choices and leaves the two new tasks off. Optional AI analysis sends reviewed inputs to the configured provider after confirmation when a new request is needed. It may incur charges. The default limit is 20 analyses per site per day. Reusing a matching encrypted result within 30 minutes avoids a new call. Read the [user guide](guide.md) and the [AI setup guide in Chinese](ai.zh-CN.md) before enabling it.
 
 The GitHub distribution separately contacts GitHub for release metadata and installation assets. See [updates](updates.md) for channel details.
 

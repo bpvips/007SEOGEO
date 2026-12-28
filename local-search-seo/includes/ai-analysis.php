@@ -4,6 +4,7 @@ namespace LocalSearchSEO\AI;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/ai-usage.php';
+require_once __DIR__ . '/ai-explanations.php';
 require_once __DIR__ . '/ai-editor.php';
 
 const BODY_CHARS = 3200;
@@ -34,7 +35,7 @@ function mask_text( string $text ): string {
 }
 
 /** Never render blocks, execute shortcodes or expose raw builder/configuration data. */
-function reviewed_text( string $raw, int $limit, bool &$redacted, bool &$truncated ): string {
+function reviewed_text( string $raw, int $limit, bool &$redacted, bool &$truncated, int $part = 0, ?int &$parts = null ): string {
 	if ( strlen( $raw ) > 524288 ) {
 		$truncated = true;
 		return '';
@@ -45,25 +46,38 @@ function reviewed_text( string $raw, int $limit, bool &$redacted, bool &$truncat
 	$text = trim( (string) preg_replace( '/[\s\p{Z}\p{Cc}]+/u', ' ', $text ) );
 	$clean = mask_text( $text );
 	if ( $clean !== $text ) { $redacted = true; }
-	if ( mb_strlen( $clean, 'UTF-8' ) > $limit ) { $truncated = true; }
-	return mb_substr( $clean, 0, $limit, 'UTF-8' );
+	if ( mb_strlen( $clean, 'UTF-8' ) <= $limit ) { return $clean; }
+	$truncated = true;
+	if ( null === $parts ) { return mb_substr( $clean, 0, $limit, 'UTF-8' ); }
+
+	// Prefer sentence boundaries for long text. Only return the one segment requested.
+	$chunks = array();
+	$pattern = '/(?=.{3201}).{2200,3200}(?<=[。！？.!?；])|.{1,3200}/us';
+	if ( ! preg_match_all( $pattern, $clean, $chunks ) ) { return ''; }
+	$parts = count( $chunks[0] );
+	return trim( $chunks[0][ $part ] ?? '' );
 }
 
-function analysis_preview( \WP_Post $post, array $config ): array {
+function analysis_preview( \WP_Post $post, array $config, int $part = 0 ): array {
+	$parts = 1;
 	$redacted = false;
 	$truncated = false;
 	$sample = array(
 		'name' => 'auto-draft' === $post->post_status ? '' : reviewed_text( $post->post_title, 180, $redacted, $truncated ),
-		'body' => reviewed_text( $post->post_content, BODY_CHARS, $redacted, $truncated ),
+		'body' => reviewed_text( $post->post_content, BODY_CHARS, $redacted, $truncated, $part, $parts ),
 	);
 	foreach ( array( 'title' => 200, 'description' => 360, 'focus' => 100 ) as $field => $size ) {
 		$sample[ $field ] = reviewed_text( \LocalSearchSEO\meta_value( $post->ID, $field ), $size, $redacted, $truncated );
 	}
+	$checks = in_array( 'explain', $config['features'], true ) ? local_checks( $post ) : array();
 	// Bind the preview to the editor, page, complete saved body, service, model and switches.
-	$binding = array( get_current_user_id(), $post->ID, $post->post_status, $post->post_modified_gmt, hash( 'sha256', $post->post_content ), stamp( $config ), $sample );
+	$binding = array( get_current_user_id(), $post->ID, $post->post_status, $post->post_modified_gmt, hash( 'sha256', $post->post_content ), stamp( $config ), $part, $sample, $checks );
 	$usage = usage_today();
 	return array(
 		'sample'     => $sample,
+		'part'       => $part,
+		'parts'      => $parts,
+		'checks'     => $checks,
 		'stamp'      => wp_hash( wp_json_encode( $binding ) ),
 		'base'       => $config['base'],
 		'model'      => $config['model'],
@@ -81,7 +95,14 @@ function analyze( \WP_Post $post, array $input ) {
 		return new \WP_Error( 'denied', '此页暂不可用 AI，请核对编辑权限、页面状态和 AI 开关。' );
 	}
 	$config = settings();
-	$preview = analysis_preview( $post, $config );
+	$part = $input['part'] ?? '0';
+	if ( ! is_string( $part ) || ! preg_match( '/^(?:0|[1-9][0-9]{0,3})$/D', $part ) ) {
+		return new \WP_Error( 'part', '请选择有效的正文段落。' );
+	}
+	$preview = analysis_preview( $post, $config, (int) $part );
+	if ( $preview['part'] >= $preview['parts'] ) {
+		return new \WP_Error( 'stale', '正文分段已变化，请重新读取。' );
+	}
 	if ( 'preview' === $input['operation'] ) { return $preview; }
 	if ( 'run' !== $input['operation'] || 'yes' !== $input['confirmed'] ) {
 		return new \WP_Error( 'denied', '请核对本次发送内容并确认。' );
@@ -108,6 +129,15 @@ function analyze( \WP_Post $post, array $input ) {
 		}
 	}
 
+	// Local rule names leave the site only when the user selects explanation.
+	$characters = mb_strlen( implode( '', $sample ), 'UTF-8' );
+	if ( in_array( 'explain', $features, true ) ) {
+		if ( ! $preview['checks'] ) {
+			return new \WP_Error( 'checks', '当前没有可解读的本地问题，请选择其他项目。' );
+		}
+		$sample['checks'] = $preview['checks'];
+		$characters += mb_strlen( implode( '', $sample['checks'] ), 'UTF-8' );
+	}
 	$hash = wp_hash( wp_json_encode( array( \LocalSearchSEO\PLUGIN_VERSION, $preview['stamp'], $features, $sample ) ) );
 	$cache = 'llq_preview_ai_' . $hash;
 	$scope = array( 'provider' => 'analysis-cache', 'base' => $hash );
@@ -133,7 +163,7 @@ function analyze( \WP_Post $post, array $input ) {
 				}
 			}
 		}
-		$usage = reserve_analysis( $config['daily_limit'], mb_strlen( implode( '', $sample ), 'UTF-8' ) );
+		$usage = reserve_analysis( $config['daily_limit'], $characters );
 		if ( is_wp_error( $usage ) ) { return $usage; }
 		$reply = suggest( $config, $features, $sample );
 		if ( is_wp_error( $reply ) ) {
@@ -161,13 +191,13 @@ function seo_ajax(): void {
 		wp_send_json_error( array( 'message' => '当前页面未开放 AI 分析，请核对权限和开关。' ), 403 );
 	}
 	$input = array();
-	foreach ( array( 'operation', 'stamp', 'body', 'features', 'confirmed', 'force' ) as $key ) {
+	foreach ( array( 'operation', 'stamp', 'body', 'features', 'confirmed', 'force', 'part' ) as $key ) {
 		$pattern = 'body' === $key ? '/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]{0,3200}$/uD' : '/^[a-z0-9,_-]{0,128}$/iD';
 		$field = filter_var( wp_unslash( $_POST[ $key ] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => $pattern ) ) );
 		if ( ! is_string( $field ) ) {
 			wp_send_json_error( array( 'message' => '输入过长或格式有误，请重新核对。' ), 400 );
 		}
-		$input[ $key ] = $field;
+		$input[ $key ] = 'part' === $key && '' === $field ? '0' : $field;
 	}
 	$reply = analyze( $post, $input );
 	if ( is_wp_error( $reply ) ) {

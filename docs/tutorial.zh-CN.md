@@ -1,8 +1,8 @@
 # 第一次用 007SEOGEO，怎样改好一个页面
 
-[项目首页](../README.md) · [下载 1.14.0](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip) · [功能全览](features.zh-CN.md) · [完整操作手册](guide.zh-CN.md) · [English guide](guide.md)
+[项目首页](../README.md) · [下载 1.15.0](https://github.com/bpvips/007SEOGEO/releases/download/v1.15.0/007SEOGEO-1.15.0.zip) · [功能全览](features.zh-CN.md) · [完整操作手册](guide.zh-CN.md) · [English guide](guide.md)
 
-1.14.0 的单页 AI 功能另见[独立开关和建议对照](ai.zh-CN.md)。下面九步不需要 AI 账号。
+1.15.0 的单页 AI 功能另见[问题解读与改写对照](ai.zh-CN.md)。下面九步不需要 AI 账号。
 
 **只想先试试看？** 做完第 1、2、3 步就可以停下来。你会得到一份首页的公开输出记录和一份站内检查结果，无需切换输出负责方、修改正文或开启 AI 服务。
 
@@ -19,7 +19,7 @@
 ## 1. 选对安装包，准备一个测试页面
 
 1. 使用有插件安装权限的账户，确认 WordPress 6.8+ 和 PHP 7.4+。先备份站点文件和数据库。已有站点建议先在副本操作。
-2. 打开 [GitHub Releases](https://github.com/bpvips/007SEOGEO/releases/tag/v1.14.0)，在 **Assets** 下载 **007SEOGEO-1.14.0.zip**。同名的 `.sha256` 是[校验文件](updates.md)。请勿将 GitHub 自动生成的 Source code 压缩包上传到 WordPress。
+2. 打开 [GitHub Releases](https://github.com/bpvips/007SEOGEO/releases/tag/v1.15.0)，在 **Assets** 下载 **007SEOGEO-1.15.0.zip**。同名的 `.sha256` 是[校验文件](updates.md)。请勿将 GitHub 自动生成的 Source code 压缩包上传到 WordPress。
 3. 在「插件 → 安装插件 → 上传插件」选择 ZIP，安装并启用。已有安装时选择替换。同一个站点只保留一份 `local-search-seo`。若当前使用目录版，先看[更新渠道区别](updates.md)。
 4. 在左栏找到「凌凌漆 SEO + GEO」。进入「优化总览」，首次使用可先检查。已有 SEO 插件时，暂时保留原来的分工。
 5. 准备首页和一个无需密码的已发布页面。用退出登录的浏览器确认访客能打开这个页面，再复制最终网址。

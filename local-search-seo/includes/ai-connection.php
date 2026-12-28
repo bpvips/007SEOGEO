@@ -17,6 +17,8 @@ function feature_labels(): array {
 		'keywords'    => '关键词推荐',
 		'intent'      => '搜索意图',
 		'diagnosis'   => '内容诊断',
+		'explain'     => '问题解读',
+		'rewrite'     => '正文改写',
 	);
 }
 

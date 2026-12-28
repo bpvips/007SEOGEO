@@ -7,7 +7,8 @@ function enqueue_tools(): void {
 	if ( ! active_features() ) { return; }
 	$url = plugin_dir_url( __DIR__ ) . 'assets/';
 	wp_enqueue_style( 'llq-ai-editor', $url . 'ai-editor.css', array(), \LocalSearchSEO\ASSET_VERSION );
-	wp_enqueue_script( 'llq-ai-editor', $url . 'ai-editor.js', array(), \LocalSearchSEO\ASSET_VERSION, true );
+	wp_enqueue_script( 'llq-ai-locate', $url . 'ai-locate.js', array(), \LocalSearchSEO\ASSET_VERSION, true );
+	wp_enqueue_script( 'llq-ai-editor', $url . 'ai-editor.js', array( 'llq-ai-locate' ), \LocalSearchSEO\ASSET_VERSION, true );
 }
 
 /** No nested form or named inputs: an ordinary post save must never include the AI excerpt. */
@@ -36,6 +37,14 @@ function render_tools( \WP_Post $post, string $mode ): void {
 						<label><input type="checkbox" data-ai-feature="<?php echo esc_attr( $feature ); ?>" <?php checked( $feature, array_key_first( $features ) ); ?>><span><?php echo esc_html( $label ); ?></span></label>
 					<?php endforeach; ?>
 				</fieldset>
+				<?php if ( isset( $features['explain'] ) ) : ?>
+					<p class="llq-ai-note" data-ai-no-checks hidden>当前没有可解读的本站检查项。</p>
+					<div class="llq-ai-checks" data-ai-checks hidden>
+						<strong>本次还将发送的本站检查项</strong>
+						<ul></ul>
+					</div>
+				<?php endif; ?>
+				<label class="llq-ai-part" data-ai-part-row hidden>正文分段<select data-ai-part></select></label>
 				<details data-ai-inputs open>
 					<summary>本次发送内容 · 取自已保存页面</summary>
 					<dl class="llq-ai-values">
@@ -48,6 +57,7 @@ function render_tools( \WP_Post $post, string $mode ): void {
 						<span data-ai-count></span>
 					</div>
 					<textarea data-ai-excerpt rows="5" id="<?php echo esc_attr( $id . '-excerpt' ); ?>" aria-describedby="<?php echo esc_attr( $id . '-note' ); ?>" placeholder="暂无正文。可手动输入，或保存原页面后重新读取。"></textarea>
+					<p class="llq-ai-note" data-ai-location role="status"></p>
 					<p class="llq-ai-note" id="<?php echo esc_attr( $id . '-note' ); ?>" data-ai-note></p>
 				</details>
 				<div class="llq-ai-destination">

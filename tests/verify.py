@@ -84,6 +84,7 @@ def verify():
     subprocess.run(["php", str(ROOT / "tests" / "ai-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-model-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-analysis-probes.php")], check=True)
+    subprocess.run(["php", str(ROOT / "tests" / "ai-explanations-probes.php")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "bot-probes.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "memory121-probes.js")], check=True)

@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.14.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.15.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.14.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.15.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.14.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.14.0.zip
+python tests/build-release.py 007SEOGEO-1.15.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.15.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,18 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1150"></a>
+
+## 1.15.0 测试与范围 · Validation and limits
+
+- [本地检查项](../local-search-seo/includes/ai-explanations.php)复用当前保存内容的检查结果。只在可用时补充单页快照中的重复描述与重点页正文入链标记。没有本地问题时不发起空解读。公开复检的来源、索引状态和 HTTP 证据继续由原有模块处理。
+- [分段与确认](../local-search-seo/includes/ai-analysis.php)将段号、摘录、检查项和已有页面内容绑定到确认值。切换段落只读取本站资料。只有本次勾选「问题解读」才会附带命中的检查代号和名称。[响应校验](../local-search-seo/includes/ai-seo-model.php)要求与实际命中项对应，改写原句必须唯一，可识别的数值和单位变化会触发拒绝。语义与事实仍需人工判断。
+- [原句定位](../local-search-seo/assets/ai-locate.js)只操作文本选区。构造器或编辑器无法唯一定位时回到审核过的摘录。网站检查详情只读。构造器画布与原生编辑器中未保存的正文不会自动传给模型。
+- 本地隔离 WordPress 站点验证了经典和区块编辑器、凌凌漆构造器、Elementor 4.3.6、单页检查详情及窄屏界面。浏览器验证使用受控模型响应。另以两份自写示例测试官方兼容接口，验证命中缓存不会重复调用。样例不代表其他模型或网站表现。
+- PHP 7.4.33 与 8.3.30 使用 WordPress 自带 Sodium 兼容层运行 AI 回归。[检查项测试](../tests/ai-explanations-probes.php)可追加 WordPress 核心目录作为参数以覆盖 HTML 标签解析。另见[分析和权限测试](../tests/ai-analysis-probes.php)与[模型校验测试](../tests/ai-model-probes.php)。目录版经过 Plugin Check 2.2.0 的 36 项本地检查，保留已说明的代码例外。GitHub 发行包保留独立更新器，此次没有发布到 WordPress.org。
+
+Tests cover local issue labels, segment isolation, verbatim quotations, output validation, access control and reuse of matching results. Only the two new switches start off for existing 1.14.0 users who have already enabled other tasks. AI suggestions never update the body automatically. See the [English user guide](guide.md#ai-review).
 
 <a id="checks-1140"></a>
 

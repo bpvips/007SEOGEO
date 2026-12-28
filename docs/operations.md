@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.14.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.15.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
 
@@ -55,6 +55,10 @@ WordPress transients can disappear early. Capture necessary redacted evidence be
 | The core sitemap is off | Check site visibility, permalinks and third-party maps. One unavailable alias does not invalidate a working main index. |
 | No body links point to this page | Check menus, directories and lists too. Unsampled pages and client-side rendering can limit the evidence. |
 | Sources unverified | Check the cited passage and the statement it is supposed to support. Finding a URL does not validate every claim. |
+
+## Local findings and sentence suggestions
+
+Explanations use up to five local rule IDs and captions from the reviewed page. No applicable issue means that task is unavailable. A new segment requires a fresh confirmation and may incur a charge. When the editor cannot identify a unique source, check the selected excerpt. Copying a suggestion leaves the body unchanged. Verify meaning and exceptions before manual editing.
 
 ## Changes, recovery and privacy
 

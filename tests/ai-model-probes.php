@@ -98,6 +98,80 @@ verify_model( is_wp_error( AI\seo_messages( array( 'hidden' ), $sample ) ), 'unk
 verify_model( is_wp_error( AI\seo_messages( $names, array( 'body' => str_repeat( '文', 3201 ) ) ) ), 'oversized body' );
 verify_model( is_wp_error( AI\seo_messages( $names, array( 'name' => array() ) ) ), 'structured input' );
 verify_model( is_wp_error( AI\seo_messages( $names, array() ) ), 'no input' );
+$local = array( 'headings' => '标题层级需核对', 'desc_brief' => '描述较简短' );
+$all = array_merge( $features, array( 'explain', 'rewrite' ) );
+$review = $sample + array( 'checks' => $local );
+$explanations = array(
+	array( 'code' => 'headings', 'meaning' => '小标题可能跳过一级。', 'action' => '请核对上一段的标题级别。' ),
+	array( 'code' => 'desc_brief', 'meaning' => '读者可能看不出用途。', 'action' => '核对摘要中是否写清了用途。' ),
+);
+$rewrite = array( 'quote' => '清洁后应晾干。', 'replacement' => '清洁完成后，请晾干。', 'reason' => '改用直接的操作提示。' );
+$combined = $valid + array( 'explain' => $explanations, 'rewrite' => array( $rewrite ) );
+$all_messages = AI\seo_messages( $all, $review );
+verify_model( json_decode( $all_messages[1]['content'], true )['checks'] === $local, 'only checked codes and labels' );
+verify_model( false === strpos( $all_messages[0]['content'], '描述较简短' ), 'evidence stays in untrusted user role' );
+$excluded = AI\seo_messages( $features, $review );
+verify_model( ! isset( json_decode( $excluded[1]['content'], true )['checks'] ) && false === strpos( $excluded[0]['content'], 'explain ' ), 'omit inactive checks' );
+verify_model( AI\parse_suggestions( wp_json_encode( $combined ), $all, $body, $key, $local ) === $combined, 'all seven suggestions in one response' );
+$explain = array( 'explain' );
+$edits = array( 'rewrite' );
+verify_model( is_wp_error( AI\seo_messages( $edits, array( 'body' => '' ) ) ), 'rewrite needs excerpt' );
+foreach ( array( null, array(), 'html', array( 'bad code' => '说明' ), array( 'image_alt' => array() ), array( 'mixed' => '<b>隐藏</b>' ), array( 'private' => 'a@example.invalid' ), array( 'long' => str_repeat( 'x', 101 ) ), array_fill_keys( array( 'a', 'b', 'c', 'd', 'e', 'f' ), '问题' ) ) as $bad ) {
+	verify_model( is_wp_error( AI\seo_messages( $explain, $sample + array( 'checks' => $bad ) ) ), 'reject malformed check envelope' );
+}
+$reversed = array( 'explain' => array_reverse( $explanations ) );
+verify_model( AI\parse_suggestions( wp_json_encode( $reversed ), $explain, $body, $key, $local )['explain'] === $explanations, 'normalize explanation order' );
+foreach ( array(
+	array(), array( $explanations[0] ), array( $explanations[0], $explanations[0] ),
+	array( $explanations[0], array( 'code' => 'new_problem' ) + $explanations[1] ),
+	array( $explanations[0], array( 'code' => array() ) + $explanations[1] ),
+	array( $explanations[0], array( 'action' => '接管插件输出。' ) + $explanations[1] ),
+	array( $explanations[0], array( 'meaning' => '保证排名第一' ) + $explanations[1] ),
+	array( $explanations[0], array( 'action' => 'Disable the SEO plugin.' ) + $explanations[1] ),
+	array( $explanations[0], array( 'action' => '移除 noindex 后包收录。' ) + $explanations[1] ),
+	array( $explanations[0], array( 'meaning' => str_repeat( '文', 101 ) ) + $explanations[1] ),
+	array( $explanations[0], array( 'action' => str_repeat( '文', 121 ) ) + $explanations[1] ),
+	array( $explanations[0], array( 'url' => 'bad' ) + $explanations[1] ),
+) as $bad ) {
+	verify_model( is_wp_error( AI\parse_suggestions( wp_json_encode( array( 'explain' => $bad ) ), $explain, $body, $key, $local ) ), 'reject fabricated explanation' );
+}
+verify_model( AI\parse_suggestions( '{"rewrite":[]}', $edits, $body, $key ) === array( 'rewrite' => array() ), 'no change warranted' );
+verify_model( is_wp_error( AI\parse_suggestions( '{"rewrite":[],"rewrite":[]}', $edits, $body, $key ) ), 'repeated key refused' );
+verify_model( is_wp_error( AI\parse_suggestions( '{"rewrite":[{"quote":"清洁后应晾干。","replacement":"改写","reason":"解释","r\u0065ason":"重复"}]}', $edits, $body, $key ) ), 'repeated escaped nested key refused' );
+$punctuation = array( 'title' => array( 'Step 1: "Sandy": clean & dry' ) );
+verify_model( AI\parse_suggestions( wp_json_encode( $punctuation ), $names, $body, $key ) === $punctuation, 'legitimate colons and escaped quotes retained' );
+$parse_edits = static function ( array $rows, string $source ) use ( $edits, $key ) {
+	return AI\parse_suggestions( wp_json_encode( array( 'rewrite' => $rows ) ), $edits, $source, $key );
+};
+foreach ( array(
+	array( 'replacement' => $rewrite['quote'] ), array( 'replacement' => '多晾 2 小时。' ),
+	array( 'quote' => '不在正文' ), array( 'reason' => '' ), array( 'quote' => '' ),
+	array( 'replacement' => '[gallery]' ), array( 'reason' => 'www.example.invalid' ), array( 'reason' => '联系 x@example.invalid' ),
+	array( 'replacement' => '【已隐藏】' ), array( 'replacement' => '<a>链接</a>' ), array( 'reason' => $key ),
+	array( 'replacement' => '&lt;b&gt;晾干' ), array( 'replacement' => '请拨 +1 234 567 8901' ),
+	array( 'replacement' => str_repeat( '文', 201 ) ), array( 'reason' => str_repeat( '文', 101 ) ),
+	array( 'extra' => 'debug' ),
+) as $bad ) {
+	verify_model( is_wp_error( $parse_edits( array( $bad + $rewrite ), $body ) ), 'reject unsafe rewrite ' . key( $bad ) );
+}
+verify_model( is_wp_error( $parse_edits( array( $rewrite ), $body . $body ) ), 'repeated occurrence refused' );
+verify_model( is_wp_error( $parse_edits( array( array( 'quote' => '哈哈' ) + $rewrite ), '哈哈哈' ) ), 'overlapping occurrences refused' );
+verify_model( is_wp_error( $parse_edits( array( $rewrite, $rewrite ), $body ) ), 'repeated edit refused' );
+verify_model( is_wp_error( $parse_edits( array( $rewrite, array( 'quote' => '晾干。请' ) + $rewrite ), $body ) ), 'intersecting edits refused' );
+verify_model( is_wp_error( $parse_edits( array_fill( 0, 4, $rewrite ), $body ) ), 'at most three changes' );
+foreach ( array(
+	array( '保质 12 个月。', '保质 21 个月。' ), array( '容量 250 ml。', '容量 250 L。' ),
+	array( '长度 10mm。', '长度 10cm。' ), array( '浓度 1.5%。', '浓度 15%。' ),
+	array( '温度 -10°C。', '温度 10°C。' ), array( '时间 8–10 小时。', '时间 10–8 小时。' ),
+	array( 'Store at 4°C.', 'Keep at 4°F.' ), array( 'Wait 2 days.', 'Wait 2 hours.' ),
+	array( '请等 14 天。', '请稍后再来。' ), array( '售价 99 元。', '售价 99 元，另送 1 件。' ),
+	array( '借期三十天。', '借期二十天。' ), array( '联系【已隐藏】', '请联系。' ),
+) as list( $original, $replacement ) ) {
+	$item = array( 'quote' => $original, 'replacement' => $replacement ) + $rewrite;
+	verify_model( is_wp_error( $parse_edits( array( $item ), $original ) ), 'safeguard ' . $original );
+}
+$second = array( 'quote' => '借期为 14 天。', 'replacement' => '可借阅 14 天。', 'reason' => '用动词表达。' );
+verify_model( ! is_wp_error( $parse_edits( array( $second, $rewrite ), $rewrite['quote'] . $second['quote'] ) ), 'adjacent edits, values preserved' );
 verify_model( null === AI\reported_tokens( array() ), 'missing usage' );
 verify_model( 19 === AI\reported_tokens( array( 'usage' => array( 'prompt_tokens' => 12, 'completion_tokens' => 7 ) ) ), 'combined usage' );
 $missing = AI\checked_response( 200, '{"choices":[{"message":{"content":""}}],"usage":{"total_tokens":11}}', false, 4096 );
@@ -137,5 +211,15 @@ if ( $config['secret'] && function_exists( 'curl_init' ) && defined( 'CURLOPT_RE
 	$reply = array( 'code' => 429, 'body' => 'sensitive error' );
 	$r = AI\suggest( $config, $features, $sample );
 	verify_model( is_wp_error( $r ) && false === strpos( $r->get_error_message(), 'sensitive' ) && 4 === count( $requests ) && ! $callbacks, 'no error body or retries' );
+	$config['features'] = $all;
+	verify_model( is_wp_error( AI\suggest( $config, $all, $sample ) ) && 4 === count( $requests ), 'missing checks stop before dispatch' );
+	$record['choices'][0]['message']['content'] = wp_json_encode( $combined );
+	$reply = array( 'code' => 200, 'body' => wp_json_encode( $record ) );
+	verify_model( AI\suggest( $config, $all, $review ) === array( 'results' => $combined, 'tokens' => 318 ) && 5 === count( $requests ), 'combined result and usage' );
+	$combined['rewrite'][0]['replacement'] = '晾干两天。';
+	$record['choices'][0]['message']['content'] = wp_json_encode( $combined );
+	$reply['body'] = wp_json_encode( $record );
+	$r = AI\suggest( $config, $all, $review );
+	verify_model( is_wp_error( $r ) && 318 === $r->get_error_data()['tokens'] && 6 === count( $requests ), 'rejected rewrite still accounts reported usage' );
 }
 echo 'SEO model: ' . $checks . " checks passed\n";
