@@ -3,7 +3,7 @@
   <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
   <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
   <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
-  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip"><strong>下载 1.12.2 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip"><strong>下载 1.14.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
 </div>
 
 ![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
@@ -14,10 +14,17 @@
 
 007SEOGEO 适合用 WordPress 运营企业官网、外贸独立站、内容站和商品目录的站长、编辑、开发者及代运营团队。站内分析和问答整理无需 AI 账号或外部 API 密钥。
 
+## 可选的单页 AI 优化
+
+**只想要标题建议，就只打开标题开关。** 在「系统设置 → AI 接入」选择凌凌漆官方或兼容接口，保存密钥和模型，勾选需要的功能。标题、描述、关键词、搜索意图、内容诊断可以分别启用，默认全部关闭。原来的扫描和 GEO 正文核验仍无需模型。
+
+[配置与费用说明](docs/ai.zh-CN.md) · [查看开关截图](docs/images/1.14.0/feature-switches.png) · [查看建议对照](docs/images/1.14.0/suggestions.png)
+
 ## 从你的任务开始
 
 | 想解决的问题 | 打开这里 |
 | --- | --- |
+| 想用 AI 辅助一篇文章，并限制每天的调用 | [选择任务、检查摘录和还原建议](docs/ai.zh-CN.md) |
 | 第一次安装，想先检查首页 | [从下载到第一次复检](docs/tutorial.zh-CN.md#install) |
 | 同一页出现两条描述，或设置已保存却没生效 | [核对字段分工](docs/tutorial.zh-CN.md#owner) |
 | 两个页面用了同一个搜索标题 | [跟着实例预览、批改和撤回](docs/tutorial.zh-CN.md#batch) |
@@ -34,7 +41,7 @@
 | **优化总览** | 查看进度、优先任务、复检样本和可见性。点击具体问题进入对应页面。 |
 | **SEO 优化** | 网站检查、匿名复检、搜索预览、重复标题与描述、标题层级、内链、图片、结构化数据、分享标签、批量修改、导入导出、跳转及 404。 |
 | **GEO 优化** | 按页面用途核对正文、型号、参数、适用条件和公开出处。每页可整理最多三组问答，先预览，再决定是否写入。 |
-| **系统设置** | 首页与可见性、按字段分配输出、网站主体和机构资料、模板、站点地图、清理策略。 |
+| **系统设置** | 首页与可见性、按字段分配输出、网站主体和机构资料、模板、站点地图、AI 接入、清理策略。 |
 
 在 WordPress 原生编辑器及兼容的构造器中，也可以处理单篇内容。支持情况取决于内容类型、字段来源、编辑权限和构造器版本。详见[功能与兼容范围](docs/features.zh-CN.md)。
 
@@ -66,7 +73,7 @@
 
 ## 安装与首次检查
 
-1. 备份站点文件和数据库。下载 [007SEOGEO-1.12.2.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+1. 备份站点文件和数据库。下载 [007SEOGEO-1.14.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
 2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
 3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
 4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
@@ -75,12 +82,14 @@
 
 ## 版本与更新
 
-**1.12.2** 更新品牌、总览和编辑面板，精简重复说明，长证据按需展开。右上角可关闭界面动效，网站访客不会加载总览动画。安装过相同版本号的早期预览包时，如需更换请手动覆盖。
+**1.14.0** 合并 AI 接入和五项独立开关，支持原生编辑器、兼容构造器及检查详情。旧站可以直接从 1.12.2 升级。1.13.0 仅作为本地测试版使用，无需另行安装。新旧站都不会因为升级而自动调用模型。
 
 - GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
-- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.14.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
 
 ## 数据与隐私
+
+只有在管理员确认后才会读取模型、测试连接或把单页预览中的字段和摘录发往所选 AI 服务。服务商可见服务器 IP，调用可能计费。密钥加密保存在当前站点，默认全站每日 20 次分析。建议由编辑核对并选择是否采用。详见[数据发送与用量](docs/ai.zh-CN.md)。
 
 配置、检测记录、草稿和修改历史保存在 WordPress。公开复检访问本站，可能经过主机或 CDN。GitHub 版检查更新和下载安装包时访问 GitHub。启用 404 记录前请核对路径是否含敏感信息。卸载默认保留数据，选择清理也会保留已发布正文。详见[数据去向、保留期限及故障排查](docs/operations.zh-CN.md)。
 
@@ -93,7 +102,7 @@
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.2.zip
+python tests/build-release.py 007SEOGEO-1.14.0.zip
 ```
 
 [开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)

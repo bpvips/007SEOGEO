@@ -1,6 +1,6 @@
 # 007SEOGEO 文档中心
 
-[项目首页](../README.md) · [中文速查](../README.zh-CN.md) · [English](../README.en.md) · [下载 1.12.2](https://github.com/bpvips/007SEOGEO/releases/download/v1.12.2/007SEOGEO-1.12.2.zip) · [所有正式版本](https://github.com/bpvips/007SEOGEO/releases)
+[项目首页](../README.md) · [中文速查](../README.zh-CN.md) · [English](../README.en.md) · [下载 1.14.0](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip) · [所有正式版本](https://github.com/bpvips/007SEOGEO/releases)
 
 第一次用，建议先读[图文教程](tutorial.zh-CN.md)。先让插件读取一个公开页面，再决定是否修改。需要某个按钮的操作细节时，查[完整手册](guide.zh-CN.md)。
 
@@ -9,6 +9,7 @@
 | 想完成什么 | 中文 | English |
 | --- | --- | --- |
 | 判断插件是否适合我的站点 | [优势与边界](why.md) · [功能全览](features.zh-CN.md) | [Strengths and trade-offs](why.md) |
+| 单独启用 AI 功能、限制调用、采用建议 | [AI 使用指南](ai.zh-CN.md) | [Optional AI analysis](guide.md#ai-review) |
 | 初次安装、调整首页、核对公开标签 | [图解起步](tutorial.zh-CN.md#install) · [输出分工](tutorial.zh-CN.md#owner) | [Installation](../README.en.md#install) · [First audit](guide.md) |
 | 优化文章、页面、商品和归档 | [单篇操作](tutorial.zh-CN.md#edit) · [站长手册](guide.zh-CN.md) | [User guide](guide.md) |
 | 批量修改、导入导出或迁移 | [批量实例](tutorial.zh-CN.md#batch) · [迁移说明](guide.zh-CN.md) | [Editing and migration](guide.md) |

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.12.2. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.14.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
 
@@ -57,6 +57,8 @@ WordPress transients can disappear early. Capture necessary redacted evidence be
 | Sources unverified | Check the cited passage and the statement it is supposed to support. Finding a URL does not validate every claim. |
 
 ## Changes, recovery and privacy
+
+**Optional AI.** Confirm the service, permissions, model and individual switches. Administrators with edit access review the excerpt before sending any analysis. Cached suggestions are encrypted and scoped to the site, user and inputs for up to 30 minutes. Failed attempts may count towards the daily analysis limit. The total is a request limit, not a currency budget. Disabling retains the key. Local deletion does not revoke a provider token. [AI guide](guide.md#ai-review)
 
 **403.** Check capabilities, renew the login and reopen the form. **409 or expired preview.** Recheck current values, field ownership and batch history before generating a fresh preview. If another editor changed the page, compare their work before proceeding.
 

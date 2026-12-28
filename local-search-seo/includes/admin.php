@@ -6,6 +6,8 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/sitemap-inspection.php';
 require_once __DIR__ . '/workspace-visuals.php';
 require_once __DIR__ . '/brand.php';
+require_once __DIR__ . '/ai-connection.php';
+require_once __DIR__ . '/ai-analysis.php';
 require_once __DIR__ . '/item-status.php';
 require_once __DIR__ . '/confirm.php';
 require_once __DIR__ . '/search-preview.php';
@@ -29,6 +31,8 @@ require_once __DIR__ . '/recommendations.php';
 require_once __DIR__ . '/mapping-check.php';
 
 function register_admin() {
+	add_action( 'wp_ajax_llq_ai_seo', __NAMESPACE__ . '\AI\seo_ajax' );
+	add_action( 'wp_ajax_llq_ai_connection', __NAMESPACE__ . '\AI\ajax' );
 	add_action( 'wp_ajax_llq_archive_check', __NAMESPACE__ . '\archive_check_ajax' );
 	add_action( 'admin_post_llq_archive_save', __NAMESPACE__ . '\archive_save_submit' );
 	add_action( 'wp_ajax_llq_share_batch', __NAMESPACE__ . '\share_batch_ajax' );
@@ -135,6 +139,7 @@ function add_settings_page() {
 			}
 		}
 		if ( $editor && in_array( $screen->post_type, audit_content_types(), true ) ) {
+			AI\enqueue_tools();
 			wp_enqueue_style( 'llq-editor-check', $assets . 'editor-check.css', array( 'local-search-seo-workspace' ), $ui );
 			wp_enqueue_script( 'llq-editor-check', $assets . 'editor-check.js', array( 'local-search-seo-workspace' ), $ui, true );
 		}
@@ -145,6 +150,8 @@ function add_settings_page() {
 			wp_enqueue_script( 'local-search-seo-output-status', $assets . 'output-status.js', array(), $ui, true );
 		}
 		if ( $settings === $hook ) {
+			wp_enqueue_script( 'local-search-seo-ai', $assets . 'ai.js', array(), $ui, true );
+			wp_enqueue_style( 'local-search-seo-ai', $assets . 'ai.css', array( 'local-search-seo-brand' ), $ui );
 			wp_enqueue_script( 'local-search-seo-settings', $assets . 'settings.js', array(), $ui, true );
 			wp_enqueue_script( 'local-search-seo-archive', $assets . 'archive.js', array(), $ui, true );
 		}
@@ -152,6 +159,7 @@ function add_settings_page() {
 			wp_enqueue_script( 'local-search-seo-visibility', $assets . 'visibility.js', array(), $ui, true );
 		}
 		if ( $audit === $hook ) {
+			if ( '' !== query_value( 'audit_item' ) ) { AI\enqueue_tools(); }
 			wp_enqueue_style( 'local-search-seo-audit', $assets . 'audit-page.css', array( 'local-search-seo-workspace' ), $ui );
 			wp_enqueue_script( 'local-search-seo-audit', $assets . 'audit.js', array(), PLUGIN_VERSION . '-site-check', true );
 		}
@@ -341,6 +349,7 @@ function render_settings_page() {
 			<a href="#llq-profile" data-llq-tab="profile"><?php echo wp_kses( ui_icon( 'profile' ), ui_icon_elements() ); ?><?php esc_html_e( '主体与模块', 'local-search-seo' ); ?></a>
 			<a href="#llq-organization" data-llq-tab="brand"><?php echo wp_kses( ui_icon( 'organization' ), ui_icon_elements() ); ?><?php esc_html_e( '机构资料', 'local-search-seo' ); ?></a>
 			<a href="#llq-sitemap-status" data-llq-tab="sitemap"><?php echo wp_kses( ui_icon( 'sitemap' ), ui_icon_elements() ); ?><?php esc_html_e( '站点地图', 'local-search-seo' ); ?></a>
+			<a href="#llq-ai" data-llq-tab="ai"><?php echo wp_kses( ui_icon( 'ai' ), ui_icon_elements() ); ?><?php esc_html_e( 'AI 接入', 'local-search-seo' ); ?></a>
 			<a href="#llq-data-policy" data-llq-tab="data"><?php echo wp_kses( ui_icon( 'data' ), ui_icon_elements() ); ?><?php esc_html_e( '卸载策略', 'local-search-seo' ); ?></a>
 		</nav>
 		<div class="llq-settings-content">
@@ -401,6 +410,7 @@ function render_settings_page() {
 			<?php render_sitemap_inspection(); render_map_exclusions(); ?>
 			<?php render_image_map_settings(); ?>
 		</section>
+		<?php AI\render(); ?>
 		<section class="llq-panel llq-policy" data-llq-tab-panel="data"><?php render_lifecycle_settings(); ?></section>
 		</div>
 		</div>
@@ -457,7 +467,7 @@ function render_editor_panel( $post ) {
 	</nav>
 	<section id="llq-editor-seo" data-llq-tab-panel="seo">
 	<?php render_editor_routing( $id, false ); ?>
-	<?php render_editor_check( $post ); ?>
+	<?php render_editor_check( $post ); AI\render_tools( $post, 'editor' ); ?>
 	<p>
 		<label for="local-seo-title"><strong>搜索标题</strong></label>
 		<input class="widefat" type="text" id="local-seo-title" placeholder="留空使用默认标题" name="local_search_seo[title]" value="<?php echo esc_attr( meta_value( $id, 'title' ) ); ?>" />

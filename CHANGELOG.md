@@ -4,6 +4,28 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.14.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.14.0) · 2026-12-28
+
+**可选的单页 AI 分析**　已有站点可以直接从 1.12.2 升级。原有站内检查、公开复检和 GEO 问答整理仍然无需 AI 账号。
+
+- **按需启用**　在「系统设置 → AI 接入」选择凌凌漆官方或自定义 OpenAI 兼容接口。标题建议、描述建议、关键词推荐、搜索意图和内容诊断各有独立开关，默认全部关闭。只需改标题时，可只开标题建议。
+- **先核对再发送**　具备站点管理权限且能编辑当前页面的用户，可在原生编辑器、兼容构造器或网站检查单页详情中打开分析。确认前核对目标接口、模型、已保存字段与正文摘录。即使只选一个任务，也请检查全部待发送资料。外部服务可能计费。
+- **逐项采用**　编辑器可填入候选标题、描述、目标词或读者意图。核对后再保存。网站检查详情仅供查看。内容诊断必须能在本次摘录中定位引文，不自动改写正文。
+- **用量控制**　全站每日分析上限默认 20 次，可设为 1–500 次。符合条件的相同结果可加密复用 30 分钟。命中缓存不占新次数，重新分析会跳过缓存。已知 token 用量与未返回用量的次数分别显示。
+
+**安装与升级**　[插件 ZIP](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip) · [SHA-256 摘要](https://github.com/bpvips/007SEOGEO/releases/download/v1.14.0/007SEOGEO-1.14.0.zip.sha256) · [AI 接入、发送范围与操作](docs/ai.zh-CN.md) · [升级与回退](docs/updates.md)
+
+**English** · Version 1.14.0 introduces optional AI assistance for one page at a time. Enable individual tasks in settings. All five start off. Administrators with permission to edit the page can review the destination, model, saved fields and excerpt before sending them to the selected provider. A request may incur charges. The editor lets you adopt individual suggestions before saving. The audit detail view remains read-only. Diagnostics must quote the reviewed excerpt. The default daily limit is 20 analyses per site, with encrypted reuse of matching results for up to 30 minutes. [User guide](docs/guide.md) · [Updates and rollback](docs/updates.md)
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
+### 1.13.0 · 仅本地交付 / Local build only
+
+加入可选的服务地址、密钥加密保存、模型列表、手填模型 ID 和固定消息连接测试。**此版本没有单独的 GitHub 发行包或标签。** 上述能力随 1.14.0 首次在 GitHub 发布。使用 1.13.0 本地包的站点，升级后请核对原接口与模型，按需开启单页功能。
+
+This local build introduced provider setup, encrypted credential storage, model selection and a fixed-message connection test. GitHub users receive these features in 1.14.0 without an intermediate install.
+
 ## [1.12.2](https://github.com/bpvips/007SEOGEO/releases/tag/v1.12.2) · 2026-12-28
 
 **后台界面与报告阅读**　从总览直接进入待办页面，先看具体问题，需要时再展开原始证据。原有 SEO 和 GEO 规则、站点资料与输出分工保持不变。

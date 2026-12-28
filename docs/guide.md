@@ -2,14 +2,14 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.12.2**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. You can do this without an AI account.
+This guide covers **1.14.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
 | 优化总览 · Overview | [Install and run your first check](#first-run), test homepage access and select a priority task |
 | SEO 优化 · SEO | [Read an audit](#reading-the-audit), [inspect public HTML](#reviewing-the-public-response), [edit content](#edit-a-page-and-verify-the-outcome), [make bulk edits](#bulk-editing-migration-and-recovery) or [fix old URLs](#old-urls-and-team-access) |
 | GEO 优化 · GEO | [Review facts, citations and questions](#geo-and-published-qa) for one page |
-| 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification) and [check paginated listings](#paginated-archives) |
+| 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification), [check paginated listings](#paginated-archives) or [enable selected AI features](#ai-review) |
 
 ## First run
 
@@ -98,6 +98,38 @@ Use only verifiable facts. An inquiry-only catalog may have no public offer. Lea
 
 In the description template for a product type, try `{页面标题} | {属性:Material}` with the exact public attribute label. Preview first. Missing or conflicting attributes are omitted. In **系统设置 → 机构资料**, save organization and navigation settings separately from the GEO brand record. Include public sources where possible.
 
+<a id="ai-review"></a>
+
+## Optional AI analysis for one page
+
+For a first trial, enable just **标题建议** (title suggestions). Opening a post, previewing the excerpt and saving settings do not call the model. Site checks, public inspections and GEO answer editing work independently.
+
+### Choose which features to enable
+
+1. As an administrator, open **凌凌漆 SEO + GEO → 系统设置 → AI 接入** over HTTPS. Turn on **启用 AI 接入**. Keep the default Linglingqi endpoint `https://newapi.bpvips.com/v1` or choose **自定义接口** and enter the HTTPS base URL of a trusted OpenAI-compatible provider. Custom endpoints need public IPv4, port 443 and Chat Completions support. A bare origin gets `/v1`. Include the complete path if the provider uses another prefix.
+2. Enter your API key without the Bearer prefix. Confirm the destination before choosing **读取模型** to retrieve model IDs, or enter an ID manually. The optional **测试连接** sends a fixed test message with generation parameters and may incur charges. A text response confirms connectivity. The model must also support the structured responses required for analysis.
+3. Under **单页 AI 功能**, switch on the individual tasks you need, set the site-wide daily limit and select **保存设置**. On a new installation the main switch and all five tasks start off. An existing connection without task preferences also starts with no tasks selected. When all tasks are off, the analysis panel stays hidden.
+
+| Task | What you can do |
+| --- | --- |
+| 标题建议 and 描述建议 | Compare up to three candidates per field. Choose one to fill the corresponding SEO title or description |
+| 关键词推荐 | Pick one of up to eight candidates as the focus phrase. Suggestions have no measured search volume and do not populate legacy Meta Keywords |
+| 搜索意图 | Read the explanation and optionally apply the suggested reader intent |
+| 内容诊断 | Review up to five findings with quotations from the excerpt. Edit the original content yourself |
+
+### Review the exact input and apply a suggestion
+
+1. Use an account with both site administration and permission to edit the post. Open **AI 页面分析** in a supported native editor or compatible builder SEO panel. A single record under **SEO 优化 → 网站检查 → 查看详情** offers read-only suggestions. Private, password-protected and unsupported content is excluded.
+2. Choose one or more tasks and inspect **本次发送内容**. The source is the **saved page**. Unsaved editor or builder changes are not included automatically. Save and select **重新读取本站** to refresh the sample, or revise just the excerpt for this request. It accepts 1–3,200 plain-text characters. You can supply an excerpt for an empty draft.
+3. **Review all fields even for a title-only request.** The provider receives the page name, search title, page description, focus phrase, reviewed excerpt, task instructions, model ID and generation settings. Requests use your API key and expose the server IP to the provider. The plugin attempts to mask common contact details, URLs and keys. Remove sensitive material yourself or cancel if you cannot remove it. Check the provider's data policy, destination, model and usage estimate before selecting **发送并分析** and confirming.
+4. Check facts before using **采用**. This fills the current editor field only. Use **还原** before saving to restore its earlier value. If the field has since changed, review the current value first. Save or update the post in WordPress, or choose **保存 SEO 设置** in the builder and save the canvas separately. Recheck the public URL. Existing output ownership still applies.
+
+### Usage, caching and disabling AI
+
+- The default daily limit is **20 analyses** across the site. Choose 1–500 per site-local calendar day. Selecting multiple tasks in a single analysis uses at most one model call. Model listing and connection tests do not use this allowance. The plugin reserves a slot before dispatch, so failed requests and timeouts can count. The input estimate excludes system instructions. Output is capped at 2,000 tokens. Settings show reported usage and calls with missing usage. Check the provider's bill for actual costs.
+- Encrypted results can be reused for up to 30 minutes for the same user, page, configuration, sample and tasks. **优先读取缓存** checks for a matching result first. A cache hit uses no allowance. If it expires, confirming can send a new request. **重新分析** explicitly bypasses the cache and may incur another charge. Reload the saved sample if the page or configuration changed.
+- Turn off individual tasks and save to keep the others. Turning off the main switch and selecting **保存并停用** retains your saved connection and preferences. The key is encrypted locally. Changing provider, endpoint or WordPress security keys may require re-entry. **删除密钥与配置** removes the local connection and resets the choices and limit. To revoke the key, use the provider's console. See the [AI guide in Chinese](ai.zh-CN.md).
+
 ## Sharing and verification
 
 - In **分享与图片**, supply a public image when using Open Graph. Recheck the standard page. Open **分享卡片**, review eligible missing groups, select only what you want and confirm. For two or three eligible pages, preview the group together. You can disable groups individually. A fresh render receipt applies to that request only.
@@ -176,6 +208,6 @@ Within 15 minutes confirm the archive, page range and any narrowly scoped handof
 2. Under **跳转规则 → 新增规则**, enter the exact old path, such as `/old-guide/`. Preserve its trailing slash. For a permanent move select 301 and provide a full same-site destination or its content ID. A 410 rule needs no destination.
 3. Test the old path anonymously and confirm the final page. Pause, edit or remove an incorrect rule. Update links at their source. Recheck **公开网址检查** and run **内链与死链**. The link checker only counts confirmed HTTP 404 and 410 responses as dead links.
 
-**Before removing the plugin**, check **系统设置 → 卸载策略**. By default deletion retains plugin data. Opting into cleanup removes site-specific settings, fields, batches, reports, routes and eligible GEO data upon deletion. Published Q&A remains in post content. Review and withdraw managed insertions first if needed.
+**Before removing the plugin**, check **系统设置 → 卸载策略**. By default deletion retains plugin data. Decide whether to remove the locally stored AI key first. Opting into cleanup removes the site's AI configuration and usage records, settings, fields, batches, reports, routes and eligible GEO data upon deletion. Published Q&A remains in post content. Review and withdraw managed insertions first if needed.
 
 See [reports and troubleshooting](operations.md) for retention periods, stale data and recovery steps.

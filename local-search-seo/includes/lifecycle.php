@@ -62,7 +62,7 @@ function render_lifecycle_settings(): void {
 	$cleanup = lifecycle_cleanup_enabled();
 	echo '<h2 id="llq-data-policy">卸载与数据保留</h2>';
 	echo '<p>当前状态：<strong>' . ( $cleanup ? '删除插件时清理本站插件数据' : '删除插件时保留本站插件数据' ) . '</strong>。停用插件只停止清理任务。</p>';
-	echo '<p>清理将移除本站 SEO 设置和字段、GEO 档案与可归属草稿、检测记录、批次历史和跳转规则。保留文章、页面和已发布的 GEO 正文。</p>';
+	echo '<p>清理将移除本站 AI 配置、密钥与用量记录、SEO 设置和字段、GEO 档案与可归属草稿、检测记录、批次历史和跳转规则。保留文章、页面和已发布的 GEO 正文。</p>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="llq_uninstall_policy">';
 	wp_nonce_field( 'llq_uninstall_policy' );
 	echo '<p><label><input type="checkbox" name="confirm_cleanup" value="1"> 我已备份，确认将来删除插件时清理本站插件数据。</label></p>';
@@ -84,6 +84,9 @@ function lifecycle_uninstall_site(): void {
 	// A just-deactivated plugin can still have its audit hooks loaded in this request.
 	delete_metadata( 'user', 0, '_llq_public_pending_' . get_current_blog_id(), '', true );
 	delete_metadata( 'user', 0, '_llq_share_history_' . get_current_blog_id(), '', true );
+	delete_option( 'llq_ai_connection' );
+	delete_option( 'llq_ai_usage' );
+	delete_option( 'llq_ai_inflight' );
 	delete_option( 'llq_map_exclusions' );
 	delete_option( 'llq_outline_first_run' );
 	delete_option( 'llq_audit_probe_lock' );

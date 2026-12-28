@@ -2,7 +2,7 @@
 Requires at least: 6.8
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.12.2
+Stable tag: 1.14.0
 License: GPL v3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -15,6 +15,14 @@ Check page titles, descriptions, links, images and structured data in WordPress.
 Site owners can assign output to a theme or another SEO plugin. The inspection tool reports what the server returned, including missing or conflicting metadata. A preview is kept separate from the public response. The plugin only enables eligible sharing tags after explicit confirmation.
 
 Site checks store local findings and link information in the site database. Administrators can review suggested focus phrases, compare proposed edits and undo eligible changes. Public checks send anonymous requests to the current site. A proxy or page cache can prevent verification. Removing the plugin keeps data by default. An administrator can opt into cleanup before uninstalling. Published content is preserved.
+
+= 可选的 AI 接入 =
+
+默认关闭。在「系统设置 → AI 接入」选择凌凌漆官方 https://newapi.bpvips.com/v1 或自己信任的 OpenAI 兼容 HTTPS 基础地址。仅填写本站管理员自己的服务密钥。读取账号可用模型或手填模型 ID。关闭保留资料，删除配置会移除本站保存的密钥。密钥使用 WordPress 的站点安全材料加密后存在本站数据库，迁移或更换安全密钥后可能需要重填。
+
+仅在管理员明确操作并确认时，读取模型向所选接口的 /models 发送密钥，测试连接向 /chat/completions 发送密钥、模型 ID、固定文本 Reply with OK. 和非流式参数（max_tokens 16）。服务方可见服务器 IP。测试可能计费。读取模型与连接测试不上传页面资料。保存设置、原有站内检查和前台访问都不触发 AI 请求。启用前请核对服务商的条款、数据政策和计费。官方服务入口 https://newapi.bpvips.com/ ，自定义服务请向服务商索取说明。
+
+开启单页 AI 功能后，有页面编辑权限的管理员可以分别请求搜索标题、描述、关键词、搜索意图和内容诊断。五项默认关闭。管理员确认后，插件向同一聊天接口发送服务密钥、模型 ID、任务指令、页面名称、搜索标题、描述、目标词和最多 3200 字符的正文摘录。请先核实发送范围，移除个人资料、保密信息及密钥。模型调用可能计费，按站点时区每天默认最多 20 次分析，失败的请求也可能计入。本站按用户和内容加密缓存建议 30 分钟并记录当日汇总用量。建议只在编辑器采用后填入表单，仍需自行保存。清理卸载会移除配置及用量记录。
 
 == Installation ==
 在 WordPress 的「插件 → 安装插件 → 上传插件」安装 ZIP。启用后从「凌凌漆SEO|GEO」进入四个模块。
@@ -35,6 +43,12 @@ Site checks store local findings and link information in the site database. Admi
 停用保留数据。删除插件也默认保留数据。在「系统设置 → 卸载与数据保留」可以明确确认下次删除插件时清理本站的插件资料与维护记录。已发布的正文保留。多站点使用每站独立策略，历史无法归属站点的 GEO 草稿保留。
 
 == Changelog ==
+
+= 1.14.0 =
+* 五项独立的 AI 功能开关，编辑器和网站检查详情支持单页分析。先核对摘录再发送，按需采用或还原。支持每日上限、已知用量和限时缓存。
+
+= 1.13.0 =
+* 新增可选 AI 接入与手动连接测试，支持官方服务、自定义 OpenAI 兼容地址、读取模型列表及手填模型 ID。原有站内功能无需 AI 密钥。
 
 = 1.12.2 =
 * 更新管理菜单、工作区、编辑器和构造器中的品牌标识。仅使用本地资源，不更改网站前台图标或机构资料。
@@ -153,7 +167,7 @@ v1.0.0 增加四模块导航、统一报告总览、独立 GEO 品牌档案与�
 固定提交：2eb2e8e962ea6f4b025dc29e1f164940cd4ff945
 源代码：https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags
 上游版权：Copyright (C) 2010–2025 Tran Ngoc Tuan Anh.
-本地版本 1.12.2。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
+本地版本 1.14.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
 
 includes/frontend.php 改编自 Context、Title、Description、CanonicalUrl。保留首页与单页分流、摘要输出和规范网址分页等处理，改用本站字段和 WordPress 的原生标题及 robots 输出。
 includes/excerpt.php 改编自 Helper 的文本清理与截取逻辑，直接处理已保存内容。移除了上游模板渲染和短代码执行。

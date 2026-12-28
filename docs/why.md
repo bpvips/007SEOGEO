@@ -1,6 +1,6 @@
 # 适用场景与优势 · Why 007SEOGEO
 
-[中文功能全览](features.zh-CN.md) · [图解教程](tutorial.zh-CN.md) · [中文使用指南](guide.zh-CN.md) · [English guide](guide.md) · [更新记录 / Changelog](../CHANGELOG.md)
+[中文功能全览](features.zh-CN.md) · [AI 接入与单页分析](ai.zh-CN.md) · [图解教程](tutorial.zh-CN.md) · [中文使用指南](guide.zh-CN.md) · [English guide](guide.md) · [更新记录 / Changelog](../CHANGELOG.md)
 
 ## 先判断是否适合你的站点
 
@@ -14,7 +14,7 @@
 | 内容站或知识库 | 发布前检查标题层级、重复段落和内链，复核作者、日期和出处 | 编辑建议不等于排名规则，常青内容不必定期改日期 |
 | 开发者或代运营团队 | 区分负责方，比较不同页面，按字段恢复修改，提供只读进度摘要 | 个人趋势会过期，不能当作永久团队审计日志 |
 
-## 五个可以自己验证的特点
+## 六个可以自己验证的特点
 
 ### 1. 找得到应该修改的位置
 
@@ -34,17 +34,23 @@
 
 **试一试**　打开一份产品说明，把同一型号在参数表和正文中的数值、单位及条件逐项对照。遇到差异时，先向资料负责人核实，避免自动选取任一值。
 
-### 4. 核心流程在本站完成
+### 4. 基础检查和问答编辑可以独立运行
 
-启动检查不需要购买模型额度。站内读取与编辑分析使用本地资料。公开复检会访问站点的公开地址，因此仍依赖主机网络，流量也可能经过站点自己的代理或 CDN。
+不接入模型，也可以检查站内内容、预览搜索结果、整理 GEO 问答。公开复检会访问站点的公开地址，因此仍依赖主机网络，流量也可能经过站点自己的代理或 CDN。可选的 AI 页面分析另需确认数据发送范围。
 
 **试一试**　先在没有任何 AI 服务配置的站点运行基础检查，再到可公开访问的测试站运行匿名复检。两者使用的证据不同。
 
 ### 5. 先看到结论，再展开依据
 
-1.12.2 将优先问题放在总览，网站检查保留规则、范围与分项状态，长证据按需展开。公开复检的附加选项在勾选后显示额外请求次数。界面使用随包提供的品牌图形，右上角可关闭动效，系统的减少动态效果偏好优先生效。
+总览列出优先问题，网站检查保留规则、范围与分项状态，长证据按需展开。公开复检的附加选项在勾选后显示额外请求次数。界面使用随包提供的品牌图形，右上角可关闭动效，系统的减少动态效果偏好优先生效。
 
 **试一试**　在测试站的普通文章中放一张缺少 `alt` 属性的图片。复检后，从「最近公开复检」展开待核对的图片证据。再对照一张有意使用 `alt=""` 的装饰图，确认是否需要编辑。媒体库、页面正文和主题模板可能使用不同的文字。
+
+### 6. 可以把 AI 限定在一个具体任务上
+
+例如你只想比较几个搜索标题。在「系统设置 → AI 接入」保存服务与模型，只开启「标题建议」。在有权编辑的页面打开「AI 页面分析」，先看摘录和当前字段。选择「标题建议」限定了模型的输出任务，**页面名称、搜索标题、描述、目标词和正文摘录仍可能一起发送**。若有不宜外发的信息，先处理或取消。
+
+**试一试**　在测试站选一篇可公开的文章。先确认预览阶段没有模型调用，再决定是否付费发送。采用一个标题后，在保存前还原，确认描述与正文没有改变。相同结果可限时复用，重新分析可能再次计费。详见[如何控制分析范围和费用](ai.zh-CN.md)。
 
 ## 哪些需求需要配合其他工具
 
@@ -71,7 +77,8 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 2. **Check recovery.** Fill an empty field on two pages, then edit one manually. Undo the batch. Verify the manual edit survives and the untouched page returns to its earlier state.
 3. **Check an actual claim.** Compare a model number and measurement in the body and the table. Verify the unit and conditions before acting on a discrepancy. A page can pass a metadata check and still need evidence.
 4. **Check local operation.** Run a saved-content audit without an AI account. Run anonymous inspection separately on a publicly reachable site. Those requests can traverse your own host, reverse proxy or CDN.
-5. **Inspect a finding.** Compare an image missing its `alt` attribute with a decorative image that has `alt=""`. Expand the public evidence and identify the right source to edit. Version 1.12.2 also lets you switch off motion in the workspace and respects reduced motion preferences.
+5. **Inspect a finding.** Compare an image missing its `alt` attribute with a decorative image that has `alt=""`. Expand the public evidence and identify the right source to edit. The workspace also respects reduced motion preferences and lets you turn off animations.
+6. **Try just one AI task.** Enable title suggestions only. Open a non-sensitive sample page as an administrator who can edit it. Review the saved page name, search title, description, focus phrase and excerpt before confirming. The task switch controls the requested suggestions. The provider can still receive all of those fields. Try a candidate and restore the previous value before saving.
 
 ### When the same result calls for different actions
 
@@ -82,7 +89,9 @@ A common failure is easy to reproduce. The editor shows *Night sky guide*, yet t
 | A removed URL is absent from the sitemap but still returns 404 | Find the pages linking to it. Removing a sitemap entry leaves existing links intact. |
 | A product has no public price | Keep the inquiry workflow. Add an offer only when the corresponding price and currency are public and accurate. |
 
-Saved-content checks use local data. The GitHub distribution separately contacts GitHub for release metadata and installation assets. See [updates](updates.md) for channel details.
+Saved-content checks and the GEO Q&A editor work without an AI account. Optional AI analysis sends reviewed inputs to the configured provider after confirmation when a new request is needed. It may incur charges. The default limit is 20 analyses per site per day. Reusing a matching encrypted result within 30 minutes avoids a new call. Read the [user guide](guide.md) and the [AI setup guide in Chinese](ai.zh-CN.md) before enabling it.
+
+The GitHub distribution separately contacts GitHub for release metadata and installation assets. See [updates](updates.md) for channel details.
 
 For search impressions, clicks, rankings or a verified AI citation, use evidence from the relevant service. For membership pages, client-side rendering or region-specific responses, test with the relevant browser and location. Keep a separate full-site backup.
 

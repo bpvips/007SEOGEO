@@ -33,6 +33,7 @@ function builder_editor_scripts(): void {
 function builder_editor_styles(): void {
 	if ( ! builder_document_id() ) { return; }
 	$url = plugin_dir_url( __DIR__ ) . 'assets/';
+	AI\enqueue_tools();
 	wp_enqueue_style( 'llq-editor-check', $url . 'editor-check.css', array(), ASSET_VERSION );
 	wp_enqueue_style( 'llq-builder-editor', $url . 'builder-editor.css', array( 'llq-editor-check' ), ASSET_VERSION );
 }
@@ -65,7 +66,7 @@ function builder_editor_panel(): void {
 			<header><strong>凌凌漆 SEO</strong><button type="button" data-close aria-label="关闭 SEO 面板">关闭</button></header>
 			<p class="llq-builder-info">当前画布 · <?php echo esc_html( $post->post_title ?: '未命名内容' ); ?></p>
 			<?php render_editor_routing( $id, true ); ?>
-			<?php render_editor_check( $post ); ?>
+			<?php render_editor_check( $post ); AI\render_tools( $post, 'builder' ); ?>
 			<?php $native = get_edit_post_link( $id, 'raw' ); if ( $native ) : ?>
 				<a target="_blank" rel="noopener" href="<?php echo esc_url( add_query_arg( 'llq_panel', 'social', $native ) ); ?>">分享与图片（原生编辑器）↗</a>
 			<?php endif; ?>

@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.12.2。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.14.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.12.2. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.14.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.12.2.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.12.2.zip
+python tests/build-release.py 007SEOGEO-1.14.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.14.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,27 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1140"></a>
+
+## 1.14.0 验证与限制 · Validation and limits
+
+[AI 配置和数据发送说明](ai.zh-CN.md) · [English guide](guide.md#ai-review) · [版本日志](../CHANGELOG.md)
+
+| 入口 | 代码和回归 |
+| --- | --- |
+| 管理员接入与五项偏好 | [设置](../local-search-seo/includes/ai-connection.php) · [请求](../local-search-seo/includes/ai-client.php) · [连接测试](../tests/ai-probes.php) |
+| 单页分析 | [权限、摘录与缓存](../local-search-seo/includes/ai-analysis.php) · [每日次数](../local-search-seo/includes/ai-usage.php) · [权限回归](../tests/ai-analysis-probes.php) |
+| 模型输出 | [提示与校验](../local-search-seo/includes/ai-seo-model.php) · [异常响应测试](../tests/ai-model-probes.php) |
+| 编辑器与网站检查 | [面板](../local-search-seo/includes/ai-editor.php) · [交互](../local-search-seo/assets/ai-editor.js) |
+
+- 在隔离 WordPress 中关闭全部单项，检查文章和网站检查详情没有分析入口。只启用标题后，在旧窗口提交额外任务，核对服务器拒绝且不占次数。用编辑权限不足的账户复测。启用后先预览，取消确认，此时服务商不应收到页面。
+- 在测试站分别验证采用、还原、随后人工修改、缓存复用、强制重算以及次数耗尽。测试已覆盖原生编辑器、凌凌漆构造器和 Elementor 4.3.6 的主要交互。构造器截图和交互测试使用受控服务响应，隔离环境不执行构造器后台联网更新。未对所有主题、第三方服务与构造器版本作兼容保证。
+- 本机回归使用 PHP 7.4.33 和 8.3.30，配合 WordPress 自带 Sodium 兼容层。AI 测试可直接运行，无需密钥。若 CLI 缺少加密实现，测试会验证禁止明文降级并标明跳过的加密场景。完整验证请启用 Sodium。单独用一个自写的非敏感测试样本验证了官方服务的一次合并分析和命中缓存，不公开密钥或账号数据。
+- 用量锁在每站的 options 表内借助唯一键申请，锁定期间不保持数据库事务。为保证并发互斥，使用了两处带说明的原子 SQL 和一处按租约删除。额度预扣用于防止超时重试导致超支，实际付费以服务商账单为准。原插件仍不主动轮询、生成或发布 AI 内容。
+- 目录构建用 Plugin Check 2.2.0 的 36 个检查项在 new 和 update 模式无报告问题。GitHub 版包含自己的更新器。本次没有提交新的 WordPress.org 审核文件。
+
+GitHub Actions runs the offline probes. It does not call the model provider. Test a service only with consent, a limited token and a non-sensitive excerpt. When upgrading from the local connection preview, verify that the credential stays readable and the five new feature switches stay off.
 
 <a id="checks-122"></a>
 

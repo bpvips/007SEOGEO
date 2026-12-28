@@ -30,6 +30,7 @@ function ui_icon_elements(): array {
 
 function ui_icon( string $key ): string {
 	static $lines = array(
+		'ai'          => 'M9 3v4m6-4v4M6 7h12v4a6 6 0 0 1-12 0V7Zm-2 0h16m-8 10v4',
 		'pulse'       => 'M2 12h4l3-8 5 16 3-8h5',
 		'still'       => 'M5 7h14M5 12h14M5 17h14',
 		'overview'    => 'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
