@@ -78,7 +78,7 @@ def verify():
         subprocess.run(["node", "--check", str(path)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "sitemap-probes.php"), str(PLUGIN)], check=True)
-    for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php", "image-index-probes.php", "schema112-probes.php", "memory121-probes.php", "archive121-probes.php", "cache121-probes.php", "scope117-probes.php", "headings118-probes.php", "schema118-probes.php", "empty118-probes.php"):
+    for probe in ("paging-probes.php", "image-probes.php", "share-batch-probes.php", "image-index-probes.php", "schema112-probes.php", "memory121-probes.php", "archive121-probes.php", "cache121-probes.php", "scope117-probes.php", "headings118-probes.php", "schema118-probes.php", "empty118-probes.php", "ai-ui119-probes.php"):
         subprocess.run(["php", str(ROOT / "tests" / probe)], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "update-probes.php")], check=True)
     for probe in ("admin-submit-probes.php", "ai-facts-probes.php", "ai-related-probes.php", "ai-history-probes.php"):

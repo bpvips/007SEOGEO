@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.18.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.19.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.18.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.19.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.18.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.18.0.zip
+python tests/build-release.py 007SEOGEO-1.19.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.19.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,16 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1190"></a>
+
+## 1.19.0 测试与范围 · Validation and limits
+
+- [AI 面板与权限检查](../tests/ai-ui119-probes.php)覆盖总开关已开但无分项、受保护内容、编辑权限及配置保密。运行 php tests/ai-ui119-probes.php 或 python tests/verify.py。
+- 本地 WordPress 7.1.4 中检查设置、取消发送、候选、采用、手工修改、还原及保存后记录。另核对原生区块编辑器、凌凌漆构造器 1.11.1 和 Elementor 4.3.6。桌面浏览器测试视口为 320–1440 像素。
+- 在 WordPress 6.8.3、7.1.4 和 7.2 的隔离副本中从 1.18.0 覆盖升级，核对搜索信息、输出分工、分页规则、分享记录及模型选择。目录构建单独运行 Plugin Check。
+
+The UI tests use controlled responses and test credentials in isolated WordPress installations. They check the interaction and permissions without billing a live model or measuring its output quality.
 
 <a id="checks-1180"></a>
 

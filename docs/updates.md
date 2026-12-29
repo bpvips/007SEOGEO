@@ -2,28 +2,28 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.18.0 · Self-hosted WordPress release
+适用版本 1.19.0 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.18.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.18.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip.sha256) | 校验文件 · Checksum file |
-| [v1.18.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.19.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.19.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip.sha256) | 校验文件 · Checksum file |
+| [v1.19.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.18.0 升级提示
+### 1.19.0 升级提示
 
-1.18.0 可从 1.17.0 直接升级。备份站点文件和数据库。刷新编辑器，运行一次「网站检查」和「公开网址检查」，再按需补查内链。旧快照保留到到期，历史样本不具备全部新增证据。
+从 1.18.0 可直接升级。建议先备份数据库与插件目录。升级后刷新后台、编辑器和构造器，保留原有 AI 配置与选择。仅开启总开关但没有选择功能时，需在「系统设置 → AI 接入」选择功能并保存。详见 [AI 操作教程](ai.zh-CN.md)。
 
 | 当前情况 | 建议操作 |
 | --- | --- |
-| GitHub 版 1.9.8.1 至 1.17.0 | 检查更新或上传本页 ZIP。更新后核对内容页、分类和产品的实际标签 |
+| GitHub 版 1.9.8.1 至 1.18.0 | 直接检查更新或上传本页 ZIP。升级后核对开关、每日上限和编辑器入口 |
 | 本地接入测试版 1.13.0 | 保留原连接，新增单项默认关闭。请逐一确认是否开放。无需去 GitHub 寻找 1.13.0 安装包 |
 | 1.9.8 或更早 | 先核对摘要并手动替换一次 |
 | 目录渠道 | 两个渠道共用目录名。覆盖会切换更新来源。要保留 WordPress 自有更新渠道，请勿用 GitHub 版覆盖 |
 
-需要回退时先备份，再上传 [1.17.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) 覆盖。不要先卸载。重新运行检查以生成对应版本的报告。回退文件不会撤销编辑者已保存的页面修改。
+若需回退，先备份，再上传 [1.18.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) 覆盖，不必先卸载。回退版本不会撤销已保存的页面和 SEO 字段。
 
 从更早版本跨级升级时，请重新抽查归档分页和图片子地图，检查 WordPress 计划任务能否运行。图片子地图首次生成时可能暂时返回 503。若需回到 1.12.0，先移除不再需要的归档分页规则，停用当前版以取消图片刷新任务，再覆盖旧包并启用。详见[版本沿革](history.zh-CN.md)。
 
@@ -69,7 +69,7 @@
 
 ## English · Upgrade checklist
 
-**Version 1.18.0.** Upgrade directly from [1.17.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0). Back up files and the database, reload the editor and restart the saved and public checks. Replace the files with the previous package to roll back. Do not uninstall first.
+**Version 1.19.0.** Upgrade from [1.18.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0), reload the editor and check your existing AI selections. Use the previous ZIP to roll back after a backup. Do not uninstall first.
 
 **Before updating.** Verify WordPress 6.8+, PHP 7.4+, the required extensions and public connectivity. Keep the current plugin files and a full database backup. CSV and JSON exports cover only selected records. Keep your own old ZIP, particularly for versions predating the first GitHub release.
 
@@ -96,7 +96,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.18.0.zip'
+$zip = '007SEOGEO-1.19.0.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -106,19 +106,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.18.0.zip.sha256
+sha256sum -c 007SEOGEO-1.19.0.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.18.0.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.19.0.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-6913829b6f2f67ec110099d9cec7e07c990afe220c2c2acfdf058e223613c227
+89e3c4d1a875396cf52fc8d0152b3099926ae2aacb0f495995a21d0a0a4c56d1
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

@@ -467,7 +467,7 @@ function render_editor_panel( $post ) {
 	</nav>
 	<section id="llq-editor-seo" data-llq-tab-panel="seo">
 	<?php render_editor_routing( $id, false ); ?>
-	<?php render_editor_check( $post ); AI\render_tools( $post, 'editor' ); ?>
+	<?php render_editor_check( $post ); AI\render_setup_hint( $post ); AI\render_tools( $post, 'editor' ); ?>
 	<p>
 		<label for="local-seo-title"><strong>搜索标题</strong></label>
 		<input class="widefat" type="text" id="local-seo-title" placeholder="留空使用默认标题" name="local_search_seo[title]" value="<?php echo esc_attr( meta_value( $id, 'title' ) ); ?>" />

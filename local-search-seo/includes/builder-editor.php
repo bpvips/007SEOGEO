@@ -66,7 +66,7 @@ function builder_editor_panel(): void {
 			<header><strong>凌凌漆 SEO</strong><button type="button" data-close aria-label="关闭 SEO 面板">关闭</button></header>
 			<p class="llq-builder-info">当前画布 · <?php echo esc_html( $post->post_title ?: '未命名内容' ); ?></p>
 			<?php render_editor_routing( $id, true ); ?>
-			<?php render_editor_check( $post ); AI\render_tools( $post, 'builder' ); ?>
+			<?php render_editor_check( $post ); AI\render_setup_hint( $post ); AI\render_tools( $post, 'builder' ); ?>
 			<?php $native = get_edit_post_link( $id, 'raw' ); if ( $native ) : ?>
 				<a target="_blank" rel="noopener" href="<?php echo esc_url( add_query_arg( 'llq_panel', 'social', $native ) ); ?>">分享与图片（原生编辑器）↗</a>
 			<?php endif; ?>

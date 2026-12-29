@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.18.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.19.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
 
@@ -71,7 +71,7 @@ Explanations use up to five local rule IDs and captions from the reviewed page. 
 
 **Review history.** Up to eight encrypted analysis summaries per administrator and page expire within 30 days. Clearing transient data may remove them sooner. After saving an adopted title or description, recheck the standard URL to compare it with public HTML. Run a new check after an output setting changes.
 
-**Optional AI.** Cross-page analysis adds only the selected candidates’ temporary references, names, focus phrases, summaries and link flags. Confirm the service, permissions, model and individual switches. Administrators with edit access review the excerpt before sending any analysis. Cached suggestions are encrypted and scoped to the site, user and inputs for up to 30 minutes. Failed attempts may count towards the daily analysis limit. The total is a request limit, not a currency budget. Disabling retains the key. Local deletion does not revoke a provider token. [AI guide](guide.md#ai-review)
+**Optional AI.** If the connection is enabled but the analysis panel is missing, select at least one task, save and reload the editor. Verify site management and editing permissions. Cross-page analysis adds only the selected candidates’ temporary references, names, focus phrases, summaries and link flags. Confirm the service, permissions, model and individual switches. Administrators with edit access review the excerpt before sending any analysis. Cached suggestions are encrypted and scoped to the site, user and inputs for up to 30 minutes. Failed attempts may count towards the daily analysis limit. The total is a request limit, not a currency budget. Disabling retains the key. Local deletion does not revoke a provider token. [AI guide](guide.md#ai-review)
 
 **403.** Check capabilities, renew the login and reopen the form. **409 or expired preview.** Recheck current values, field ownership and batch history before generating a fresh preview. If another editor changed the page, compare their work before proceeding.
 

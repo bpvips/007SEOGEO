@@ -839,7 +839,7 @@ function render_audit_detail( ?array $row, array $args, string $key, array $summ
 					<a class="button" href="<?php echo esc_url( audit_public_review_url( $row, $url ) ); ?>">复检公开页面</a>
 				</div>
 			</section>
-			<?php if ( $post instanceof \WP_Post ) { AI\render_tools( $post, 'audit' ); } ?>
+			<?php if ( $post instanceof \WP_Post ) { AI\render_setup_hint( $post ); AI\render_tools( $post, 'audit' ); } ?>
 			<?php render_audit_evidence( $row, $post ); ?>
 		<?php endif; ?>
 	</div>

@@ -3,6 +3,39 @@ namespace LocalSearchSEO\AI;
 
 defined( 'ABSPATH' ) || exit;
 
+function feature_groups(): array {
+	return array(
+		'搜索展示' => array( 'title', 'description', 'keywords' ),
+		'内容优化' => array( 'intent', 'diagnosis', 'explain', 'rewrite' ),
+		'页面关联' => array( 'links', 'overlap' ),
+	);
+}
+
+/** Allow an administrator to find the missing switch without enabling any task or loading AI tools. */
+function render_setup_hint( \WP_Post $post ): void {
+	if ( ! current_user_can( 'manage_options' ) || ! secure_admin() ) { return; }
+	$config = settings();
+	if ( ! $config['enabled'] || $config['features'] || ! can_analyze( $post ) ) { return; }
+	echo '<p class="llq-ai-setup-hint"><strong>AI 助手</strong> · 尚未选择优化功能。 <a href="' .
+		esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-ai' ) ) .
+		'" target="_blank" rel="noopener noreferrer">选择功能 ↗</a> 保存后刷新本页。</p>';
+}
+
+/** Keep the action label short. Descriptions explain the result an editor will see. */
+function feature_descriptions(): array {
+	return array(
+		'title'       => '对比不同写法，挑选搜索结果里的标题',
+		'description' => '用一段话说明页面能解决什么问题',
+		'keywords'    => '从正文中找出适合本页的目标词',
+		'intent'      => '判断读者想了解、比较还是购买',
+		'diagnosis'   => '找出内容缺口和优先修改的地方',
+		'explain'     => '把本站的检查结果变成具体改法',
+		'rewrite'     => '逐句对照原文和建议，按需复制',
+		'links'       => '从正文定位适合添加站内链接的原句',
+		'overlap'     => '比较已选页面，明确各自适合回答的问题',
+	);
+}
+
 function render(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	if ( ! secure_admin() ) {
@@ -10,105 +43,162 @@ function render(): void {
 		echo '<p>请先为 WordPress 后台启用 HTTPS，再填写密钥。原有 SEO 和 GEO 功能仍可使用。</p></section>';
 		return;
 	}
-	$config = settings();
-	$state  = saved_state( $config );
+	$state  = saved_state( settings() );
 	$custom = 'custom' === $state['service'];
 	$usage  = function_exists( __NAMESPACE__ . '\usage_today' ) ? usage_today() : null;
+	$labels = feature_labels();
+	$copy   = feature_descriptions();
+	$icons  = array( 'inspect', 'guide', 'paths' );
+	$types  = array();
+	foreach ( \LocalSearchSEO\audit_content_types() as $type ) {
+		$object = get_post_type_object( $type );
+		if ( ! $object || ! $object->show_ui || ! $object->show_in_menu || ! current_user_can( $object->cap->edit_posts ) ) { continue; }
+		// Some builders expose UI fragments as public types nested in their template libraries.
+		if ( is_string( $object->show_in_menu ) ) {
+			$parent = array();
+			wp_parse_str( (string) wp_parse_url( $object->show_in_menu, PHP_URL_QUERY ), $parent );
+			if ( is_string( $parent['post_type'] ?? null ) && \LocalSearchSEO\is_layout_type( $parent['post_type'] ) ) { continue; }
+		}
+		$types[ $type ] = $object->labels->name;
+	}
 	?>
 	<section id="llq-ai" class="llq-panel llq-ai" data-llq-tab-panel="ai" aria-labelledby="llq-ai-heading">
 		<form id="llq-ai-form" method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>"
 			data-saved="<?php echo esc_attr( wp_json_encode( $state ) ); ?>" data-official="<?php echo esc_attr( OFFICIAL ); ?>"
 			data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_ai_connection' ) ); ?>" autocomplete="off">
-			<div class="llq-ai-heading">
-				<div>
-					<h2 id="llq-ai-heading"><?php esc_html_e( 'AI 接入', 'local-search-seo' ); ?></h2>
-					<span data-ai-state><?php echo $state['enabled'] ? '已启用' : '未启用'; ?></span>
+			<header class="llq-ai-head">
+				<div class="llq-ai-headline">
+					<span class="llq-ai-mark" aria-hidden="true"><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'pulse' ), \LocalSearchSEO\ui_icon_elements() ); ?></span>
+					<div>
+						<h2 id="llq-ai-heading"><?php esc_html_e( 'AI 助手', 'local-search-seo' ); ?></h2>
+						<p data-ai-guide aria-live="polite">选择运营工具，按需在页面编辑器中使用。</p>
+					</div>
 				</div>
-				<label class="llq-ai-toggle">启用 AI 接入<input type="checkbox" role="switch" name="enabled" disabled <?php checked( $state['enabled'] ); ?>></label>
-			</div>
+				<div class="llq-ai-head-actions">
+					<label class="llq-ai-power">
+						<span data-ai-state><?php echo $state['enabled'] ? '已启用' : '未启用'; ?></span>
+						<input type="checkbox" role="switch" name="enabled" aria-label="启用 AI 接入" disabled <?php checked( $state['enabled'] ); ?>>
+					</label>
+					<?php if ( $types ) : ?>
+						<details class="llq-ai-start" data-ai-start hidden>
+							<summary class="button">选择内容 <?php echo wp_kses( \LocalSearchSEO\ui_icon( 'chevron' ), \LocalSearchSEO\ui_icon_elements() ); ?></summary>
+							<div>
+								<?php foreach ( $types as $type => $label ) : ?>
+									<a href="<?php echo esc_url( 'post' === $type ? admin_url( 'edit.php' ) : add_query_arg( array( 'post_type' => $type ), admin_url( 'edit.php' ) ) ); ?>">
+										<?php echo esc_html( $label ); ?>
+									</a>
+								<?php endforeach; ?>
+							</div>
+						</details>
+					<?php endif; ?>
+				</div>
+			</header>
 			<noscript><p>请启用 JavaScript 后管理 AI 接口。原有 SEO 和 GEO 检查不受影响。</p></noscript>
-			<p class="llq-ai-intro">保存设置不会调用模型。停用后保留密钥和已保存的功能选择。</p>
-			<div class="llq-ai-columns">
-				<fieldset disabled data-ai-fields>
-					<legend class="screen-reader-text">服务与模型</legend>
-					<div class="llq-ai-services">
-						<label>
-							<input type="radio" name="provider" value="official" <?php checked( ! $custom ); ?>>
-							<span class="llq-ai-logo" aria-hidden="true"></span>凌凌漆官方
-						</label>
-						<label><input type="radio" name="provider" value="custom" <?php checked( $custom ); ?>>自定义接口</label>
+			<div class="llq-ai-layout">
+				<fieldset class="llq-ai-options" data-ai-preferences disabled aria-describedby="llq-ai-access-note">
+					<legend class="screen-reader-text">AI 优化功能</legend>
+					<div class="llq-ai-toolbar">
+						<h3>优化功能 <span data-ai-selected></span></h3>
+						<div>
+							<button type="button" class="llq-ai-preset" data-ai-common aria-describedby="llq-ai-common-note">添加常用三项</button>
+							<button type="button" class="llq-ai-text" data-ai-clear>清空选择</button>
+						</div>
 					</div>
-					<div data-ai-custom <?php echo $custom ? '' : 'hidden'; ?>>
-						<label for="llq-ai-base">接口地址 <span>OpenAI 兼容</span></label>
-						<input type="url" id="llq-ai-base" name="base" dir="ltr" maxlength="512" value="<?php echo esc_attr( $custom ? $state['base'] : '' ); ?>" placeholder="https://api.example.com/v1" aria-describedby="llq-ai-url-note">
-						<p id="llq-ai-url-note">填写公网 HTTPS 基础地址。只填域名时自动补 /v1，其他前缀请写完整。</p>
-					</div>
-					<label for="llq-ai-key">API 密钥 <span data-ai-key-note></span></label>
-					<input type="password" id="llq-ai-key" name="key" dir="ltr" maxlength="1024" autocomplete="new-password" spellcheck="false" placeholder="填写服务商提供的 API 密钥">
-					<label for="llq-ai-model">模型 ID</label>
-					<div class="llq-ai-model-field">
-						<input type="text" id="llq-ai-model" name="model" dir="ltr" maxlength="256" value="<?php echo esc_attr( $state['model'] ); ?>" placeholder="手填模型 ID，或读取后选择" spellcheck="false">
-						<button type="button" data-ai-action="models" class="button">读取模型</button>
-					</div>
-					<div data-ai-list hidden>
-						<label for="llq-ai-select" class="screen-reader-text">账号可用模型</label>
-						<select id="llq-ai-select" aria-label="账号可用模型"></select>
-					</div>
+					<p id="llq-ai-common-note" class="llq-ai-common-note">常用组合包含标题建议、描述建议和内容诊断。</p>
+					<?php foreach ( feature_groups() as $group_name => $features ) : ?>
+						<div class="llq-ai-group llq-ai-group-<?php echo esc_attr( $features[0] ); ?>" role="group" aria-label="<?php echo esc_attr( $group_name ); ?>">
+							<h4><?php echo wp_kses( \LocalSearchSEO\ui_icon( array_shift( $icons ) ), \LocalSearchSEO\ui_icon_elements() ); ?><?php echo esc_html( $group_name ); ?></h4>
+							<div class="llq-ai-switches">
+								<?php foreach ( $features as $feature ) : ?>
+									<label class="llq-ai-toggle">
+										<strong><?php echo esc_html( $labels[ $feature ] ); ?></strong>
+										<span id="llq-ai-desc-<?php echo esc_attr( $feature ); ?>"><?php echo esc_html( $copy[ $feature ] ); ?></span>
+										<input type="checkbox" role="switch" name="features[]" value="<?php echo esc_attr( $feature ); ?>"
+											aria-label="<?php echo esc_attr( $labels[ $feature ] ); ?>" aria-describedby="llq-ai-desc-<?php echo esc_attr( $feature ); ?>"
+											<?php checked( in_array( $feature, $state['features'], true ) ); ?>>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</div>
+					<?php endforeach; ?>
+					<p class="llq-ai-access" id="llq-ai-access-note"><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'setup' ), \LocalSearchSEO\ui_icon_elements() ); ?>仅限有编辑权限的管理员。发送前需确认，跨页比较还需勾选页面。</p>
 				</fieldset>
-				<aside class="llq-ai-test" aria-labelledby="llq-ai-test-heading">
-					<h3 id="llq-ai-test-heading"><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'pulse' ), \LocalSearchSEO\ui_icon_elements() ); ?>连接测试</h3>
-					<dl>
-						<dt>目标接口</dt>
-						<dd data-ai-target dir="ltr"><?php echo esc_html( $state['base'] ); ?></dd>
-						<dt>测试消息</dt>
-						<dd lang="en"><?php echo esc_html( TEST_MESSAGE ); ?></dd>
-					</dl>
-					<p>发送一次聊天请求，最多输出 <?php echo (int) TEST_TOKENS; ?> 个 token。服务商可能计费。</p>
-					<button type="button" class="button" data-ai-action="test" disabled>测试连接</button>
-					<p data-ai-result role="status" aria-live="polite" aria-atomic="true"></p>
-				</aside>
-			</div>
-			<div class="llq-ai-analysis">
-				<fieldset data-ai-preferences disabled aria-describedby="llq-ai-access-note">
-					<legend>AI 优化功能</legend>
-					<p id="llq-ai-access-note">仅有页面编辑权限的管理员可用。跨页分析需额外勾选候选页面。</p>
-					<div class="llq-ai-switches">
-						<?php foreach ( feature_labels() as $feature => $label ) : ?>
-							<label class="llq-ai-toggle">
-								<?php echo esc_html( $label ); ?>
-								<input type="checkbox" role="switch" name="features[]" value="<?php echo esc_attr( $feature ); ?>" <?php checked( in_array( $feature, $state['features'], true ) ); ?>>
-							</label>
-						<?php endforeach; ?>
+				<div class="llq-ai-side">
+					<div class="llq-ai-connection">
+						<div class="llq-ai-row"><h3>服务与模型</h3><span data-ai-test-state></span></div>
+						<fieldset disabled data-ai-fields>
+							<legend class="screen-reader-text">连接设置</legend>
+							<div class="llq-ai-services">
+								<label>
+									<input type="radio" name="provider" value="official" <?php checked( ! $custom ); ?>>
+									<span class="llq-ai-logo" aria-hidden="true"></span>凌凌漆官方
+								</label>
+								<label><input type="radio" name="provider" value="custom" <?php checked( $custom ); ?>>自定义接口</label>
+							</div>
+							<div data-ai-custom <?php echo $custom ? '' : 'hidden'; ?>>
+								<label for="llq-ai-base">接口地址 <span>OpenAI 兼容</span></label>
+								<input type="url" id="llq-ai-base" name="base" dir="ltr" maxlength="512" value="<?php echo esc_attr( $custom ? $state['base'] : '' ); ?>" placeholder="https://api.example.com/v1" aria-describedby="llq-ai-url-note">
+								<p id="llq-ai-url-note">请填公网 HTTPS 地址。只填域名时自动补 /v1。</p>
+							</div>
+							<label for="llq-ai-key">API 密钥 <span data-ai-key-note></span></label>
+							<input type="password" id="llq-ai-key" name="key" dir="ltr" maxlength="1024" autocomplete="new-password" spellcheck="false" placeholder="填写服务商提供的 API 密钥">
+							<label for="llq-ai-model">模型 ID</label>
+							<div class="llq-ai-model-field">
+								<input type="text" id="llq-ai-model" name="model" dir="ltr" maxlength="256" value="<?php echo esc_attr( $state['model'] ); ?>" placeholder="手填或从列表选择" spellcheck="false">
+								<button type="button" data-ai-action="models" class="button">读取模型</button>
+							</div>
+							<div data-ai-list hidden>
+								<label for="llq-ai-select" class="screen-reader-text">账号可用模型</label>
+								<select id="llq-ai-select" aria-label="账号可用模型"></select>
+							</div>
+						</fieldset>
+						<div class="llq-ai-test">
+							<div class="llq-ai-address"><span>请求地址</span><bdi data-ai-target dir="ltr"><?php echo esc_html( $state['base'] ); ?></bdi></div>
+							<button type="button" class="button" data-ai-action="test" disabled><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'pulse' ), \LocalSearchSEO\ui_icon_elements() ); ?>测试连接</button>
+						</div>
+						<p class="llq-ai-caption">仅发送“<?php echo esc_html( TEST_MESSAGE ); ?>”，最多输出 <?php echo (int) TEST_TOKENS; ?> 个 token，可能计费。</p>
+						<div data-ai-request-note hidden></div>
 					</div>
 					<div class="llq-ai-quota">
-						<label for="llq-ai-limit">全站每日分析上限
-							<input id="llq-ai-limit" name="daily_limit" type="number" min="1" max="<?php echo (int) MAX_ANALYSIS_LIMIT; ?>" step="1" required value="<?php echo (int) $state['daily_limit']; ?>">
-							次
-						</label>
+						<div class="llq-ai-row"><h3>今日用量</h3><span>全站共享</span></div>
 						<?php if ( is_array( $usage ) ) : ?>
-							<p class="llq-ai-usage">
-								今日已计 <strong><?php echo (int) $usage['calls']; ?></strong> 次
-								<?php if ( $usage['calls'] > $usage['unknown'] ) : ?>
-									· 已知用量 <?php echo esc_html( number_format_i18n( $usage['tokens'] ) ); ?> tokens
-								<?php endif; ?>
-								<?php if ( $usage['unknown'] ) : ?>
-									· <?php echo (int) $usage['unknown']; ?> 次未返回用量
-								<?php endif; ?>
-							</p>
+							<div class="llq-ai-usage" data-ai-used="<?php echo (int) $usage['calls']; ?>">
+								<div class="llq-ai-row">
+									<div>已用 <strong><?php echo (int) $usage['calls']; ?></strong> 次</div>
+									<span data-ai-remaining></span>
+								</div>
+								<progress value="<?php echo (int) min( $usage['calls'], $state['daily_limit'] ); ?>" max="<?php echo (int) $state['daily_limit']; ?>" aria-label="今日分析使用进度"></progress>
+							</div>
+						<?php endif; ?>
+						<label for="llq-ai-limit" class="llq-ai-limit">每日分析上限
+							<span><input id="llq-ai-limit" name="daily_limit" type="number" min="1" max="<?php echo (int) MAX_ANALYSIS_LIMIT; ?>" step="1" required disabled value="<?php echo (int) $state['daily_limit']; ?>"> 次</span>
+						</label>
+						<p class="llq-ai-caption" data-ai-limit-note>每天按站点时区重置。读取模型和测试连接不占分析次数。</p>
+						<?php if ( is_array( $usage ) && $usage['calls'] ) : ?>
+							<p class="llq-ai-caption"><?php if ( $usage['calls'] > $usage['unknown'] ) { echo '已知用量 ' . esc_html( number_format_i18n( $usage['tokens'] ) ) . ' tokens。'; } ?>
+								<?php if ( $usage['unknown'] ) { echo (int) $usage['unknown'] . ' 次未返回用量。'; } ?></p>
 						<?php endif; ?>
 					</div>
-				</fieldset>
+				</div>
 			</div>
 			<div class="llq-ai-actions">
-				<button type="submit" data-ai-action="save" class="button button-primary" disabled>保存设置</button>
-				<button type="button" data-ai-action="reset" class="button-link button-link-delete" <?php echo $state['hasKey'] ? '' : 'hidden'; ?> disabled>删除密钥与配置</button>
+				<div class="llq-ai-footer-note">
+					<p data-ai-result role="status" aria-live="polite" aria-atomic="true"></p>
+					<span data-ai-save-hint>保存设置不会调用模型。</span>
+				</div>
+				<div>
+					<button type="button" data-ai-discard class="llq-ai-text" hidden>放弃更改</button>
+					<button type="submit" data-ai-action="save" class="button button-primary" disabled>保存设置</button>
+				</div>
 			</div>
-			<details class="llq-ai-privacy">
-				<summary>数据发送与密钥保管</summary>
-				<p>读取模型使用 GET /models，测试连接和单页分析使用 POST /chat/completions。请求会向所选服务发送密钥，服务商可见服务器 IP。测试使用固定消息，分析会发送确认过的页面资料、模型 ID、任务指令及生成参数。问题解读附带本地检查项。智能内链和主题重叠仅附带勾选候选的序号、名称、目标词、摘要与链接状态。</p>
-				<p>读取模型和测试连接不占分析次数。每日上限控制分析请求次数，费用以服务商账单为准。每位管理员在每页最多保留 8 条加密建议摘要，最长 30 天。</p>
-				<p>本站按站点和接口加密保存密钥。停用保留配置，更改服务商或地址需重新填密钥。更换 WordPress 安全密钥后可能需要重填。删除本地配置不会注销服务商账号或撤销密钥。</p>
-			</details>
+			<div class="llq-ai-secondary">
+				<details class="llq-ai-privacy">
+					<summary>数据发送与密钥保管</summary>
+					<p>读取模型使用 GET /models，测试连接和单页分析使用 POST /chat/completions。请求会向所选服务发送密钥，服务商可见服务器 IP。测试使用固定消息，分析会发送确认过的页面资料、模型 ID、任务指令及生成参数。问题解读附带本地检查项。智能内链和主题重叠仅附带勾选候选的序号、名称、目标词、摘要与链接状态。费用以服务商账单为准。</p>
+					<p>每位管理员在每页最多保留 8 条加密建议摘要，最长 30 天。本站按站点和接口加密保存密钥。停用保留配置，更改服务商或地址需重新填密钥。更换 WordPress 安全密钥后可能需要重填。删除本地配置不会注销服务商账号或撤销密钥。</p>
+				</details>
+				<button type="button" data-ai-action="reset" class="llq-ai-text" <?php echo $state['hasKey'] ? '' : 'hidden'; ?> disabled>删除密钥与配置</button>
+			</div>
 		</form>
 	</section>
 	<?php

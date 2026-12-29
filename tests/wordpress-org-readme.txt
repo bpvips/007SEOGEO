@@ -62,6 +62,9 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.19.0 =
+* Group AI tools by editorial task. Clarify connection states, daily usage, reviewed input, suggestions and saving. AI remains opt-in.
+
 = 1.18.0 =
 * Review matching titles and descriptions across archives and individual pages. Separate template and content headings and find links to empty listings.
 * Check article, organization and product details against public structured data. Compare property names among similar products in the same public category without copying values.

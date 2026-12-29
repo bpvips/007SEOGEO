@@ -31,6 +31,7 @@
 		const {postId, nonce, endpoint, linkEndpoint, linkNonce} = box.dataset;
 		const card = get('related'), pages = get('pages'), note = get('related-note');
 		const log = get('log'), items = get('log-items');
+		const count = get('related-count');
 		let candidates = [], picked = [], ticket = '', reading = false;
 
 		function populate(rows) {
@@ -61,8 +62,10 @@
 			const compare = keys.includes('overlap');
 			picked = [];
 			if (!card) return true;
+			const wasHidden = card.hidden;
 			card.hidden = !links && !compare;
 			if (card.hidden) return true;
+			if (wasHidden) card.open = true;
 			for (const input of pages.querySelectorAll('[data-ai-candidate]')) {
 				const row = candidates[Number(input.dataset.aiCandidate) - 1];
 				if (row.linked && !compare) input.checked = false;
@@ -70,10 +73,11 @@
 				if (input.checked) picked.push(row);
 			}
 			const available = !links || picked.some(row => !row.linked);
-			const message = !candidates.length ? '暂无相关的可编辑公开页。请核对目标词和可见性，或取消跨页项目。' :
-				links && !available ? '请勾选至少一篇未链接的页面。' : '仅发送勾选项。';
-			note.textContent = message + (candidates.length ? ' 已选 ' + picked.length + ' / ' + candidates.length +
-				'，发送名称、目标词、摘要与链接状态，不发送网址和页面 ID。' : '');
+			const message = !candidates.length ? '暂无相关的公开页。可核对目标词、可见性和编辑权限。' :
+				links && !available ? '请选择至少一篇正文尚未链接的页面。' : '请选择要比较的页面。';
+			count.textContent = '已选 ' + picked.length + ' / ' + candidates.length;
+			note.textContent = (picked.length && available ? '' : message) + (candidates.length ?
+				'仅发送所选页面的名称、目标词、摘要和链接状态，不发送网址和页面 ID。' : '');
 			return available && picked.length > 0;
 		}
 		function refs() {
@@ -162,31 +166,46 @@
 			if (!log.open || reading) return;
 			reading = true;
 			items.textContent = '正在读取本站记录…';
+			items.setAttribute('aria-busy', 'true');
+			const controller = new AbortController();
+			const timeout = setTimeout(() => controller.abort(), 20000);
 			try {
 				const body = new URLSearchParams({action:'llq_ai_seo',nonce,post_id:postId,operation:'history'});
-				const r = await fetch(endpoint, {method:'POST', body, mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error'});
+				const r = await fetch(endpoint, {method:'POST', body, mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error', signal:controller.signal});
 				const response = await r.json();
 				if (!r.ok || !response.success) throw new Error();
 				const data = response.data;
-				items.replaceChildren(node('p', '仅自己可见 · 最近 8 次成功分析 · 最长保留 30 天，缓存清理可能提前移除。', 'llq-ai-note'));
-				if (data.url) items.append(link(data.url, '前往公开复检 ↗'));
-				if (data.sample) items.append(node('p', '最近公开样本 · ' + data.sample));
-				if (!data.entries.length) items.append(node('p', '本页暂无分析记录。'));
+				items.replaceChildren();
+				if (data.url) {
+					const sample = node('div', '', 'llq-ai-line');
+					sample.append(node('span', data.sample ? '最近公开样本 · ' + data.sample : '暂无有效公开样本'),
+						link(data.url, '前往公开复检 ↗'));
+					items.append(sample);
+				}
+				if (!data.entries.length) items.append(node('p', '本页暂无分析记录，成功分析后可在此核对。'));
 				for (const entry of data.entries) {
 					const panel = document.createElement('details');
 					const summary = entry.time + ' · 第 ' + entry.part + ' 段 · ' + (entry.tokens === null ? '用量未知' : entry.tokens + ' tokens');
 					panel.append(node('summary', summary));
 					for (const item of entry.details) {
 						const row = node('div', '', 'llq-ai-row');
-						row.append(node('strong', item.label), node('span', item.state));
+						const state = node('span', item.state);
+						if (item.state === '公开实测一致') state.className = 'llq-ai-verified';
+						else if (/不同|重复|缺失|未验证|待复检|后续已变更/.test(item.state)) state.className = 'llq-ai-reviewing';
+						row.append(node('strong', item.label), state);
 						if (item.text) row.append(node('p',item.text));
 						panel.append(row);
 					}
 					items.append(panel);
 				}
+				items.append(node('p', '仅自己可见 · 最近 8 次成功分析，最长保留 30 天。清理缓存可能提前移除。', 'llq-ai-note'));
 			} catch (_) {
-				items.textContent = '无法读取，请刷新页面核对权限和登录状态。';
-			} finally { reading = false; }
+				items.replaceChildren(node('p', '未读取到记录，请检查登录状态。'), action('重试读取记录', history));
+			} finally {
+				clearTimeout(timeout);
+				items.removeAttribute('aria-busy');
+				reading = false;
+			}
 		}
 		log.addEventListener('toggle', history);
 		return {populate,selection,refs,extra,recommendations,mark,history,record(id) { ticket = id || ''; log.open = false; }};

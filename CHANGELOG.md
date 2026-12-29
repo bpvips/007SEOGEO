@@ -4,6 +4,20 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.19.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0) · 2026-12-29
+
+- **功能选择**　AI 助手按搜索展示、内容优化、页面关联分组。常用组合一次选中标题、描述和内容诊断，保留已选项目。总开关已开但未选功能时，给出设置入口。
+- **接入和额度**　区分已保存的配置与本次连接测试，按已保存的上限展示今日用量。调整设置前可放弃未保存的修改。
+- **页面分析**　核对任务、已保存页面的摘录、服务与额度。标题或描述由其他组件负责时，发送前提示分工。检查详情保留只读操作。
+- **采用与还原**　填入表单后显示待保存状态，支持键盘原位还原。保存后可在面板顶部查看个人记录和复检入口。
+
+[插件安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip.sha256) · [AI 图文教程](docs/ai.zh-CN.md) · [升级与回退](docs/updates.md)
+
+**English** · The AI workflow now groups tasks, explains empty selections, displays daily usage and separates filling a field from saving it. The release preserves existing settings and requires explicit confirmation to send data.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.18.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) · 2026-12-29
 
 - **公开标签**　单独筛选内容与归档的同名标题或描述。新样本排除不索引和规范网址指向其他页面的情况。未确定时效、身份或跳转关系的结果只作线索。

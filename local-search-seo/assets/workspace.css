@@ -683,3 +683,5 @@ body:has(#wpbody-content > .llq-workspace) { background: #f4f6fa; }
 .llq-workspace .llq-action-line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 0;border-top:1px solid #e4e9ee;overflow-wrap:anywhere}
 .llq-workspace .llq-action-line>span{flex:1 1 130px;min-width:0}
 .llq-workspace .llq-next-actions small{display:block;line-height:1.6;color:#596878}
+.llq-ai-setup-hint { padding:10px 14px; border-left:3px solid #1959e6; background:#f1f6ff; border-radius:4px; line-height:1.65; color:#314562; font-size:13px; overflow-wrap:anywhere; }
+.llq-ai-setup-hint a { color:#1356c2; font-weight:600; text-decoration:underline; }

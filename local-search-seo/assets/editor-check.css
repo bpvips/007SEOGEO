@@ -179,3 +179,5 @@
 }
 @keyframes llq-draft-check { to { transform: translateX(2px) rotate(-9deg); } }
 @keyframes llq-editor-enter { from { opacity: .65; transform: translateY(3px); } }
+.llq-ai-setup-hint { padding:10px 14px; border-left:3px solid #1959e6; background:#f1f6ff; border-radius:4px; line-height:1.65; color:#314562; font-size:13px; overflow-wrap:anywhere; }
+.llq-ai-setup-hint a { color:#1356c2; font-weight:600; text-decoration:underline; }
