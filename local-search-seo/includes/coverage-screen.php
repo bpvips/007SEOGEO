@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/public-comparison.php';
+
 require_once __DIR__ . '/coverage-evidence.php';
 
 require_once __DIR__ . '/public-quality.php';
@@ -48,11 +50,12 @@ function coverage_finals( array $rows ): array {
 function coverage_compare( array $rows ): array {
 	$finals = coverage_finals( $rows );
 	quality_template_groups( $rows, $finals );
+	coverage_product_gaps( $rows, $finals );
 	$templates = coverage_archive_groups( $rows, $finals );
 	$sets = $groups = array();
 	foreach ( $finals as $offset ) {
 		$row = $rows[$offset];
-		if ( $row['noindex'] ) { continue; }
+		if ( $row['noindex'] || ! empty( $row['alternate'] ) ) { continue; }
 		foreach ( array( 'title', 'description' ) as $field ) {
 			$key = $row[$field]['key'];
 			if ( '' !== $key ) { $sets[$field][$key][] = $offset; }
@@ -63,13 +66,17 @@ function coverage_compare( array $rows ): array {
 			if ( count( $members ) < 2 ) { continue; }
 			$objects = array();
 			foreach ( $members as $id ) {
-				if ( $rows[$id]['fresh'] && $rows[$id]['object'] ) { $objects[$rows[$id]['object']] = true; }
+				if ( coverage_mixed_member( $rows[$id] ) ) { $objects[$rows[$id]['object']] = true; }
 			}
 			$confirmed = count( $objects ) > 1;
 			$group = $field . '-' . $key;
-			$groups[$group] = compact( 'members', 'field', 'confirmed' );
+			$mixed = $confirmed && coverage_mixed_group( $rows, $members );
+			$groups[$group] = compact( 'members', 'field', 'confirmed', 'mixed' );
 			foreach ( $members as $id ) {
-				$rows[$id]['groups'][$group] = $confirmed && $rows[$id]['fresh'] && $rows[$id]['object'];
+				$rows[$id]['groups'][$group] = $confirmed && coverage_mixed_member( $rows[$id] );
+				if ( $mixed && $rows[$id]['groups'][$group] ) {
+					$rows[$id]['mixed_groups'][$group] = true;
+				}
 			}
 		}
 	}
@@ -145,14 +152,25 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 				</details>
 			<?php endif; ?>
 			<?php if ( $tip ) : ?><p><?php echo esc_html( $tip ); ?></p><?php endif; ?>
-			<?php if ( ! empty( $row['noindex'] ) ) : ?><p>公开响应含 noindex，未计入重复组。</p><?php endif; ?>
+			<?php if ( ! empty( $row['noindex'] ) ) : ?><p>公开响应含 noindex，未计入重复组。</p>
+			<?php elseif ( ! empty( $row['alternate'] ) ) : ?><p>规范网址未指向本页，未计入重复组。</p><?php endif; ?>
 			<?php foreach ( $row['errors'] ?? array() as $issue ) : ?><p><?php echo esc_html( $issue ); ?></p><?php endforeach; ?>
 			<?php foreach ( $row['groups'] ?? array() as $group => $confirmed ) :
 				$label = 'title' === $groups[$group]['field'] ? '标题' : '描述';
+				$prefix = ! empty( $row['mixed_groups'][$group] ) ? '内容与归档重复' : ( $confirmed ? '实测重复' : '疑似重复' );
 				?>
-				<a class="llq-coverage-group" href="<?php echo esc_url( coverage_url( array( 'group' => $group ) ) ); ?>"><?php echo esc_html( ( $confirmed ? '实测重复' : '疑似重复' ) . $label . ' · 查看同组 ' . count( $groups[$group]['members'] ) . ' 个网址' ); ?></a>
+				<a class="llq-coverage-group" href="<?php echo esc_url( coverage_url( array( 'group' => $group ) ) ); ?>"><?php echo esc_html( $prefix . $label . ' · 查看同组 ' . count( $groups[$group]['members'] ) . ' 个网址' ); ?></a>
 				<small><?php echo esc_html( in_array( $row[$groups[$group]['field']]['owner'], array( '本站插件', '本站可管理' ), true ) ? '请编辑原项，区分不同页面的' . $label . '。' : '请先核对实际输出' . $label . '的组件，避免只改本地设置。' ); ?></small>
 			<?php endforeach; ?>
+			<?php if ( ! empty( $row['review']['properties'] ) ) : ?>
+				<details><summary>商品属性待核对 · <?php echo esc_html( implode( '、', array_column( $row['review']['properties'], 'label' ) ) ); ?></summary>
+					<?php foreach ( $row['review']['properties'] as $peer ) : ?>
+						<p><?php echo esc_html( sprintf( '「%1$s」中另外 %2$d 个商品有 %3$d 个公开了「%4$s」，本页 Product 图谱未见有效值。', $peer['category'], $peer['peers'], $peer['count'], $peer['label'] ) ); ?>
+							<a href="<?php echo esc_url( $peer['example'] ); ?>" target="_blank" rel="noopener noreferrer">查看同类示例</a></p>
+					<?php endforeach; ?>
+					<p>先核对商品正文及属性映射。不适用可留空，勿照抄其他商品的数值。</p>
+				</details>
+			<?php endif; ?>
 			<?php if ( ! empty( $row['review']['heading'] ) ) : ?>
 				<details><summary><?php echo esc_html( $row['review']['heading_label'] ?? '主标题待核对' ); ?></summary><p><?php echo esc_html( $row['review']['heading'] ); ?></p></details>
 			<?php endif; ?>
@@ -205,7 +223,7 @@ function render_coverage_results( array $state ): void {
 	if ( count( $rows ) !== $state['cursor'] ) { workspace_message( '部分样本已失效，当前结果不完整。请重新开始。', 'warning' ); }
 	$levels = coverage_priority_labels();
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
-	$topics = array( 'duplicates' => '同组网址', 'issues' => '标签问题', 'crawl' => '抓取线索', 'quality' => '内容核对', 'same' => '两次标签一致', 'changed' => '两次标签有变化', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
+	$topics = array( 'duplicates' => '同组网址', 'mixed' => '内容与归档重复', 'properties' => '商品属性待核对', 'issues' => '标签问题', 'crawl' => '抓取线索', 'quality' => '内容核对', 'same' => '两次标签一致', 'changed' => '两次标签有变化', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
 	$view = query_value( 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';
@@ -221,6 +239,8 @@ function render_coverage_results( array $state ): void {
 			if ( ! empty( $row['review'][$key] ) ) { $ids[$key][] = $id; }
 		}
 		if ( ! empty( $row['groups'] ) ) { $ids['duplicates'][] = $id; }
+		if ( ! empty( $row['mixed_groups'] ) ) { $ids['mixed'][] = $id; }
+		if ( ! empty( $row['review']['properties'] ) ) { $ids['properties'][] = $id; }
 		if ( ! empty( $row['errors'] ) ) { $ids['issues'][] = $id; }
 		$read = public_read_state( $row );
 		if ( empty( $row['retired_http'] ) ) { $ids['failed' === $read ? 'unknown' : $read][] = $id; }
@@ -298,6 +318,11 @@ function render_coverage_results( array $state ): void {
 			<p>单页复检会更新你的个人复检报告。全站结果是本轮快照，重新检查后更新。</p>
 		</details>
 		<?php if ( $group && isset( $groups[$group] ) ) : ?><h3><?php echo 'title' === $groups[$group]['field'] ? '同组标题' : '同组描述'; ?> · <a href="<?php echo esc_url( coverage_url( array( 'scope' => 'duplicates' ) ) ); ?>">返回同组网址</a></h3><?php endif; ?>
+		<?php if ( $group ? ! empty( $groups[$group]['mixed'] ) : 'mixed' === $view ) : ?>
+			<p>同一组里既有内容页，也有分类或类型目录。建议内容页突出具体主题，目录页说明可以浏览的内容。先核对各自的输出方。</p>
+		<?php elseif ( ! $group && 'properties' === $view ) : ?>
+			<p>仅比较本段已验证的同类型、同分类商品图谱。其他商品中至少 4 个且至少八成提供的属性才会提示。此项仅供编辑参考。</p>
+		<?php endif; ?>
 		<?php if ( ! $selection ) { echo '<p>当前范围没有记录。</p>'; } ?>
 		<?php foreach ( array_slice( $selection, ( $page - 1 ) * 20, 20 ) as $id ) {
 			if ( 'pending' === $view && ! $group ) {
@@ -334,6 +359,9 @@ function render_coverage_screen(): void {
 			<a <?php if ( ! $links ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( coverage_url() ); ?>">标题与描述</a>
 			<a <?php if ( $links ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( site_links_url() ); ?>">内链与死链</a>
 		</nav>
+		<?php if ( $state && empty( $state['comparison_version'] ) ) : ?>
+			<p class="description">这是旧版采样，部分标题、商品属性和空分类线索尚未采集。重新运行公开网址检查后可核对。</p>
+		<?php endif; ?>
 		<?php if ( $links && $ready ) { render_site_links( $state ); echo '</div>'; return; } ?>
 		<section class="llq-panel">
 			<h2><?php echo $links ? '先完成公开网址检查' : '对照访客看到的标题、描述与图片'; ?></h2>
@@ -358,7 +386,7 @@ function render_coverage_screen(): void {
 			</form>
 			<?php if ( $state ) : ?><small>本轮报告保留至 <?php echo esc_html( wp_date( 'm-d H:i', $state['expires'] ) ); ?>，重新开始会替换报告。</small><?php endif; ?>
 			<details class="llq-coverage-help"><summary>检查范围与报告时效</summary>
-				<p>按 WordPress 注册的公开类型列出首页、内容、类型目录和非空分类与标签。排除草稿、私密、密码保护和构建器模板。作者归档和零内容分类不在本轮主动抓取范围。分页与实际链接到的空分类可在「内链与死链」补查。这里不遍历搜索、作者页及未注册的路由。含 noindex 的响应不参与重名比较。</p>
+				<p>按 WordPress 注册的公开类型列出首页、内容、类型目录和非空分类与标签。排除草稿、私密、密码保护和构建器模板。作者归档和零内容分类不在本轮主动抓取范围。分页与实际链接到的空分类可在「内链与死链」补查。这里不遍历搜索、作者页及未注册的路由。含 noindex 或规范网址指向别处的响应不参与重名比较。</p>
 				<p>每批最多 2 项，离开页面即暂停。单轮最多 2,000 项正文和 1,000 个分类或标签，另计首页与类型目录。样本仅反映检查时的输出，报告自开始起保留一小时，重新开始会替换个人报告。</p>
 			</details>
 			<?php foreach ( $state['notes'] ?? array() as $note ) { workspace_message( $note, 'warning' ); } ?>

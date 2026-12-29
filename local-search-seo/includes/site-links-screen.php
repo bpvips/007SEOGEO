@@ -71,9 +71,20 @@ function site_links_page_row( array $page, array $nodes ): void {
 	<?php
 }
 
+/** Offer the same source evidence for entries already fetched in the main coverage scan. */
+function site_links_archive_target( array $node ): array {
+	return array(
+		'url' => $node['final'], 'code' => 200, 'time' => $node['time'], 'fresh' => $node['fresh'],
+		'object' => $node['object'], 'status' => '可访问', 'empty_term' => $node['empty_term'],
+		'count' => $node['in'], 'sources' => $node['sources'],
+	);
+}
+
 function site_links_target_row( array $target, array $nodes ): void {
 	$code = $target['code'];
-	$scope = in_array( $code, array( 404, 410 ), true ) ? map_exclusion_label( $target['url'] ) : '';
+	$archive = 200 === $code && ! empty( $target['empty_term'] );
+	$scope = $archive || in_array( $code, array( 404, 410 ), true ) ? map_exclusion_label( $target['url'] ) : '';
+	$edit = $archive && preg_match( '/^term:[a-z0-9_-]+:[1-9][0-9]*$/D', $target['object'] ?? '' ) ? coverage_edit_link( $target['object'] ) : '';
 	$path = 404 === $code ? site_link_probe_path( $target['url'] ) : '';
 	?>
 	<article class="llq-coverage-row">
@@ -83,18 +94,24 @@ function site_links_target_row( array $target, array $nodes ): void {
 			<small><?php echo esc_html( $target['time'] ? wp_date( 'm-d H:i:s', $target['time'] ) : '未发起请求' ); ?></small>
 		</div>
 		<div>
-			<?php if ( ! empty( $target['empty_term'] ) ) : ?>
-				<p><?php echo esc_html( $target['empty_term'] ); ?> <a href="<?php echo esc_url( inspection_url( array( 'target' => $target['url'] ) ) ); ?>">查看公开页面</a></p>
+			<?php if ( $archive ) : ?>
+				<p><?php echo wp_kses_post( workspace_status( '待核对' ) ) . ' ' . esc_html( $target['empty_term'] ); ?></p>
+				<?php if ( empty( $target['fresh'] ) ) : ?><small>页面时效未确认，请先复检。</small><?php endif; ?>
 			<?php endif; ?>
 			<?php if ( '' !== $scope ) : ?>
-				<p><?php echo esc_html( $scope ); ?>。地图排除不移除页面上的链接，请编辑下列来源。</p>
+				<p><?php echo esc_html( $scope ); ?>。地图排除不会移除页面上的链接，请核对下列来源。</p>
 			<?php endif; ?>
-			<details <?php if ( '死链' === $target['status'] ) { echo 'open'; } ?>>
+			<details <?php if ( $archive || '死链' === $target['status'] ) { echo 'open'; } ?>>
 				<summary><?php echo esc_html( sprintf( '来自 %d 页 · 查看链接位置', $target['count'] ) ); ?></summary>
 				<?php site_links_sources( $target['sources'], $nodes ); ?>
 			</details>
 		</div>
 		<div>
+			<?php if ( $archive ) : ?>
+				<a href="<?php echo esc_url( $target['url'] ); ?>" target="_blank" rel="noopener noreferrer">查看公开页面</a>
+				<a href="<?php echo esc_url( inspection_url( array( 'target' => $target['url'] ) ) ); ?>">单页复检</a>
+				<?php if ( $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">编辑分类或标签</a><?php endif; ?>
+			<?php endif; ?>
 			<?php if ( $path ) : ?><a href="<?php echo esc_url( maintenance_url( 'paths', array( 'source' => $path ) ) ); ?>">填写 301 规则</a><?php endif; ?>
 			<?php if ( $code >= 300 && $code < 400 ) : ?><a href="<?php echo esc_url( inspection_url( array( 'target' => $target['url'] ) ) ); ?>">核对跳转</a><?php endif; ?>
 		</div>
@@ -132,6 +149,7 @@ function render_site_links( array $state ): void {
 	$ids = array_fill_keys( array_keys( $tabs ), array() );
 	foreach ( $nodes as $i => $page ) {
 		$ids['pages'][] = $i;
+		if ( ! empty( $page['empty_term'] ) && $page['in'] ) { $ids['empty_term'][] = $i; }
 		if ( isset( $page['pagination'] ) ) { $ids['paging'][] = $i; }
 		if ( $page['candidate'] ) { $ids['orphan'][] = $i; }
 		if ( $page['map_only'] ) { $ids['map'][] = $i; }
@@ -153,8 +171,9 @@ function render_site_links( array $state ): void {
 			$ids['redirect'][] = $key;
 		} elseif ( $code >= 200 && $code < 300 ) {
 			$target['status'] = '可访问';
-			if ( ! empty( $probe['empty_term'] ) ) {
+			if ( 200 === $code && ! empty( $probe['empty_term'] ) ) {
 				$target['empty_term'] = $probe['empty_term'];
+				$target['object'] = $probe['object'] ?? '';
 				$ids['empty_term'][] = $key;
 			}
 		} else {
@@ -192,6 +211,9 @@ function render_site_links( array $state ): void {
 		<?php if ( $report['limited'] || $report['missing'] || $state['notes'] ) : ?><p role="status">采样不完整或达到上限。暂停孤立页判定，请在标题与描述页核对范围。</p><?php endif; ?>
 		<h3>检查链接是否有效</h3>
 		<p>复用已采样的响应，补查其余本站目标。只将 HTTP 404、410 记作死链。</p>
+		<?php if ( $ids['empty_term'] && 'empty_term' !== $view ) : ?>
+			<p><a href="<?php echo esc_url( site_links_url( 'empty_term' ) ); ?>"><?php echo esc_html( sprintf( '%d 个栏目入口待核对', count( $ids['empty_term'] ) ) ); ?></a> · 页面可访问，请核对列表和来源页。</p>
+		<?php endif; ?>
 		<?php if ( $report['queue'] && ! $report['missing'] ) { render_link_health_form( $state, $stored, count( $report['queue'] ) ); } ?>
 		<details class="llq-coverage-help"><summary>范围与限制</summary>
 			<p>同一来源重复指向同一页面只计一次，最多展示 5 个来源。点击次数按本轮覆盖结果和近一小时的可用分页样本计算。仅合并能沿真实链接到达的分页，不凭页码推测入口。脚本生成的链接需人工核对。无入链仍需人工确认。noindex、另有规范地址或缺少有效基础索引的页面不列为孤立候选。</p>
@@ -203,12 +225,13 @@ function render_site_links( array $state ): void {
 				<a <?php if ( $view === $key ) { echo 'aria-current="page"'; } ?> href="<?php echo esc_url( site_links_url( $key ) ); ?>"><?php echo esc_html( $label . ' ' . ( 'orphan' === $key && ! $can_assess ? '—' : count( $ids[$key] ) ) ); ?></a>
 			<?php endforeach; ?>
 		</nav>
-		<?php if ( 'empty_term' === $view ) : ?><p>只列本轮补查返回 200 且 WordPress 显示直接关联内容数为零的分类或标签，不计入死链。</p><?php endif; ?>
+		<?php if ( 'empty_term' === $view ) : ?><p>只列有来源链接且返回 HTTP 200 的分类或目录。直接关联数为零时，子分类仍可能有内容。列表提示暂无内容时，请核对筛选与模板。可用「查死链」补查尚未采样的本站入口。</p><?php endif; ?>
 		<?php if ( 'map' === $view ) : ?><p>仅发现来自疑似 HTML 网站地图的入链。按来源页标题和路径识别，包含该页的导航链接。仍计入可达路径，不算孤立。请核对未采样的分页、筛选和动态入口。</p><?php endif; ?>
 		<?php if ( 'orphan' === $view && $ids[$view] ) : ?><p>这些页面在已保存的正文和本轮公开样本中都未见其他页面链接。先核对未采样的入口，再查看补链建议。</p><?php endif; ?>
 		<?php if ( ! $ids[$view] ) { echo '<p>本轮当前筛选下没有记录。</p>'; } ?>
 		<?php foreach ( array_slice( $ids[$view], ( $paged - 1 ) * 20, 20 ) as $index ) {
-			if ( is_int( $index ) ) { site_links_page_row( $nodes[$index], $nodes ); }
+			if ( is_int( $index ) && 'empty_term' === $view ) { site_links_target_row( site_links_archive_target( $nodes[$index] ), $nodes ); }
+			elseif ( is_int( $index ) ) { site_links_page_row( $nodes[$index], $nodes ); }
 			else { site_links_target_row( $targets[$index], $nodes ); }
 		} ?>
 		<?php if ( $pages > 1 ) : ?>

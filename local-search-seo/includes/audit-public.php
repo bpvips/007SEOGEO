@@ -4,52 +4,114 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 function public_heading_hidden( \DOMElement $node ): bool {
-	return $node->hasAttribute( 'hidden' ) || 'true' === strtolower( $node->getAttribute( 'aria-hidden' ) )
-		|| in_array( $node->nodeName, array( 'template', 'noscript', 'svg' ), true )
-		|| preg_match( '/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\s*(?:!important)?\s*(?:;|$)/i', $node->getAttribute( 'style' ) );
+	return heading_hidden_markup( $node->nodeName, $node->hasAttribute( 'hidden' ), $node->getAttribute( 'aria-hidden' ), $node->getAttribute( 'style' ) );
+}
+
+/** Text excerpts must not include hidden decorations, scripts or template contents. */
+function public_heading_text( \DOMXPath $xpath, \DOMElement $heading ): string {
+	if ( 1 === $heading->childNodes->length && $heading->firstChild instanceof \DOMText ) { return geo_text( $heading->textContent ); }
+	$text = '';
+	foreach ( $xpath->query( './/text()', $heading ) as $node ) {
+		for ( $p = $node->parentNode; $p instanceof \DOMElement && $p !== $heading; $p = $p->parentNode ) {
+			if ( public_heading_hidden( $p ) || in_array( $p->nodeName, array( 'style', 'script' ), true ) ) { continue 2; }
+		}
+		$text .= $node->nodeValue;
+	}
+	return geo_text( $text );
+}
+
+/** Compare the shape of linked list headings, never item titles, URLs or post-specific class names. */
+function archive_card_key( \DOMElement $node, \DOMNode $root ): string {
+	$linked = false;
+	foreach ( $node->getElementsByTagName( 'a' ) as $anchor ) {
+		if ( trim( $anchor->getAttribute( 'href' ) ) ) { $linked = true; break; }
+	}
+	$path = $node->nodeName;
+	for ( $p = $node->parentNode, $depth = 0; $p instanceof \DOMElement && $p !== $root && $depth < 6; $p = $p->parentNode, ++$depth ) {
+		$path .= '/' . $p->nodeName;
+		if ( 'a' === $p->nodeName && $p->hasAttribute( 'href' ) ) { $linked = true; }
+		if ( ! $linked ) { continue; }
+		$hint = preg_match( '/(?:^|\s)([\w-]*(?:card|loop-item|grid-item|block-post|product|entry))(?:\s|$)/i', $p->getAttribute( 'class' ), $matches );
+		if ( $hint || in_array( $p->nodeName, array( 'article', 'li' ), true ) ) {
+			return substr( hash( 'sha256', $path . '|' . ( $matches[1] ?? '' ) ), 0, 16 );
+		}
+	}
+	return '';
 }
 
 // Check the rendered article separately from the page-wide H1 count and the saved editor HTML.
-function public_outline_check( \DOMXPath $xpath, \DOMNode $root ): array {
+function public_outline_check( \DOMXPath $xpath, \DOMNode $root, bool $archive = false ): array {
 	$previous = $index = $count = $h1 = 0;
-	$examples = array();
+	$examples = $cards = array();
+	$first = '';
 	foreach ( $xpath->query( './/*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]', $root ) as $node ) {
 		for ( $p = $node; $p instanceof \DOMElement; $p = $p->parentNode ) {
-			if ( public_heading_hidden( $p ) || in_array( $p->nodeName, array( 'nav', 'footer', 'aside', 'form', 'dialog' ), true )
-				|| in_array( strtolower( $p->getAttribute( 'role' ) ), array( 'navigation', 'complementary', 'banner', 'contentinfo' ), true )
-				|| preg_match( '/(?:^|\s)(?:site-header|site-footer|sidebar|widget-area|wp-block-navigation|wp-block-comments|comments-area|elementor-location-(?:header|footer)|related(?:-posts|-products)?|recommendations|upsells|cross-sells)(?:$|\s)/i', $p->getAttribute( 'class' ) ) ) {
+			if ( public_heading_hidden( $p ) || heading_auxiliary( $p->nodeName, $p->getAttribute( 'role' ), $p->getAttribute( 'class' ) ) ) {
 				continue 2;
 			}
 		}
 		++$index;
 		$level = (int) substr( $node->nodeName, 1 );
+		$before = $previous;
 		$gap = 1 === $level && ++$h1 > 1 ? '' : heading_gap_label( $previous, $level );
 		$previous = $level;
 		if ( '' === $gap ) { continue; }
+		if ( $archive && $level > 2 ) {
+			$key = archive_card_key( $node, $root );
+			if ( $key ) {
+				$pattern = $before . '-' . $level . '-' . $key;
+				if ( isset( $cards[$pattern] ) ) { continue; }
+				$cards[$pattern] = true;
+			}
+		}
 		++$count;
 		if ( $count <= 4 ) {
-			$title = wp_html_excerpt( geo_text( $node->textContent ), 70, '…' );
+			$title = wp_html_excerpt( public_heading_text( $xpath, $node ), 70, '…' );
 			$examples[] = sprintf( '第 %d 个标题 · %s「%s」', $index, $gap, '' !== $title ? $title : '空标题' );
+			if ( 1 === $count ) {
+				$first = 1 === $level ? '请核对主标题是否排在小标题之前。' : sprintf( '核对首处内容是否应使用 H%d，或在前面补充真实的上级章节。', max( 2, $before + 1 ) );
+			}
 		}
 	}
 	if ( ! $count ) { return array(); }
 	$detail = implode( '；', $examples ) . ( $count > 4 ? '（仅列前四处）' : '' );
-	$detail .= '。请核对正文与模板。向下逐级使用小标题，返回上级章节可以跨级。';
-	return public_check( '待核对', '公开正文标题层级', $detail ) + array( 'rule' => 'public_headings', 'count' => $count );
+	$detail .= '。' . $first;
+	$result = public_check( '待核对', '公开正文标题层级', $detail ) + array( 'rule' => 'public_headings', 'count' => $count );
+	if ( $cards ) {
+		$result['detail'] .= '请先检查列表卡片的共用标题组件，无需逐条改文章或商品名。';
+		if ( 1 === count( $cards ) ) { $result['pattern'] = array_key_first( $cards ); }
+	}
+	return $result;
+}
+
+/** Only identify a table of contents when its heading is followed by local section links. */
+function public_toc_heading( \DOMXPath $xpath ): string {
+	$first = $xpath->query( '(//body//article//aside//*[self::h3 or self::h4 or self::h5 or self::h6])[1]' )->item( 0 );
+	if ( ! $first ) { return ''; }
+	$aside = null;
+	for ( $p = $first; $p instanceof \DOMElement; $p = $p->parentNode ) {
+		if ( public_heading_hidden( $p ) || 'nav' === $p->nodeName ) { return ''; }
+		if ( 'aside' === $p->nodeName && ! $aside ) { $aside = $p; }
+	}
+	if ( ! $aside || $xpath->query( './/a[starts-with(@href,"#") and string-length(@href)>1]', $aside )->length < 2 ) { return ''; }
+	$text = wp_html_excerpt( public_heading_text( $xpath, $first ), 48, '…' );
+	return sprintf( '。文章目录侧栏的 %s「%s」不计入正文跳级。若需调整，请核对目录组件层级。', strtoupper( $first->nodeName ), $text );
 }
 
 /** Structural hints only. We cannot infer computed CSS visibility or the PHP callback from HTML. */
 function public_heading_check( \DOMXPath $xpath ): array {
 	$count = $named = 0;
 	$labels = $examples = array();
+	$has_pair = false;
 	foreach ( $xpath->query( '//body//h1' ) as $node ) {
 		$source = '';
 		for ( $p = $node; $p instanceof \DOMElement; $p = $p->parentNode ) {
 			if ( public_heading_hidden( $p ) ) { continue 2; }
+			$class = $p->getAttribute( 'class' );
 			if ( '' !== $source ) {
+				if ( '构建器标题组件' === $source && preg_match( '/\belementor-widget-theme-post-title\b/', $class ) ) { $source = '疑似模板标题'; }
 				continue;
 			}
-			$class = $p->getAttribute( 'class' );
 			if ( preg_match( '/\b(?:entry-title|page-title|post-title|wp-block-post-title|elementor-widget-theme-post-title)\b/', $class ) ) {
 				$source = '疑似模板标题';
 			} elseif ( preg_match( '/\b(?:elementor-widget-heading|elementor-heading-title)\b/', $class ) ) {
@@ -61,8 +123,14 @@ function public_heading_check( \DOMXPath $xpath ): array {
 			}
 		}
 		++$count;
-		$title = geo_text( $node->textContent );
-		if ( '' !== $title ) { ++$named; $labels[$title] = true; }
+		$title = public_heading_text( $xpath, $node );
+		if ( '' !== $title ) {
+			++$named;
+			$key = seo_title_key( $title );
+			$labels[$key][ $source ] = true;
+			if ( isset( $labels[$key]['构建器标题组件'] ) && ( isset( $labels[$key]['疑似模板标题'] ) || isset( $labels[$key]['文章外层，疑似模板'] ) ) ) { $has_pair = true; }
+			if ( 1 === $named ) { $single = $title; }
+		}
 		if ( $count <= 4 ) {
 			$examples[] = sprintf( '第 %d 处（%s）「%s」', $count, $source ?: '来源未确认', wp_html_excerpt( $title, 100, '…' ) ?: '空标题' );
 		}
@@ -72,12 +140,16 @@ function public_heading_check( \DOMXPath $xpath ): array {
 	if ( $examples ) { $detail .= ' · ' . implode( '；', $examples ); }
 	if ( $count > 4 ) { $detail .= '（仅列前四处）'; }
 	if ( $count > 1 ) {
-		$detail .= '。对照页面模板与正文，保留主要标题，将次级标题按层级调整。来源根据 HTML 推断，未计算主题的 CSS 可见性。先核对实际显示，避免误删正文标题。';
+		$detail .= $has_pair ? '。先对照模板的页面标题与构建器的标题组件。若二者确实重复，仅在本页保留一处主标题。若组件是独立章节，可把它的 HTML 标签改为 H2。'
+			: '。对照页面模板与正文，保留主要标题，将次级标题按层级调整。';
+		$detail .= '来源根据 HTML 推断，未计算主题的 CSS 可见性。先核对实际显示，避免误删正文标题。';
 	} elseif ( ! $count || ! $labels ) {
 		$detail .= '。请确认模板是否显示了清晰的页面主标题。';
+	} else {
+		$detail .= public_toc_heading( $xpath );
 	}
 	$issue = 1 !== $count || ! $labels;
-	return public_check( $issue ? '待核对' : '提示', '公开主标题', $detail ) + array( 'rule' => 'public_h1', 'count' => $count, 'single' => 1 === $count && $named ? mb_substr( (string) array_key_first( $labels ), 0, 200 ) : '' );
+	return public_check( $issue ? '待核对' : '提示', '公开主标题', $detail ) + array( 'rule' => 'public_h1', 'count' => $count, 'single' => 1 === $count && $named ? mb_substr( $single, 0, 200 ) : '' );
 }
 
 function public_audit_labels(): array {

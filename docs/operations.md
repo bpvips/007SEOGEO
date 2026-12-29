@@ -2,9 +2,11 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.17.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.18.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
+
+- Run a fresh public URL check to collect the new evidence. Filters are contextual. A missing property warning requires enough comparable samples and never implies that you should copy a value from another item.
 
 - Check the [release digest](updates.md#checksum) before replacing an earlier preview with the same version number. Reload open admin pages.
 - The activity button stores the motion preference under `local-search-seo-motion` in this browser. System reduced motion takes precedence. The globe pauses offscreen.

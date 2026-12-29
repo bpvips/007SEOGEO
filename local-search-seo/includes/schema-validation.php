@@ -20,16 +20,54 @@ function inspected_image_url( $value ): bool {
 	return false;
 }
 
+function inspected_logo_note( array $entity ): string {
+	if ( empty( $entity['logo'] ) ) { return 'Organization 可补充适用的公开品牌标志。'; }
+	return inspected_image_url( $entity['logo'] ) ? 'Organization 已检测到品牌标志网址。'
+		: 'Organization 已声明标志，但本页未解析出公开图片网址。请核对 logo 及其关联实体。';
+}
+
+/** A reference alone is not a name. Avoid interpreting an email or URL as a byline. */
+function inspected_identity_state( $value, bool $model = false ): string {
+	$items = inspected_list( $value );
+	if ( ! $items ) { return 'missing'; }
+	foreach ( $items as $item ) {
+		$label = is_array( $item ) ? ( $item['name'] ?? null ) : $item;
+		if ( $model && ( is_int( $label ) || is_float( $label ) ) ) { continue; }
+		$name = inspected_label( $label );
+		if ( '' === $name || preg_match( '~^(?:https?://|#|mailto:|[^\s@]+@[^\s@]+$)~i', $name ) ) { return 'unclear'; }
+	}
+	return 'named';
+}
+
+/** Keep just status codes from the bounded, cross-script resolver. No expanded graph in reports. */
+function inspect_identity_fields( array &$facts, array $entity, array $types ): void {
+	$article = array_intersect( $types, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ) );
+	if ( $article || in_array( 'WebSite', $types, true ) ) {
+		$kind = $article ? 'article' : 'site';
+		$publishers = inspected_list( $entity['publisher'] ?? null );
+		$row = array( 'publisher' => inspected_identity_state( $publishers ) );
+		if ( $article ) { $row['author'] = inspected_identity_state( $entity['author'] ?? null ); }
+		// A manufacturer, vendor or other organization in the same graph need not be the site's publisher.
+		$publisher = $publishers[0] ?? null;
+		if ( 1 === count( $publishers ) && is_array( $publisher ) && in_array( 'Organization', inspection_schema_types( $publisher ), true ) ) {
+			$logo = $publisher['logo'] ?? null;
+			$row['logo'] = ! $logo ? 'missing' : ( inspected_image_url( $logo ) ? 'url' : 'unclear' );
+		}
+		$facts[$kind] = isset( $facts[$kind] ) ? array( 'multiple' => true ) : $row;
+	}
+	if ( in_array( 'Product', $types, true ) ) {
+		$facts['product'] = isset( $facts['product'] ) ? array( 'multiple' => true ) : array(
+			'model' => inspected_identity_state( $entity['model'] ?? null, true ),
+			'brand' => inspected_identity_state( $entity['brand'] ?? null ),
+		);
+	}
+}
+
 function inspected_article( array $entity ): array {
 	$checks = $missing = array();
 	$byline = inspected_list( $entity['author'] ?? null );
 	if ( ! $byline ) { $missing[] = '作者'; }
-	foreach ( $byline as $author ) {
-		if ( '' === inspected_label( is_array( $author ) ? ( $author['name'] ?? null ) : $author ) ) {
-			$checks[] = '作者字段未定位到公开署名，请核对作者名称或关联实体。';
-			break;
-		}
-	}
+	elseif ( 'named' !== inspected_identity_state( $byline ) ) { $checks[] = '作者字段未定位到公开署名，请核对作者名称或关联实体。'; }
 	if ( empty( $entity['image'] ) ) { $missing[] = '代表图'; }
 	elseif ( ! inspected_image_url( $entity['image'] ) ) { $checks[] = '文章代表图未见可核对的 HTTP(S) 图片地址。'; }
 	if ( empty( $entity['datePublished'] ) ) { $missing[] = '发布日期'; }

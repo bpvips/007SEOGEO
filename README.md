@@ -3,7 +3,7 @@
   <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
   <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
   <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
-  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip"><strong>下载 1.17.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip"><strong>下载 1.18.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
 </div>
 
 ![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
@@ -14,11 +14,22 @@
 
 007SEOGEO 适合用 WordPress 运营企业官网、外贸独立站、内容站和商品目录的站长、编辑、开发者及代运营团队。站内分析和问答整理无需 AI 账号或外部 API 密钥。
 
+## 先改哪一页？
+
+进入「SEO 优化 → 网站检查 → 公开网址检查」，让浏览器按站内清单取样。看到一组有问题的网址时，先核对它们是否共用模板。
+
+- **内容与归档重复**　对照具体页面和分类目录里的相同搜索标题或描述，再去实际负责的组件调整。
+- **主标题与层级**　识别模板与构造器同时显示的主标题。相似的列表卡片放在一起核对，避免逐条改商品名。
+- **商品属性待核对**　查看本轮同类商品常见的属性名和样本依据。没有可靠资料时可以留空。
+- **空分类入口**　进入「内链与死链」，从仍指向空列表的页面着手。分类返回 200 时不会因为商品暂缺而被当作 404。
+
+[检查与处理教程](docs/guide.zh-CN.md#public-comparison) · [验证范围](docs/development.md#checks-1180)
+
 ## 目录第二页缺少规范网址时怎么处理？
 
 先打开实际的第 2 页，把完整网址填到「系统设置 → 公开输出 → 类型目录、分类与标签分页」。确认总页数，按需勾选标题或描述页码。插件会逐页核对可见链接、标签和模板支持。只有确认后才处理这组分页。可单独恢复默认。
 
-- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1170)
+- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1180)
 
 ## 可选的 AI 优化
 
@@ -94,7 +105,7 @@
 
 ## 安装与首次检查
 
-1. 备份站点文件和数据库。下载 [007SEOGEO-1.17.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+1. 备份站点文件和数据库。下载 [007SEOGEO-1.18.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
 2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
 3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
 4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
@@ -103,10 +114,10 @@
 
 ## 版本与更新
 
-**1.17.0** 支持按目录核对分页标题、描述和规范网址，补充分享标签前再次检查访客页面。网站检查和批量修改共用内容类型范围，公开复检可识别本次 WordPress 页头渲染。升级不会自动接管全站字段。
+**1.18.0** 将内容页与归档重名、商品属性差异、共用标题模板和空栏目入口分开报告。结构化资料可按实际输出方定位到对应的编辑位置。升级保留原有数据和配置。
 
 - GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
-- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
 
 ## 数据与隐私
 
@@ -123,7 +134,7 @@
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.17.0.zip
+python tests/build-release.py 007SEOGEO-1.18.0.zip
 ```
 
 [开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)

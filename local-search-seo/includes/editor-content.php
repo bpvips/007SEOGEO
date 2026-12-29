@@ -18,6 +18,7 @@ function editor_content_review( \WP_Post $post, string $focus, string $title, st
 	$intro_index = 0;
 	$links = array();
 	$heading = $anchor = false;
+	$heading_skip = array();
 	$heading_text = $anchor_text = $alts = '';
 	$sentences = 0;
 	$base = get_permalink( $post->ID ) ?: home_url( '/' );
@@ -36,13 +37,14 @@ function editor_content_review( \WP_Post $post, string $focus, string $title, st
 		$tag = $tags->get_tag();
 		if ( ! $tag ) { continue; }
 		$close = $tags->is_tag_closer();
+		$excluded = heading_token_excluded( $tags, $heading_skip );
 		if ( in_array( $tag, array( 'PRE', 'CODE', 'TEMPLATE', 'FORM', 'SVG' ), true ) ) {
 			$skip = max( 0, $skip + ( $close ? -1 : 1 ) );
 			continue;
 		}
 		if ( $skip ) { continue; }
 		if ( preg_match( '/^H[1-6]$/D', $tag ) ) {
-			$heading = ! $close;
+			$heading = ! $close && ! $excluded;
 			if ( $close ) { $heading_text .= ' '; }
 		}
 		if ( 'A' === $tag ) {
@@ -90,7 +92,7 @@ function editor_content_review( \WP_Post $post, string $focus, string $title, st
 			}
 		}
 		if ( $close ) { continue; }
-		if ( preg_match( '/^H([1-6])$/D', $tag, $match ) ) {
+		if ( ! $excluded && preg_match( '/^H([1-6])$/D', $tag, $match ) ) {
 			++$headings;
 			if ( '1' !== $match[1] ) { ++$subheads; }
 		}

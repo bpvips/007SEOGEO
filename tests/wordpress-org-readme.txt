@@ -62,6 +62,10 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.18.0 =
+* Review matching titles and descriptions across archives and individual pages. Separate template and content headings and find links to empty listings.
+* Check article, organization and product details against public structured data. Compare property names among similar products in the same public category without copying values.
+
 = 1.17.0 =
 * Review titles, descriptions and canonical URLs on supported paginated archives. Check visitor tags again before enabling social cards.
 * Align the content filters for bulk edits and site checks. Anonymous HTML checks can verify a request-specific, signed response from the site's own page head. Cache hits and insufficient evidence remain unverified.

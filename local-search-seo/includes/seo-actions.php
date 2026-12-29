@@ -39,7 +39,7 @@ function crawl_observations( \DOMXPath $dom, array $fields, string $url, array $
 }
 
 function render_coverage_actions( array $rows, array $selection, int $page ): void {
-	$fields = array( 'brand' => '品牌', 'sku' => 'SKU', 'spec' => '商品规格', 'author' => '署名', 'published' => '发布时间', 'publisher' => '发布者', 'trail' => '栏目路径', 'service' => '服务机构', 'platform' => '适用系统' );
+	$fields = coverage_fact_labels();
 	$stats = array();
 	foreach ( $rows as $row ) {
 		foreach ( $row['review']['fields'] ?? array() as $key ) {

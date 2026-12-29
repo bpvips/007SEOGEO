@@ -118,10 +118,14 @@ function site_link_report( array $state ): array {
 	$limited = $unverified = $edges = $missing = 0;
 	$reads = array( 'uncertain' => 0, 'failed' => 0, 'skipped' => 0, 'verified' => 0 );
 	foreach ( site_link_rows( $state ) as $id => $row ) {
-		$rows[$id] = array_intersect_key( $row, array_flip( array( 'url', 'final', 'object', 'label', 'home', 'noindex', 'alternate', 'time', 'fresh', 'cache_state' ) ) );
+		$rows[$id] = array_intersect_key( $row, array_flip( array( 'url', 'final', 'object', 'label', 'home', 'noindex', 'alternate', 'time', 'fresh', 'cache_state', 'empty_term' ) ) );
 		if ( isset( $row['title'] ) ) { $rows[$id]['title'] = mb_substr( $row['title']['value'], 0, 120 ) ?: $row['label']; }
 		if ( ! empty( $row['fresh'] ) ) {
 			$rows[$id]['copy'] = array_filter( array( 'title' => $row['title']['key'] ?? '', 'description' => $row['description']['key'] ?? '' ) );
+		}
+		// Coverage persists a compact note, not the DOM or the original public_checks array.
+		if ( isset( $row['empty_term'] ) && ( ! is_string( $row['empty_term'] ) || 200 !== ( $row['first_code'] ?? $row['code'] ?? 0 ) || $row['url'] !== $row['final'] ) ) {
+			unset( $rows[$id]['empty_term'] );
 		}
 		++$reads[public_read_state( $row )];
 		if ( ! $row['fresh'] ) { ++$unverified; }
@@ -232,6 +236,26 @@ function link_health_state( array $state ): array {
 	return is_array( $data ) && ( $data['parent'] ?? '' ) === ( $state['run'] ?? null ) ? $data : array();
 }
 
+/** Read an already fetched link response, never a second request. Keep only a compact note, not the response body. */
+function site_link_archive_check( string $url, $response ): array {
+	$context = inspection_context_for_url( $url );
+	if ( ( empty( $context['taxonomy'] ) && 'post_type_archive' !== $context['kind'] ) || ( $context['paged'] ?? 1 ) > 1 ) { return array(); }
+	$body = wp_remote_retrieve_body( $response );
+	$type = wp_remote_retrieve_header( $response, 'content-type' );
+	if ( ! is_string( $type ) || ! preg_match( '~^text/html(?:\s*;|$)~i', $type )
+		|| ! is_string( $body ) || '' === $body || preg_match( '/\bid=["\x27]loginform["\x27]|name=["\x27]post_password["\x27]/i', $body ) ) { return array(); }
+	$dom = null;
+	if ( strlen( $body ) <= 131072 && class_exists( '\DOMDocument' ) ) {
+		$doc = new \DOMDocument();
+		if ( @$doc->loadHTML( '<?xml encoding="UTF-8"?>' . $body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
+			$dom = new \DOMXPath( $doc );
+		}
+	}
+	$note = empty_archive_note( $context, $dom );
+	if ( '' === $note ) { return array(); }
+	return array( 'empty_term' => $note, 'object' => $context['key'] );
+}
+
 function link_health_step( array $state, string $command, string $run, int $cursor ) {
 	$stored = link_health_state( $state );
 	if ( empty( $state['links_version'] ) || $state['cursor'] !== count( $state['queue'] )
@@ -252,7 +276,7 @@ function link_health_step( array $state, string $command, string $run, int $curs
 			$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
 			$probe = array( 'code' => $code, 'time' => time() );
 			if ( 200 === $code ) {
-				$probe['empty_term'] = empty_archive_note( inspection_context_for_url( $url ) );
+				$probe += site_link_archive_check( $url, $response );
 			}
 			$stored['checked'][inspection_canonical_key( $url, '' )] = $probe;
 			++$stored['cursor'];

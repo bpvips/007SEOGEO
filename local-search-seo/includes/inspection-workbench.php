@@ -96,6 +96,7 @@ function render_inspection(): void {
 						</nav>
 					<?php endif; ?>
 				</div>
+				<?php render_mixed_titles( $items ); ?>
 				<?php render_output_restore( $items, $settings ); ?>
 				<?php foreach ( $items as $index => $item ) { render_inspection_sample( $item, $index, $settings, $group, $history ); } ?>
 			</div>
@@ -269,7 +270,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 		<aside class="llq-panel llq-inspection-summary" aria-label="复检结论">
 			<div class="llq-inspection-summary-title"><h3>复检结论</h3><?php if ( 'verified' === $read ) { echo wp_kses_post( workspace_status( $state ) ); } ?></div>
 			<?php render_inspection_summary( $item, $comparison, $settings ); ?>
-			<?php if ( ! $historic ) { render_schema_help( (array) ( $item['schema_help'] ?? array() ), (array) ( $item['owners'] ?? array() ) ); } ?>
+			<?php if ( ! $historic ) { render_schema_help( (array) ( $item['schema_help'] ?? array() ), (array) ( $item['owners'] ?? array() ), $item ); } ?>
 			<?php render_public_progress( $item, $history ); ?>
 			<?php render_share_options( $item ); ?>
 			<?php if ( ! $historic ) : ?>

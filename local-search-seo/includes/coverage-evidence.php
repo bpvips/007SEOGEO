@@ -32,22 +32,40 @@ function coverage_legacy_evidence( array &$row ): void {
 }
 
 /** Zero published direct assignments can still leave useful child categories or custom template content. */
-function empty_archive_note( array $context ): string {
-	if ( empty( $context['taxonomy'] ) || empty( $context['object_id'] ) || ( $context['paged'] ?? 1 ) > 1 ) { return ''; }
-	$term = get_term( (int) $context['object_id'], $context['taxonomy'] );
-	if ( ! ( $term instanceof \WP_Term ) || ! isset( $term->count ) || 0 !== (int) $term->count ) { return ''; }
-	return '该分类或标签没有直接关联的已发布内容。子分类或模板仍可能提供内容，请检查访客能看到什么，再决定是否保留入口。';
+function empty_archive_note( array $context, ?\DOMXPath $dom = null ): string {
+	if ( ( $context['paged'] ?? 1 ) > 1 ) { return ''; }
+	$count = null;
+	if ( ! empty( $context['taxonomy'] ) && ! empty( $context['object_id'] ) ) {
+		$term = get_term( (int) $context['object_id'], $context['taxonomy'] );
+		if ( ! ( $term instanceof \WP_Term ) || ! isset( $term->count ) || ! is_numeric( $term->count ) ) { return ''; }
+		$count = (int) $term->count;
+	} elseif ( 'post_type_archive' !== ( $context['kind'] ?? '' ) ) { return ''; }
+
+	$observed = '';
+	if ( $dom ) {
+		require_once __DIR__ . '/archive-entry.php';
+		$observed = archive_empty_message( $dom );
+	}
+	if ( '' !== $observed ) {
+		$direct = null === $count ? '' : sprintf( 'WordPress 直接关联 %d 条。', $count );
+		$advice = $count > 0 ? '请核对列表筛选、模板和缓存。' : '请核对是否仍需展示此入口，或补充可浏览的内容。';
+		return '列表出现空态提示「' . $observed . '」。' . $direct . $advice;
+	}
+	if ( 0 === $count ) {
+		return 'WordPress 直接关联 0 条，尚不能认定页面为空。请先核对子分类、动态列表和自定义内容；页面有用可保留入口。';
+	}
+	return '';
 }
 
 function archive_outline_check( \DOMXPath $xpath ): ?array {
 	$root = $xpath->query( '//body//main[not(@hidden)] | //body//*[@role="main" and not(@hidden)]' )->item( 0 );
 	if ( ! $root ) { $root = $xpath->query( '//body' )->item( 0 ); }
 	if ( ! $root ) { return null; }
-	$check = public_outline_check( $xpath, $root );
+	$check = public_outline_check( $xpath, $root, true );
 	if ( ! $check ) { return null; }
 	$check['rule'] = 'archive_headings';
 	$check['label'] = '归档模板标题层级';
-	$check['detail'] = '请先核对目录模板和列表卡片。' . $check['detail'];
+	if ( empty( $check['pattern'] ) ) { $check['detail'] = '请核对归档模板。' . $check['detail']; }
 	return $check;
 }
 
@@ -60,10 +78,17 @@ function coverage_archive_groups( array &$rows, array $finals ): array {
 		$tax = $row['review']['taxonomy'] ?? '';
 		if ( $tax && ! empty( $row['review']['term_heading'] ) ) {
 			$key = $tax . ':' . seo_title_key( $row['review']['term_heading'] );
-			$sets['shared:' . $key][$row['object']] = $id;
+			// A taxonomy and its later pages may legitimately share their main heading.
+			$term = preg_replace( '/:page:\d+$/D', '', $row['object'] );
+			if ( ! isset( $sets['shared:' . $key][$term] ) || $row['object'] === $term ) {
+				$sets['shared:' . $key][$term] = $id;
+			}
 		}
 		if ( ! empty( $row['review']['archive_gap'] ) ) {
-			$sets['gap:' . ( $tax ? 'term:' . $tax : $row['object'] )][$row['object']] = $id;
+			$pattern = $row['review']['archive_pattern'] ?? '';
+			$group = is_string( $pattern ) && preg_match( '/^[0-5]-[3-6]-[a-f0-9]{16}$/D', $pattern )
+				? 'card:' . $pattern : 'gap:' . ( $tax ? 'term:' . $tax : $row['object'] );
+			$sets[$group][$row['object']] = $id;
 		}
 	}
 	$groups = array();
@@ -72,9 +97,13 @@ function coverage_archive_groups( array &$rows, array $finals ): array {
 		$shared = 0 === strpos( $key, 'shared:' );
 		$first = $rows[reset( $members )];
 		$label = $shared ? '共用 H1「' . $first['review']['term_heading'] . '」' : '存在标题层级跳级';
+		if ( 0 === strpos( $key, 'card:' ) ) {
+			list( $from, $to ) = explode( '-', substr( $key, 5 ) );
+			$label = '列表卡片层级相似 · ' . heading_gap_label( (int) $from, (int) $to );
+		}
 		$groups[] = array( 'label' => $label, 'members' => array_values( $members ) );
 		foreach ( $members as $id ) {
-			$note = '同类归档中有 ' . count( $members ) . ' 页' . $label . '。请先核对共用模板。';
+			$note = 0 === strpos( $key, 'card:' ) ? '另有 ' . ( count( $members ) - 1 ) . ' 页呈现相同卡片结构。' : '同类归档中有 ' . count( $members ) . ' 页' . $label . '。请先核对共用模板。';
 			if ( $shared ) { $note .= '建议让主标题显示具体分类名。'; }
 			$rows[$id]['review']['heading'] = $note . ( $rows[$id]['review']['heading'] ?? '' );
 			$rows[$id]['review']['heading_label'] = '归档模板待核对';

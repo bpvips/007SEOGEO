@@ -149,7 +149,7 @@
 				if (restoreTab && window.location.hash !== tab.hash) window.history.pushState(null, '', tab.hash);
 			});
 		});
-		if (workspace.dataset.llqTabs === 'editor' && ['seo', 'social', 'geo'].includes(workspace.dataset.llqEntry)) {
+		if (workspace.dataset.llqTabs === 'editor' && ['seo', 'social', 'schema', 'geo'].includes(workspace.dataset.llqEntry)) {
 			// The block editor can rewrite the URL fragment during startup.
 			const target = tabs.find(tab => tab.dataset.llqTab === workspace.dataset.llqEntry);
 			if (target) {

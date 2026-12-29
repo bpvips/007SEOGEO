@@ -4,6 +4,21 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.18.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) · 2026-12-29
+
+- **公开标签**　单独筛选内容与归档的同名标题或描述。新样本排除不索引和规范网址指向其他页面的情况。未确定时效、身份或跳转关系的结果只作线索。
+- **页面标题**　对齐编辑器、已存正文和 HTML 的层级判断，区分侧栏目录与正文，聚合同类归档卡片的模板提示。
+- **结构化资料**　对照同一文档内的作者、发布者、机构标志、品牌及型号引用。按权限和实际负责方显示处理入口。
+- **商品介绍**　在同类型和同一公开分类中对比常见属性，提示只复述品名的描述。缺少信息时保留人工判断，不自动填值。
+- **内链与死链**　定位仍指向空分类的来源。零直接关联、页面明确提示暂无内容、地图已排除和真正的失效地址分别记录。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip.sha256) · [使用说明](docs/guide.zh-CN.md) · [回退](docs/updates.md)
+
+**English** · Compare public metadata across page types, inspect shared heading patterns, verify local structured-data references, review common product properties and trace links to empty categories. No automatic content changes.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.17.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) · 2026-12-29
 
 - **动态分页**　复制第 2 页实际地址，输入总页数。核对每页的规范地址、标题和描述。在兼容目录中可单独为重复标题或描述加页码。需预览确认，可恢复默认，不改全站分工。

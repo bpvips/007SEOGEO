@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.17.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.18.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -57,6 +57,17 @@ Filter by status or rule under **检查结果**. Use **更多筛选** for other 
 
 The SEO and GEO indicators in supported WordPress lists lead to different checks. Review the reason and sample date. Unavailable, protected and unverified results require separate handling. Media Library indicators concern image text.
 
+<a id="public-comparison"></a>
+
+### Compare public pages in the current report
+
+Run **SEO 优化 → 网站检查 → 公开网址检查** again after upgrading. Earlier reports may lack the new evidence. Recheck a single URL after editing, then rerun the relevant segment to refresh its comparisons.
+
+- **内容与归档重复** groups matching public titles or descriptions from distinct content and archive URLs. Open the group and check each field’s output owner. Give a guide a specific subject and its archive a clear browsing purpose. Later pages of one listing do not count as separate subjects. A single inspection can also show **内容与归档标题相同** when the current page matches an eligible title sample from the last hour.
+- **主标题与层级** shows heading locations and examples. Check whether a template and a builder each supply the same H1. Verify both in a visitor window before removing a heading. Recognized table-of-contents sidebars are assessed separately from the article outline. The HTML check cannot compute CSS visibility. Open **归档模板线索** for repeated archive headings or similar card structures and check the shared template before editing individual entries.
+- **商品属性待核对** compares verified product pages of the same post type directly assigned to the same public hierarchical term. Excluding the current item, a property must have a value on **at least four other products** and on **at least 80% of the other eligible samples**. It checks up to four direct terms per product and reports up to four properties per term. Redirects, noindex responses, alternate canonicals, variants and ambiguous product graphs do not establish a comparable sample. Open **查看同类示例**, then verify applicability, visible specifications and the mapping of `additionalProperty`. Never copy another product’s values. If the description mainly repeats the product name, add a verified use case or distinguishing feature.
+- **空分类入口** appears under **内链与死链**. Use **开始查死链** to sample additional linked destinations. A reachable archive can show an empty state. Check template filters and caches. A direct count of zero in WordPress may still leave useful child terms, dynamic listings or custom content. Check the source links before considering a redirect or sitemap exclusion.
+
 ## Reviewing the public response
 
 Open **公开页面复检**. Check the canonical declaration in HTML and any HTTP Link header separately. Expand crawler instructions to distinguish a global restriction from rules scoped to Googlebot, Baiduspider, Bingbot or Slurp. Use the robots.txt and sitemap option for path evidence. Search engine indexing still requires separate verification.
@@ -96,6 +107,8 @@ Reserve a custom canonical for genuinely equivalent content. Use the default on 
 **Images.** Check the image in the post as well as its Media Library entry. A deliberately decorative image can have an empty Alt value. Bulk filling targets supported images with missing attributes and preserves existing empty attributes.
 
 **Schema.** Under **系统设置 → 主体与模块 → 内容类型与商品字段映射**, expand the product fields and choose **试读并推荐字段**. Verify each source before saving. Switch to **结构化数据模板** in the same settings group. Set templates by content type, directly assigned term and excluded IDs. Preview the matched range before confirming. Explicit page settings take precedence. Conflicting rules of the same specificity fall back to the original classification. Templates cannot enable disabled output or take over another component's graph.
+
+Expand **可选的结构化资料** in the individual inspection. A declared `@id` may lack a matching name or image URL in the current HTML. The plugin checks across JSON-LD scripts on the same page without fetching external references. With confirmed local output and edit access, use **核对文章署名** or **核对本页结构化资料** to open the editor. Use the real public byline. A publisher is not necessarily the author. For a linked organization on the homepage, check the official logo under **核对机构、标志与导航**. For external, mixed or uncertain output, use **核对结构化数据分工** to identify the provider first.
 
 Use only verifiable facts. An inquiry-only catalog may have no public offer. Leave unsupported prices, stock counts, reviews and author identities unset. Inspect the published graph again after saving.
 

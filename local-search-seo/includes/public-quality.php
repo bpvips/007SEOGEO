@@ -53,6 +53,10 @@ function quality_evidence( \DOMXPath $dom, \DOMNode $root, array $fields, string
 	if ( $title && $description && seo_title_key( $title ) === seo_title_key( $description ) ) {
 		$add( 'summary', '摘要照搬标题', '建议补充本页用途、适用范围或能区分同类页面的事实。', '提示' );
 	}
+	if ( ! empty( $fields['schema'][0]['product_evidence'] ) && 1 === count( $fields['description'] ?? array() )
+		&& 1 === count( $fields['title'] ?? array() ) && $h1 && product_description_shell( $description, $h1 ) ) {
+		$add( 'product_copy', '商品描述主要重复品名', '除商品名外只见通用引导语。可在负责描述的组件补充已公开的用途、适用对象或一项可核实的区别。', '提示' );
+	}
 	if ( preg_match( '/(?:下载|download\b)/iu', $title ) && ! preg_match( '/下载|download\b/iu', $body )
 		&& ! $dom->query( './/a[@download or contains(@href,"download") or contains(@href,".pdf") or contains(@href,".zip")]', $root )->length ) {
 		$add( 'download', '核对下载入口', '标题提到下载，已取样的主要内容中未见下载说明或常见文件链接。请实际点击确认。', '提示' );

@@ -64,7 +64,7 @@ function inspected_schema_resolve( array $node, array &$graph, array $path = arr
 			$node += $graph['index'][$id];
 		} elseif ( 1 === count( $node ) ) { $graph['unresolved'] = true; }
 	}
-	foreach ( array( 'offers', 'priceSpecification', 'author', 'image', 'logo', 'hasVariant', 'aggregateRating', 'review', 'reviewRating', 'itemListElement' ) as $field ) {
+	foreach ( array( 'offers', 'priceSpecification', 'author', 'publisher', 'image', 'logo', 'brand', 'model', 'additionalProperty', 'hasVariant', 'aggregateRating', 'review', 'reviewRating', 'itemListElement' ) as $field ) {
 		if ( ! empty( $graph['limited'] ) ) { break; }
 		$value = $node[$field] ?? null;
 		if ( ! is_array( $value ) || ! $value ) { continue; }
@@ -106,7 +106,7 @@ function inspect_schema_scripts( array $scripts, string $base, array &$fields, a
 			$rows[] = array( $node, $script['owner'] );
 		}
 	}
-	$products = array();
+	$products = $identity = array();
 	foreach ( $rows as list( $entity, $owner ) ) {
 		if ( PLUGIN_NAME === $owner ) { $local[] = $entity; }
 		$types = inspection_schema_types( $entity );
@@ -120,6 +120,7 @@ function inspect_schema_scripts( array $scripts, string $base, array &$fields, a
 		$resolved = inspected_schema_resolve( $entity, $graph );
 		if ( ! empty( $graph['limited'] ) ) { continue; }
 		if ( in_array( 'Product', $types, true ) ) { $products[] = $resolved; }
+		inspect_identity_fields( $identity, $resolved, $types );
 		foreach ( schema_entity_checks( $resolved, $base ) as $note ) { $notes[$note] = true; }
 		$published = $resolved['datePublished'] ?? null;
 		$modified = $resolved['dateModified'] ?? null;
@@ -137,7 +138,13 @@ function inspect_schema_scripts( array $scripts, string $base, array &$fields, a
 	if ( ! empty( $fields['schema'][0]['partial'] ) ) { $checks[] = $fields['schema'][0]['partial']; }
 	if ( ! empty( $graph['cycle'] ) ) { $checks[] = '关联字段存在循环引用，已停止沿该关系核对。'; }
 	if ( ! empty( $graph['unresolved'] ) ) { $checks[] = '本页未定位部分 @id 对应的资料，未访问外部地址。相关字段请人工核对。'; }
+	if ( $identity && empty( $fields['schema'][0]['partial'] ) ) {
+		$fields['schema'][0]['identity'] = $identity;
+	}
 	if ( 1 === count( $products ) && empty( $fields['schema'][0]['partial'] ) ) {
+		if ( function_exists( __NAMESPACE__ . '\\public_product_evidence' ) ) {
+			$fields['schema'][0]['product_evidence'] = public_product_evidence( $products[0], $base );
+		}
 		$checks = array_merge( $checks, inspected_product_text( $products[0], $xpath ) );
 	}
 	return $checks;

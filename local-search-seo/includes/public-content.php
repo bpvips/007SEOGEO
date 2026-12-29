@@ -37,7 +37,7 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	if ( in_array( $context['kind'] ?? '', array( 'category', 'tag', 'taxonomy', 'post_type_archive', 'posts_archive' ), true ) ) {
 		$template = archive_outline_check( $xpath );
 		if ( $template ) { $checks[] = $template; }
-		$empty = empty_archive_note( $context );
+		$empty = empty_archive_note( $context, $xpath );
 		if ( $empty ) { $checks[] = public_check( '待核对', '空分类入口', $empty ) + array( 'rule' => 'quality_term' ); }
 	}
 	$description_advice = public_description_advice( $fields['description'] ?? array(), isset( $context['content_id'] ) ? output_owner( 'description', (int) $context['content_id'] ) : 'unknown' );

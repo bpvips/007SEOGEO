@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.17.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.18.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.17.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.18.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.17.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.17.0.zip
+python tests/build-release.py 007SEOGEO-1.18.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.18.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,17 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1180"></a>
+
+## 1.18.0 测试与范围 · Validation and limits
+
+- [标题结构](../tests/headings118-probes.php)比较编辑器、保存正文和公开 HTML。侧栏目录、导航及显式隐藏内容单独处理。无法根据 HTML 推断所有 CSS 可见性。带本地核心目录运行 php tests/headings118-probes.php /path/to/wordpress 可覆盖实际 WP HTML 解析器。
+- [公开页对照](../tests/comparison118-probes.php)测试重名时效、规范网址、归档、权限范围内的分类和商品差异。通过 php tests/inspection-probes.php local-search-seo --comparison 执行。按公开层级分类比较，不跨类型、分页、变体、跳转或未验证样本。每页取最多四个直接分类，单个 Product 最多解析 24 条属性，每组最多提示四个高频差异字段。只保存名称作为对比依据。
+- [结构化资料](../tests/schema118-probes.php)区分缺失、未解析和已命名的实体。跨脚本引用只在当前文档内查找。[空列表](../tests/empty118-probes.php)测试公开提示、保留的来源、排除和 HTTP 状态分离。
+- 隔离 WordPress 6.8.3 / PHP 7.4.33、WordPress 7.1.4 / PHP 8.3.30 重放已存匿名页面样本。商品分类通过原列表链接还原，未复制生产数据库。没有请求外部模型，也没有对生产站做写入测试。
+
+The tests use sampled public responses and isolated databases. They do not measure rankings, prove author identities, or imply that every product must publish the same attributes.
 
 <a id="checks-1170"></a>
 

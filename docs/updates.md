@@ -2,28 +2,28 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.17.0 · Self-hosted WordPress release
+适用版本 1.18.0 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.17.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.17.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip.sha256) | 校验文件 · Checksum file |
-| [v1.17.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.18.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.18.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.18.0/007SEOGEO-1.18.0.zip.sha256) | 校验文件 · Checksum file |
+| [v1.18.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.18.0) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.17.0 升级提示
+### 1.18.0 升级提示
 
-1.17.0 改进[目录分页](guide.zh-CN.md#目录和分页)、分享标签、检查范围和渲染时效。保留设置、旧批次和 AI 开关。升级前备份站点文件和数据库。升级后刷新管理页，重新生成准备使用的分页与分享预览。
+1.18.0 可从 1.17.0 直接升级。备份站点文件和数据库。刷新编辑器，运行一次「网站检查」和「公开网址检查」，再按需补查内链。旧快照保留到到期，历史样本不具备全部新增证据。
 
 | 当前情况 | 建议操作 |
 | --- | --- |
-| GitHub 版 1.9.8.1 至 1.16.0 | 检查更新或上传本页 ZIP。先复检典型页面，再按需要确认特定目录或分享组 |
+| GitHub 版 1.9.8.1 至 1.17.0 | 检查更新或上传本页 ZIP。更新后核对内容页、分类和产品的实际标签 |
 | 本地接入测试版 1.13.0 | 保留原连接，新增单项默认关闭。请逐一确认是否开放。无需去 GitHub 寻找 1.13.0 安装包 |
 | 1.9.8 或更早 | 先核对摘要并手动替换一次 |
 | 目录渠道 | 两个渠道共用目录名。覆盖会切换更新来源。要保留 WordPress 自有更新渠道，请勿用 GitHub 版覆盖 |
 
-如需回退，先在 1.17.0 对本次新增的分页规则执行「恢复默认」，按需撤回新分享批次，再上传 [1.16.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.16.0) 的 GitHub 安装包。只覆盖文件不会撤销已保存的数据，勿先卸载。回退后核对输出分工、首页和分页。
+需要回退时先备份，再上传 [1.17.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) 覆盖。不要先卸载。重新运行检查以生成对应版本的报告。回退文件不会撤销编辑者已保存的页面修改。
 
 从更早版本跨级升级时，请重新抽查归档分页和图片子地图，检查 WordPress 计划任务能否运行。图片子地图首次生成时可能暂时返回 503。若需回到 1.12.0，先移除不再需要的归档分页规则，停用当前版以取消图片刷新任务，再覆盖旧包并启用。详见[版本沿革](history.zh-CN.md)。
 
@@ -69,7 +69,7 @@
 
 ## English · Upgrade checklist
 
-**Version 1.17.0.** Upgrade directly from [1.16.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.16.0). Back up your database and files first. Recreate pending previews. To roll back, remove newly authorized archive rules and undo unwanted share grants in 1.17.0 before replacing the plugin files.
+**Version 1.18.0.** Upgrade directly from [1.17.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0). Back up files and the database, reload the editor and restart the saved and public checks. Replace the files with the previous package to roll back. Do not uninstall first.
 
 **Before updating.** Verify WordPress 6.8+, PHP 7.4+, the required extensions and public connectivity. Keep the current plugin files and a full database backup. CSV and JSON exports cover only selected records. Keep your own old ZIP, particularly for versions predating the first GitHub release.
 
@@ -96,7 +96,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.17.0.zip'
+$zip = '007SEOGEO-1.18.0.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -106,19 +106,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.17.0.zip.sha256
+sha256sum -c 007SEOGEO-1.18.0.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.17.0.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.18.0.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-6c0f3ece375f6a559f1c4ed66a30328bacab7c5eecd03f9a7b3ba722b7808fa2
+6913829b6f2f67ec110099d9cec7e07c990afe220c2c2acfdf058e223613c227
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

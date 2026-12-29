@@ -853,8 +853,11 @@ function audit_current_body_evidence( $post ): array {
 	$tags = new \WP_HTML_Tag_Processor( $html );
 	$image = 0;
 	$missing_alt = array();
-	$headings = array();
-	while ( $tags->next_tag() ) {
+	$headings = $skip = array();
+	$ordinal = 0;
+	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+		$excluded = heading_token_excluded( $tags, $skip );
+		if ( $tags->is_tag_closer() ) { continue; }
 		$name = $tags->get_tag();
 		if ( 'IMG' === $name ) {
 			++$image;
@@ -864,7 +867,8 @@ function audit_current_body_evidence( $post ): array {
 					. ( is_string( $src ) ? ' · src="' . $src . '"' : '。' );
 			}
 		} elseif ( preg_match( '/^H[1-6]$/D', $name ) ) {
-			$headings[] = $name;
+			if ( ! $excluded ) { $headings[$ordinal] = $name; }
+			++$ordinal;
 		}
 	}
 	$previous = 0;

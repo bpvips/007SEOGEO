@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/public-comparison.php';
+
 require_once __DIR__ . '/coverage-evidence.php';
 
 /** Only enqueue WP objects. The browser can advance a cursor, never supply a fetch URL. */
@@ -117,6 +119,7 @@ function coverage_review( \DOMXPath $document, array $fields, array $context, ar
 	if ( ! empty( $context['taxonomy'] ) ) { $review['taxonomy'] = $context['taxonomy']; }
 	if ( isset( $headings['archive_headings'] ) ) {
 		$review['archive_gap'] = true;
+		$review['archive_pattern'] = $headings['archive_headings']['pattern'] ?? '';
 		$review['heading_label'] = '归档模板标题层级';
 		$review['heading'] = ( $review['heading'] ?? '' ) . $headings['archive_headings']['detail'];
 	}
@@ -129,7 +132,7 @@ function coverage_review( \DOMXPath $document, array $fields, array $context, ar
 		$missing = share_missing_fields( $fields );
 		if ( $missing ) { $review['sharing'] = implode( '、', $missing ); }
 		$help = public_schema_help( $fields, $context, (array) get_option( 'llq_output_settings' ) );
-		$labels = array( 'brand' => '商品品牌', 'sku' => 'SKU', 'spec' => '商品规格', 'author' => '文章署名', 'published' => '发布时间', 'publisher' => '发布者', 'trail' => '栏目路径', 'service' => '服务机构', 'platform' => '适用系统' );
+		$labels = coverage_fact_labels();
 		$notes = array_intersect_key( $labels, $help );
 		if ( $notes ) {
 			$review['facts'] = implode( '、', $notes );
@@ -188,6 +191,7 @@ function coverage_sample( array $entry, float $deadline ): array {
 	$row['cache_state'] = $fetch['cache_state'] ?? 'unknown';
 	coverage_quality_record( $row, $row['public_checks'] );
 	foreach ( $row['public_checks'] as $check ) {
+		if ( 'quality_term' === ( $check['rule'] ?? '' ) ) { $row['empty_term'] = mb_substr( $check['detail'], 0, 220 ); }
 		if ( 'public_brief' === ( $check['rule'] ?? '' ) ) { $row['description_advice'] = $check['detail']; }
 	}
 	$row['anchors'] = site_link_sample( $document, $final, $context );
@@ -211,6 +215,9 @@ function coverage_sample( array $entry, float $deadline ): array {
 		array_filter( $errors, static function ( $error ) { return public_critical_errors( array( $error ) ); } ), $errors
 	) ), 0, 6 );
 	$row['noindex'] = inspection_robot_limits( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) )[0];
+	if ( ! empty( $fields['schema'][0]['product_evidence'] ) && ! preg_grep( '/JSON-LD|图谱/u', $errors ) ) {
+		$row['product'] = coverage_product_sample( $row, $fields );
+	}
 	foreach ( array( 'title', 'description' ) as $field ) {
 		$values = $fields[$field];
 		$value = $values[0]['value'] ?? '';
@@ -258,7 +265,7 @@ function coverage_step( string $command, string $run, int $cursor ) {
 			return new \WP_Error( 'changed', '当前没有可继续的下一段，请重新打开报告。' );
 		}
 		$window = 'advance' === $command ? 1 + (int) $state['window'] : 0;
-		$state = coverage_inventory( $window ) + array( 'links_version' => 1, 'run' => wp_generate_uuid4(), 'cursor' => 0, 'expires' => time() + HOUR_IN_SECONDS );
+		$state = coverage_inventory( $window ) + array( 'comparison_version' => 1, 'links_version' => 1, 'run' => wp_generate_uuid4(), 'cursor' => 0, 'expires' => time() + HOUR_IN_SECONDS );
 	} elseif ( 'next' === $command && isset( $state['queue'][$cursor] ) ) {
 		$key = coverage_part( $state, $cursor );
 		$rows = get_transient( $key );

@@ -49,7 +49,7 @@ function coverage_priority( array $row ): string {
 		return 'review';
 	}
 	if ( ! empty( $row['noindex'] ) || ! empty( $row['alternate'] ) ) { return 'info'; }
-	if ( ! empty( $row['quality'] ) || ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) ) {
+	if ( ! empty( $row['quality'] ) || ! empty( $row['review']['properties'] ) || ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) ) {
 		return 'optional';
 	}
 	return 'verified' === $read ? 'passed' : 'info';
@@ -80,7 +80,7 @@ function public_next_step( array $row ): string {
 	if ( ! empty( $row['images']['unnamed_controls'] ) ) { return '请核对图片所在按钮或链接的操作名称，避免批量填写重复说明。'; }
 	if ( ! empty( $row['images']['missing'] ) ) { return '先区分内容图和装饰图，再补写图片说明。'; }
 	if ( ! empty( $row['review']['facts'] ) ) {
-		if ( array_intersect( array( 'brand', 'sku', 'spec' ), $row['review']['fields'] ?? array() ) ) { return '核对商城或编辑器中的商品资料，无公开依据时留空。'; }
+		if ( array_intersect( array( 'brand', 'sku', 'spec', 'model' ), $row['review']['fields'] ?? array() ) ) { return '核对商城或编辑器中的商品资料，无公开依据时留空。'; }
 		if ( in_array( 'author', $row['review']['fields'] ?? array(), true ) ) { return '在「结构化资料 → 文章与导航」核对公开署名。'; }
 		if ( ! empty( $row['home'] ) ) { return '核对首页的公开输出分工和机构资料。'; }
 	}

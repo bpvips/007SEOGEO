@@ -135,15 +135,49 @@ function inspection_schema_advice( array $fields, array $preview, array $context
 	return array_unique( $notes );
 }
 
+/** Guidance reads the observed graph, never the settings preview. */
+function schema_identity_help( array $facts, bool $home, bool $single, bool $local ): array {
+	$help = array();
+	$subject = $home ? ( $facts['site'] ?? array() ) : ( $single ? ( $facts['article'] ?? array() ) : array() );
+	$publisher = $subject['publisher'] ?? '';
+	if ( 'unclear' === $publisher ) {
+		$help['publisher'] = '已声明发布者，本页未能核对名称。请检查 publisher 的名称或关联实体。';
+	} elseif ( 'missing' === $publisher && ( ! $local || 'none' !== site_profile()['type'] ) ) {
+		$help['publisher'] = ( $home ? '网站' : '文章' ) . '图谱未关联发布者。请核对公开主体后决定是否补充。';
+	}
+	if ( 'unclear' === ( $subject['author'] ?? '' ) ) {
+		$help['author'] = '已声明作者，本页未能核对署名。请检查 author 名称或关联实体。';
+	} elseif ( 'missing' === ( $subject['author'] ?? '' ) ) {
+		$help['author'] = '本篇图谱未见作者。请先核实正文实际署名，不能用发布机构或登录账号代替。';
+	}
+	// Suggest the site-wide logo once, on the homepage. Other pages retain the entity-level note.
+	if ( $home && 'missing' === ( $subject['logo'] ?? '' ) ) {
+		$help['logo'] = '首页发布机构未声明标志。有正式标志时，可核对公开图片网址。';
+	} elseif ( $home && 'unclear' === ( $subject['logo'] ?? '' ) ) {
+		$help['logo'] = '机构已声明标志，但本页未解析出图片网址。请核对 logo 对应的图片实体。';
+	}
+	if ( $single && ! $home && isset( $facts['product']['model'] ) ) {
+		$product = $facts['product'];
+		if ( 'named' !== $product['model'] ) {
+			$help['model'] = 'missing' === $product['model'] ? '商品图谱未见型号。若有公开型号，请与实际规格核对。' : '已声明型号，本页未定位到具体型号或关联名称。';
+		}
+		if ( 'unclear' === $product['brand'] ) { $help['brand'] = '已声明品牌，本页未能核对品牌名称。请检查 brand 或关联实体。'; }
+	}
+	return $help;
+}
+
 /** Optional improvements are separate from parse failures and required SEO checks. */
 function public_schema_help( array $fields, array $context, array $settings ): array {
 	if ( ! empty( $fields['schema'][0]['partial'] ) ) { return array(); }
 	$help = $types = array();
 	$home = in_array( $context['kind'] ?? '', array( 'home', 'static_home' ), true );
 	$has_publisher = false;
+	$local = true;
+	$identity = $fields['schema'][0]['identity'] ?? array();
 	$subjects = 0;
 	foreach ( $fields['schema'] ?? array() as $row ) {
 		if ( ! is_string( $row['value'] ?? null ) || false !== strpos( $row['value'], '展示已截断' ) ) { return array(); }
+		$local = $local && PLUGIN_NAME === ( $row['owner'] ?? '' );
 		$entities = inspection_entities( $row['value'] );
 		if ( ! $entities ) { return array(); }
 		foreach ( $entities as $entity ) {
@@ -176,7 +210,12 @@ function public_schema_help( array $fields, array $context, array $settings ): a
 	if ( 1 !== $subjects || ! in_array( $context['kind'] ?? '', array( 'page', 'post', 'static_home' ), true ) ) {
 		unset( $help['sku'], $help['spec'], $help['published'], $help['modified'] );
 	}
-	if ( $home && in_array( 'WebSite', $types, true ) && ! $has_publisher && ! array_intersect( $types, array( 'Person', 'Organization' ) ) ) {
+	if ( $identity ) {
+		// Re-evaluate these fields on resolved nodes. Mixed lists may contain unrelated entities.
+		unset( $help['author'], $help['publisher'] );
+		$single = 1 === $subjects && in_array( $context['kind'] ?? '', array( 'page', 'post' ), true ) && ! in_array( 'ProductGroup', $types, true );
+		$help = schema_identity_help( $identity, $home, $single, $local ) + $help;
+	} elseif ( $home && in_array( 'WebSite', $types, true ) && ! $has_publisher && ! array_intersect( $types, array( 'Person', 'Organization' ) ) ) {
 		$profile = site_profile();
 		if ( 'none' !== $profile['type'] ) {
 			$help['publisher'] = '网站图谱未声明发布者。请核对公开署名或机构全称。';
@@ -190,15 +229,40 @@ function public_schema_help( array $fields, array $context, array $settings ): a
 	return $help;
 }
 
-function render_schema_help( array $help, array $owners ): void {
+function render_schema_help( array $help, array $owners, array $item = array() ): void {
 	if ( ! $help ) { return; }
 	echo '<details class="llq-public-checks"><summary>可选的结构化资料 · ' . count( $help ) . ' 项</summary>';
-	$local = 'local' === ( $owners['schema'] ?? '' );
-	echo '<p>' . ( $local ? '按页面实际内容补充，未公开的信息可以留空。' : '先核对实际输出的主题或插件。本站填写的资料不一定会用于公开页面。' ) . '</p><ul class="llq-evidence-list">';
-	foreach ( $help as $line ) { echo '<li>' . esc_html( $line ) . '</li>'; }
+	$rows = $item['fields']['schema'] ?? array();
+	$local = 'local' === ( $owners['schema'] ?? '' ) && ! empty( $rows ) && is_array( $rows );
+	foreach ( (array) $rows as $row ) {
+		if ( PLUGIN_NAME !== ( $row['owner'] ?? '' ) ) { $local = false; }
+	}
+	echo '<p>' . ( $local ? '按页面实际内容补充，未公开的信息可以留空。' : '请先核对实际输出图谱的主题、商城或插件。修改本站资料不一定生效。' ) . '</p><ul class="llq-evidence-list">';
+	foreach ( $help as $line ) {
+		if ( is_string( $line ) ) { echo '<li>' . esc_html( $line ) . '</li>'; }
+	}
 	echo '</ul>';
-	if ( $local && ( isset( $help['publisher'] ) || isset( $help['trail'] ) ) ) {
-		echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-organization' ) ) . '">核对机构与导航设置</a>';
+	if ( current_user_can( 'manage_options' ) ) {
+		$settings = admin_url( 'admin.php?page=local-search-seo-settings' );
+		if ( ! $local ) {
+			echo '<p><a href="' . esc_url( $settings . '#llq-output-owner' ) . '">核对结构化数据分工</a></p>';
+		} else {
+			$id = (int) ( $item['id'] ?? 0 );
+			if ( $id && ! empty( $item['standard'] ) && current_user_can( 'edit_post', $id )
+				&& array_intersect( array( 'author', 'model', 'sku', 'brand', 'spec', 'service', 'platform' ), array_keys( $help ) ) ) {
+				$edit = get_edit_post_link( $id, 'raw' );
+				if ( $edit ) {
+					$title = isset( $help['author'] ) ? '核对文章署名' : '核对本页结构化资料';
+					echo '<p><a href="' . esc_url( add_query_arg( array( 'llq_panel' => 'schema' ), $edit ) ) . '">' . esc_html( $title ) . '</a></p>';
+				}
+			}
+			if ( isset( $help['publisher'] ) || isset( $help['spec'] ) || isset( $help['model'] ) ) {
+				echo '<p><a href="' . esc_url( $settings . '#llq-profile' ) . '">核对网站主体与字段映射</a></p>';
+			}
+			if ( isset( $help['publisher'] ) || isset( $help['logo'] ) || isset( $help['trail'] ) ) {
+				echo '<p><a href="' . esc_url( $settings . '#llq-organization' ) . '">核对机构、标志与导航</a></p>';
+			}
+		}
 	}
 	echo '</details>';
 }

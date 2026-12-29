@@ -75,8 +75,19 @@ function remember_inspection_titles( array $report ): void {
 			elseif ( count( $titles ) > 1 ) { $status = '多个标题标签'; }
 			elseif ( false !== strpos( $value, '（展示已截断' ) ) { $status = '标题未完整采样'; }
 			else { $status = '' === seo_title_key( $value ) ? '标题为空' : '可比较'; }
+			if ( '可比较' === $status && inspection_robot_limits( array_merge( $fields['robots'] ?? array(), $fields['X-Robots-Tag'] ?? array() ) )[0] ) {
+				$status = '不索引 · 不参与重名比较';
+			}
+			if ( '可比较' === $status && ! empty( $fields['canonical'] ) ) {
+				$target = inspection_canonical_key( $fields['canonical'][0]['value'] ?? '', $url );
+				if ( ! $target || $target !== inspection_canonical_key( $url, '' ) || ( count( $fields['canonical'] ) > 1 && ! canonical_agreement( $fields['canonical'] ) ) ) {
+					$status = '规范网址非自指或待核对';
+				}
+			}
 		}
-		$history[$key] = array( 'url' => $url, 'time' => $item['time'], 'object' => $object, 'type' => $type, 'title' => mb_substr( $value, 0, 2048, 'UTF-8' ),
+		$history[$key] = array( 'url' => $url, 'time' => $item['time'], 'object' => $object, 'type' => $type,
+			'comparison' => '可比较' === $status ? recent_comparison_kind( $item, $object, $url ) : '',
+			'title' => mb_substr( $value, 0, 2048, 'UTF-8' ),
 			'key' => '可比较' === $status ? hash( 'sha256', seo_title_key( $value ) ) : '', 'status' => $status );
 	}
 	if ( $history !== $previous ) { set_transient( 'llq_title_observations_' . get_current_user_id(), array_slice( $history, -36, null, true ), HOUR_IN_SECONDS ); }
@@ -87,7 +98,7 @@ function inspection_title_findings( array $samples ): array {
 	foreach ( $samples as $sample ) { $last[ seo_title_url_key( $sample['url'] ) ] = $sample; }
 	foreach ( $last as $sample ) {
 		if ( '可比较' === $sample['status'] ) { $groups[$sample['key']][] = $sample; }
-		elseif ( '未验证' !== $sample['status'] ) { $findings[] = array( 'status' => $sample['status'], 'samples' => array( $sample ) ); }
+		elseif ( ! in_array( $sample['status'], array( '未验证', '不索引 · 不参与重名比较', '规范网址非自指或待核对' ), true ) ) { $findings[] = array( 'status' => $sample['status'], 'samples' => array( $sample ) ); }
 	}
 	foreach ( $groups as $group ) {
 		if ( count( $group ) < 2 ) { continue; }
@@ -103,7 +114,7 @@ function inspection_title_findings( array $samples ): array {
 }
 
 function render_inspection_title_findings(): void {
-	echo '<h3>近期公开标题实测</h3><p>按实际 URL 去重，只比较最近一小时已验证的标题。优先核对互不关联的文章和独立页面，首页与归档按用途复核。</p>';
+	echo '<h3>近期公开标题实测</h3><p>按实际网址去重，比较近一小时已验证的标题。新采样排除不索引和规范网址指向其他页面的情况。</p>';
 	$findings = inspection_title_findings( inspection_title_history() );
 	if ( ! $findings ) { echo '<p>当前样本没有可确认的标题问题。未采样页面仍需复检。</p>'; return; }
 	foreach ( $findings as $finding ) {
@@ -123,6 +134,39 @@ function description_length( string $text ): int {
 function brief_description( string $text ): bool {
 	$length = description_length( $text );
 	return $length > 0 && $length < 20;
+}
+
+/** Ignore chrome and explicitly hidden sections in both saved and public outlines. */
+function heading_auxiliary( string $tag, string $role, string $classes ): bool {
+	return in_array( $tag, array( 'nav', 'footer', 'aside', 'form', 'dialog' ), true )
+		|| in_array( strtolower( trim( $role ) ), array( 'navigation', 'complementary', 'banner', 'contentinfo' ), true )
+		|| preg_match( '/(?:^|\s)(?:site-header|site-footer|sidebar|widget-area|wp-block-navigation|wp-block-comments|comments-area|elementor-location-(?:header|footer)|related(?:-posts|-products)?|recommendations|upsells|cross-sells)(?:$|\s)/i', $classes );
+}
+
+function heading_hidden_markup( string $tag, bool $hidden, string $aria, string $style ): bool {
+	return $hidden || 'true' === strtolower( trim( $aria ) )
+		|| in_array( $tag, array( 'template', 'noscript', 'svg' ), true )
+		|| preg_match( '/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))\s*(?:!important)?\s*(?:;|$)/i', $style );
+}
+
+/** Track only the first excluded container. Preserve raw tag ordinals for editor navigation. */
+function heading_token_excluded( \WP_HTML_Tag_Processor $tags, array &$skip ): bool {
+	$tag = $tags->get_tag();
+	if ( $skip ) {
+		if ( $tag === $skip[0] && ! $tags->has_self_closing_flag() ) {
+			$skip[1] += $tags->is_tag_closer() ? -1 : 1;
+			if ( ! $skip[1] ) { $skip = array(); }
+		}
+		return true;
+	}
+	if ( ! $tag || $tags->is_tag_closer() || in_array( $tag, array( 'IMG', 'INPUT', 'BR', 'HR', 'META', 'AREA', 'BASE', 'COL', 'EMBED', 'LINK', 'PARAM', 'SOURCE', 'TRACK', 'WBR', 'SCRIPT', 'STYLE', 'TEXTAREA', 'TITLE', 'IFRAME', 'NOEMBED', 'NOFRAMES', 'XMP' ), true ) ) { return false; }
+	$name = strtolower( $tag );
+	if ( heading_hidden_markup( $name, null !== $tags->get_attribute( 'hidden' ), (string) $tags->get_attribute( 'aria-hidden' ), (string) $tags->get_attribute( 'style' ) )
+		|| heading_auxiliary( $name, (string) $tags->get_attribute( 'role' ), (string) $tags->get_attribute( 'class' ) ) ) {
+		if ( ! $tags->has_self_closing_flag() ) { $skip = array( $tag, 1 ); }
+		return true;
+	}
+	return false;
 }
 
 // 正文可以省略模板提供的 H1。返回上级章节或连续使用同级标题均合法。
@@ -163,11 +207,14 @@ function content_findings( $post, string $title, string $description, ?string $f
 	$tags = new \WP_HTML_Tag_Processor( $html );
 	$h1 = 0;
 	$previous = 0;
-	while ( $tags->next_tag() ) {
+	$skip = array();
+	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+		$excluded = heading_token_excluded( $tags, $skip );
+		if ( $tags->is_tag_closer() ) { continue; }
 		$tag = $tags->get_tag();
 		if ( 'IMG' === $tag && null === $tags->get_attribute( 'alt' ) ) {
 			$bits |= $rules['image_alt'][0];
-		} elseif ( preg_match( '/^H([1-6])$/D', $tag, $m ) ) {
+		} elseif ( ! $excluded && preg_match( '/^H([1-6])$/D', $tag, $m ) ) {
 			$level = (int) $m[1];
 			if ( 1 === $level && ++$h1 > 1 ) {
 				$bits |= $rules['many_h1'][0];

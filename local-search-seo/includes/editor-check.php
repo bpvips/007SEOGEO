@@ -37,8 +37,10 @@ function editor_check_locations( string $html ): array {
 	$points = array();
 	$image = $heading = $previous = $h1 = 0;
 	$active = '';
+	$skip = array();
 	while ( $tags->next_token() ) {
-		if ( $active && '#text' === $tags->get_token_type() && mb_strlen( $points[$active]['text'] ) < 80 ) {
+		$excluded = heading_token_excluded( $tags, $skip );
+		if ( $active && ! $excluded && '#text' === $tags->get_token_type() && mb_strlen( $points[$active]['text'] ) < 80 ) {
 			$points[$active]['text'] .= mb_substr( $tags->get_modifiable_text(), 0, 80 );
 		}
 		$tag = (string) $tags->get_tag();
@@ -52,6 +54,7 @@ function editor_check_locations( string $html ): array {
 			if ( $tags->is_tag_closer() ) { continue; }
 			$level = (int) $m[1];
 			++$heading;
+			if ( $excluded ) { continue; }
 			$gap = heading_gap_label( $previous, $level );
 			$code = '' !== $gap ? 'headings' : '';
 			if ( 1 === $level && ++$h1 > 1 ) { $code = 'many_h1'; }

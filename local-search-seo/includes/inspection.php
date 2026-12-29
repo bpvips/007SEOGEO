@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/public-comparison.php';
+
 require_once __DIR__ . '/sample-state.php';
 require_once __DIR__ . '/render-evidence.php';
 require_once __DIR__ . '/inspection-context.php';
@@ -307,7 +309,7 @@ function schema_entity_checks( array $entity, string $base = '' ): array {
 	}
 	if ( in_array( 'Person', $types, true ) && empty( $entity['url'] ) && empty( $entity['sameAs'] ) ) { $checks[] = '个人资料可补充公开简介或本人资料链接。'; }
 	if ( in_array( 'Organization', $types, true ) ) {
-		$checks[] = empty( $entity['logo'] ) ? 'Organization 可补充适用的公开品牌标志。' : 'Organization 已检测到品牌标志。';
+		$checks[] = inspected_logo_note( $entity );
 	}
 	if ( array_intersect( $types, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ) ) ) {
 		$checks = array_merge( $checks, inspected_article( $entity ) );
@@ -448,7 +450,7 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 			}
 		}
 		if ( empty( $fetched['observed_html'] ) ) { $fetched['geo'] = array( 'UNKNOWN · 公开响应尚未验证，正文检测结论暂不可用。' ); }
-		unset( $fetched['body'] );
+		unset( $fetched['body'], $fields['schema'][0]['product_evidence'] );
 		$report[] = $fetched + array( 'id' => $content_id ?? 0, 'time' => time(), 'fields' => $fields, 'errors' => $errors, 'preview' => $preview, 'standard' => $standard,
 			'context' => $context, 'requested_url' => $url, 'requested_ids' => $manual ? '' : $token,
 			'config_signature' => output_settings_signature( $config ) );
