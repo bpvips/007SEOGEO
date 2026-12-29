@@ -4,6 +4,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/sample-state.php';
+require_once __DIR__ . '/render-evidence.php';
 require_once __DIR__ . '/inspection-context.php';
 require_once __DIR__ . '/index-review.php';
 require_once __DIR__ . '/schema-guidance.php';
@@ -52,13 +53,17 @@ function inspection_cache_state( array $headers ): string {
 			}
 		}
 	}
+	foreach ( $headers['cache-status'] ?? array() as $layer ) {
+		if ( preg_match( '/;\s*hit(?:\s*=\s*\?1)?\s*(?:;|,|$)/i', $layer ) ) { return 'cached'; }
+	}
 	$policy = implode( ',', $headers['cache-control'] ?? array() );
 	if ( preg_match( '/(?:^|,)\s*no-store\s*(?:,|$)/i', $policy ) ) { $origin = true; }
 	return $origin && ! $unknown_age ? 'fresh' : 'unknown';
 }
 
-function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '', bool $direct_only = false ): array {
+function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '', bool $direct_only = false, bool $observe = false ): array {
 	$chain = $hops = array();
+	$challenge = $observe && ! $share_check && ! $direct_only && ! $directory ? render_challenge( $url ) : array();
 	for ( $hop = 0; $hop < 4; ++$hop ) {
 		if ( ! inspection_scope( $url ) || ( $directory && ! public_source_url( $url ) ) || ( $coverage && ! coverage_safe_url( $url ) ) || in_array( $url, $chain, true ) ) {
 			return array( 'status' => '未验证', 'note' => '跳转到登录入口、超出本站范围或发生循环。', 'chain' => $chain, 'hops' => $hops );
@@ -68,6 +73,7 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		if ( $time < 0.25 ) { break; }
 		$send = array( 'Accept' => 'text/html', 'Cache-Control' => 'no-cache', 'Pragma' => 'no-cache' );
 		if ( $device ) { $send['User-Agent'] = device_user_agent( $device ); }
+		if ( ! $hop && $challenge ) { $send['X-LLQ-Observe'] = $challenge['ask']; }
 		if ( ! $hop && $share_check ) { $send['X-LLQ-Check'] = $share_check; }
 		$response = public_probe_get( $url, min( 4, $time ), 1048576, $send );
 		if ( is_wp_error( $response ) ) {
@@ -90,7 +96,7 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		}
 		$body = wp_remote_retrieve_body( $response );
 		$headers = array();
-		foreach ( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-litespeed-cache', 'x-proxy-cache', 'x-fastcgi-cache', 'x-nginx-cache', 'x-robots-tag' ) as $header ) {
+		foreach ( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'cache-status', 'x-cache', 'cf-cache-status', 'x-litespeed-cache', 'x-proxy-cache', 'x-fastcgi-cache', 'x-nginx-cache', 'x-robots-tag' ) as $header ) {
 			$values = (array) wp_remote_retrieve_header( $response, $header );
 			$headers[$header] = array_values( array_filter( array_map( 'trim', array_filter( $values, 'is_string' ) ), 'strlen' ) );
 		}
@@ -101,13 +107,26 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 			return array( 'status' => '未验证', 'note' => 'HTTP ' . $code . '，公开 HTML 不可用、超过大小限制或页面要求登录/密码。' ) + $trace;
 		}
 		$trace['cache_state'] = inspection_cache_state( $headers );
+		if ( ! $hop && $challenge && 'cached' !== $trace['cache_state'] ) {
+			$proof = render_evidence_state( $body, $headers, $challenge );
+			$trace['render_evidence'] = $proof;
+			if ( 'matched' === $proof ) {
+				$trace['cache_state'] = 'fresh';
+			} elseif ( 'mismatch' === $proof || 'age' === $proof ) {
+				$trace['cache_state'] = 'unknown';
+			}
+		} elseif ( 'cached' !== $trace['cache_state'] && false !== strpos( $body, '<!--llq-observe:' ) ) {
+			// A receipt served to a request that did not ask for one is evidence of reuse.
+			$trace['render_evidence'] = 'mismatch';
+			$trace['cache_state'] = 'unknown';
+		}
 		$fresh = 'fresh' === $trace['cache_state'];
 		$cached = 'cached' === $trace['cache_state'];
-		if ( $share_check && ! $hop && ! $cached && ! array_filter( $headers['age'], static function ( $age ) { return '0' !== $age; } ) ) {
+		if ( $share_check && ! $hop && ! $cached && empty( $trace['render_evidence'] ) && ! array_filter( $headers['age'], static function ( $age ) { return '0' !== $age; } ) ) {
 			$trace['share_cache_clear'] = true;
 		}
-		$note = $cached ? '检测到缓存命中或副本年龄信号。可以核对当前标签；修改后请刷新该页缓存再复检。' : '服务器未说明是否回源。页面可以访问，无法据此确认最近的修改已经生效。无需关闭缓存。';
-		return array( 'status' => $fresh ? '已验证' : '未验证', 'note' => $fresh ? '取得公开 HTML，响应提供了回源或禁用存储的线索。' : '已读取公开 HTML。' . $note, 'body' => $body ) + $trace;
+		$note = ( $fresh ? '' : '已读取公开 HTML。' ) . freshness_note( $trace );
+		return array( 'status' => $fresh ? '已验证' : '未验证', 'note' => $note, 'body' => $body ) + $trace;
 	}
 	return array( 'status' => '未验证', 'note' => '已达到请求时限、跳转上限，或响应缺少跳转地址。', 'chain' => $chain, 'hops' => $hops );
 }
@@ -355,7 +374,7 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 				'context' => inspection_context( 'unknown', '不可公开采样的内容', $id ), 'requested_ids' => $token );
 			continue;
 		}
-		$fetched = inspection_fetch( (string) $url, $deadline, false, false, '', $mobile ? 'desktop' : '' );
+		$fetched = inspection_sample( (string) $url, $deadline, false, $mobile ? 'desktop' : '' );
 		$chain = $fetched['chain'];
 		$final = $chain ? end( $chain ) : $url;
 		$standard = ! $manual && same_url( $url, $final );
@@ -391,6 +410,10 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 		if ( ! empty( $context['archive_listing']['url'] ) ) {
 			$preview['canonical'] = $context['archive_listing']['url'];
 			$fetched['owners']['canonical'] = 'local';
+			if ( ! empty( $context['archive_listing']['description'] ) ) {
+				$preview['description'] = $context['archive_listing']['description'];
+				$fetched['owners']['description'] = 'local';
+			}
 		}
 		$fields = $errors = array();
 		if ( isset( $fetched['body'] ) ) {

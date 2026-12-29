@@ -14,10 +14,11 @@ function target() {
 	};
 }
 async function queue(mode) {
-	const names = ['address', 'pages', 'suffix', 'scan', 'stop', 'note'];
+	const names = ['address', 'pages', 'suffix', 'description', 'scan', 'stop', 'note'];
 	const ui = Object.fromEntries(names.map(k => [k, target()]));
 	ui.address.value = mode === 'empty' ? '' : 'https://example.test/workshops/?course_page=2';
 	ui.pages.value = '3';
+	ui.suffix.checked = ui.description.checked = mode === 'scoped';
 	const panel = target();
 	panel.querySelector = key => ui[key.slice(6, -1)];
 	const document = target();
@@ -34,6 +35,9 @@ async function queue(mode) {
 			const args = Object.fromEntries(opts.body);
 			assert.equal(args.action, 'llq_archive_check');
 			assert.equal(args.nonce,'check');
+			assert.equal(args.suffix,mode==='scoped'?'scoped':'0');
+			assert.equal(args.description,mode==='scoped'?'1':'0');
+			assert.equal(ui.description.disabled,true);
 			assert.equal(args.ticket, requests.length ? 't' + requests.length : '');
 			requests.push(args.stage);
 			assert.equal(ui.scan.disabled,true);
@@ -54,12 +58,13 @@ async function queue(mode) {
 	if (mode === 'hidden' || mode === 'cancel') {assert.match(ui.note.textContent,/停止/);assert.equal(requests.length,1);}
 	if (mode === 'refuse') assert.match(ui.note.textContent,/已有规范网址/);
 	if (mode === 'offsite') assert.match(ui.note.textContent,/地址发生变化/);
-	if (mode === 'normal') {
+	assert.equal(ui.description.disabled,false);
+	if (mode === 'normal' || mode === 'scoped') {
 		assert.deepEqual(requests,['start','next','next','next']);
 		assert.equal(redirects[0], 'https://example.test/wp-admin/admin.php?archive_preview=t4#llq-archive-pages');
 	} else assert.equal(redirects.length,0);
 }
 (async () => {
-	for (const mode of ['normal','empty','cancel','hidden','refuse','offsite']) await queue(mode);
-	console.log('Archive preview controls: 6 scenarios passed');
+	for (const mode of ['normal','scoped','empty','cancel','hidden','refuse','offsite']) await queue(mode);
+	console.log('Archive preview controls: 7 scenarios passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

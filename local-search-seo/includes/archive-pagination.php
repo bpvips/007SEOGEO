@@ -91,6 +91,32 @@ function archive_listing_access( array $target ): array {
 	);
 }
 
+/** Bind an explicit scoped exception to this field's actual provider and copy. */
+function archive_copy_owner( array $target, string $field ): string {
+	$route = output_responsibility( $field, 0, (array) get_option( 'llq_output_settings' ) );
+	if ( 'local' !== $route['after_manual'] || ( $target['taxonomy'] && 'local' !== term_filtered_owner( $field, $target['taxonomy'] ) ) ) { return ''; }
+	$catalog_active = archive_catalog_pager( $target );
+	$binding = array( $route['manual'], $catalog_active, get_option( 'blogname' ) );
+	if ( 'description' === $field ) {
+		// Only this adapter has a known switch to suppress the existing tag. Never buffer arbitrary themes.
+		$catalog = 'Elementor\Modules\ProductCatalog\Classes\Catalog_SEO';
+		if ( ! $catalog_active || ! defined( $catalog . '::OPTION' ) || false === has_action( 'wp_head', array( $catalog, 'render' ) ) ) { return ''; }
+		$binding[] = defined( 'ELEMENTOR_VERSION' ) ? ELEMENTOR_VERSION : '';
+		if ( $target['term_id'] ) {
+			$term = get_term( $target['term_id'], $target['taxonomy'] );
+			if ( ! $term instanceof \WP_Term ) { return ''; }
+			$binding[] = array( $term->name, $term->description );
+		} else {
+			$binding[] = get_option( $catalog::OPTION );
+		}
+	}
+	return hash( 'sha256', serialize( $binding ) );
+}
+
+function archive_copy_label( string $description, int $number, int $total ): string {
+	return sprintf( '第 %1$d 页，共 %2$d 页。%3$s', $number, $total, $description );
+}
+
 function archive_paging_query( string $query ): array {
 	if ( ! preg_match( '/^([a-zA-Z0-9_-]{1,64})=([1-9][0-9]{0,5})$/D', $query, $match )
 		|| (int) $match[2] < 2 || in_array( strtolower( $match[1] ), array( 'page', 'paged' ), true )
@@ -117,9 +143,21 @@ function archive_listing_for_url( array $target, string $url, ?array $rule = nul
 	if ( ! $access['allowed'] || $access['handoff'] !== ( $rule['handoff'] ?? false )
 		|| ( ! empty( $access['catalog'] ) && 'llq_pg' !== $parts[0] && 0 !== strpos( $parts[0], 'llq_dir_' ) )
 		|| ( $rule['environment'] ?? null ) !== archive_listing_environment() ) { return array(); }
+	$description = '';
+	$numbered = $access['title'] && ! empty( $rule['suffix'] );
+	if ( ! empty( $rule['title_grant'] ) ) {
+		if ( empty( $rule['suffix'] ) || $rule['title_grant'] !== archive_copy_owner( $target, 'title' ) ) { return array(); }
+		$numbered = true;
+	}
+	if ( ! empty( $rule['description_grant'] ) ) {
+		if ( $rule['description_grant'] !== archive_copy_owner( $target, 'description' ) ) { return array(); }
+		if ( ! empty( $rule['description'] ) && is_string( $rule['description'] ) ) {
+			$description = archive_copy_label( $rule['description'], $parts[1], $rule['total'] );
+		}
+	}
 	return array(
 		'url' => $url, 'number' => $parts[1], 'total' => $rule['total'],
-		'suffix' => $access['title'] && ! empty( $rule['suffix'] ), 'template' => '',
+		'suffix' => $numbered, 'template' => '', 'description' => $description,
 	);
 }
 
@@ -128,9 +166,20 @@ function archive_listing_receipt( string $identity, string $header ): void {
 	if ( ! preg_match( '/^([0-9]{10}\.[a-f0-9-]{36})\.([a-f0-9]{32})$/D', $header, $match )
 		|| abs( time() - (int) substr( $match[1], 0, 10 ) ) > 60 || is_user_logged_in()
 		|| ! hash_equals( share_marker( 0, $match[1], 'archive-ask:' . $identity ), $match[2] ) ) { return; }
-	add_action( 'wp_head', static function () use ( $match, $identity ) {
-		echo '<meta name="llq-render" content="' . esc_attr( share_marker( 0, $match[1], 'archive-answer:' . $identity ) ) . '">' . "\n";
-	} );
+	// Observe actual hook execution without altering the unsigned page or publishing a preview.
+	$title_seen = $description_seen = false;
+	add_filter( 'document_title_parts', static function ( $parts ) use ( &$title_seen ) {
+		if ( doing_action( 'wp_head' ) && empty( $parts['page'] ) ) { $title_seen = true; }
+		return $parts;
+	}, 97 );
+	add_filter( 'llq_theme_description_meta_tag', static function ( $enabled ) use ( &$description_seen ) {
+		if ( doing_action( 'wp_head' ) && $enabled ) { $description_seen = true; }
+		return $enabled;
+	}, 97 );
+	add_action( 'wp_head', static function () use ( $match, $identity, &$title_seen, &$description_seen ) {
+		echo '<meta name="llq-render" data-title="' . (int) $title_seen . '" data-description="' . (int) $description_seen .
+			'" content="' . esc_attr( share_marker( 0, $match[1], 'archive-answer:' . $identity ) ) . '">' . "\n";
+	}, 100 );
 }
 
 function setup_archive_pagination(): void {
@@ -164,12 +213,24 @@ function setup_archive_pagination(): void {
 			return $title;
 		}, 98 );
 	}
+	$replace = false;
+	if ( $page['description'] ) {
+		// Suppress only this supported archive tag. A provider that already opted out stays silent.
+		add_filter( 'llq_theme_description_meta_tag', static function ( $enabled ) use ( &$replace ) {
+			if ( ! $enabled || ! doing_action( 'wp_head' ) ) { return $enabled; }
+			$replace = true;
+			return false;
+		}, PHP_INT_MAX );
+	}
 	$blocked = false;
 	add_filter( 'wp_robots', static function ( $directives ) use ( &$blocked ) {
 		$blocked = ! empty( $directives['noindex'] ) || ! empty( $directives['none'] );
 		return $directives;
 	}, PHP_INT_MAX );
-	add_action( 'wp_head', static function () use ( $page, &$blocked ) {
+	add_action( 'wp_head', static function () use ( $page, &$blocked, &$replace ) {
+		if ( $replace ) {
+			echo '<meta name="description" data-llq-output="description" content="' . esc_attr( $page['description'] ) . '">' . "\n";
+		}
 		if ( $blocked ) { return; }
 		foreach ( headers_list() as $line ) {
 			if ( preg_match( '/^Link:.*\bcanonical\b|^X-Robots-Tag:.*\b(?:noindex|none)\b/i', $line ) ) { return; }

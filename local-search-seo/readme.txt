@@ -2,7 +2,7 @@
 Requires at least: 6.8
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.16.0
+Stable tag: 1.17.0
 License: GPL v3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -43,6 +43,12 @@ Site checks store local findings and link information in the site database. Admi
 停用保留数据。删除插件也默认保留数据。在「系统设置 → 卸载与数据保留」可以明确确认下次删除插件时清理本站的插件资料与维护记录。已发布的正文保留。多站点使用每站独立策略，历史无法归属站点的 GEO 草稿保留。
 
 == Changelog ==
+
+= 1.17.0 =
+* 目录和分类的动态分页可按范围检查页码标题、页面描述和规范网址。先验证主题支持，再预览确认。原有分工和未授权的页面保持不变。
+* 说明 Open Graph 和 X Card 未输出的原因。可从最近复检选择页面，确认前再次核对访客标签和本站渲染。
+* 网站检查和批量修改共用可见内容类型范围，过滤布局，区分匹配总数与本页可编辑数。XML 地图还可能包含归档。
+* 普通复检尝试用一次性签名核对本站页头渲染。没有足够证据时保留未验证。无需清空全站缓存。
 
 = 1.16.0 =
 * 修复内链查询、结构化模板、站点验证标签与团队权限的提交错误。拒绝无效的团队角色列表。
@@ -174,7 +180,7 @@ v1.0.0 增加四模块导航、统一报告总览、独立 GEO 品牌档案与�
 固定提交：2eb2e8e962ea6f4b025dc29e1f164940cd4ff945
 源代码：https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags
 上游版权：Copyright (C) 2010–2025 Tran Ngoc Tuan Anh.
-本地版本 1.16.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
+本地版本 1.17.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
 
 includes/frontend.php 改编自 Context、Title、Description、CanonicalUrl。保留首页与单页分流、摘要输出和规范网址分页等处理，改用本站字段和 WordPress 的原生标题及 robots 输出。
 includes/excerpt.php 改编自 Helper 的文本清理与截取逻辑，直接处理已保存内容。移除了上游模板渲染和短代码执行。

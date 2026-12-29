@@ -4,6 +4,20 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.17.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.17.0) · 2026-12-29
+
+- **动态分页**　复制第 2 页实际地址，输入总页数。核对每页的规范地址、标题和描述。在兼容目录中可单独为重复标题或描述加页码。需预览确认，可恢复默认，不改全站分工。
+- **分享标签**　按 Open Graph 和 X Card 分别说明已有输出、资料缺项和授权状态。可带入最近复检编号。确认前复查访客页面，冲突时跳过，开启后验证失败时尝试恢复原授权。
+- **检查范围**　新批量修改与网站检查共同排除布局类型，区分匹配总数与当页可编辑数。保留旧批次撤回流程。
+- **复检时效**　匿名请求支持一次性页头回执。命中缓存、凭据不符或证据不足仍提示未验证。恢复全站分工前，再用普通访客请求检查冲突。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip) · [校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.17.0/007SEOGEO-1.17.0.zip.sha256) · [分页教程](docs/guide.zh-CN.md#目录和分页) · [升级与回退](docs/updates.md)
+
+**English** · Review paginated titles, descriptions and canonical URLs per archive. Diagnose missing social tags and recheck before authorizing. Exclude layouts from new SEO batches. Verify per-request head rendering while keeping uncertain cache observations separate.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.16.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.16.0) · 2026-12-28
 
 **比较相关页面，跟进保存结果。** 在「系统设置 → AI 接入」按需启用「智能内链」或「主题重叠」。两项默认关闭，升级保留原连接、已选项目和每日分析上限。

@@ -60,7 +60,7 @@ function same_url( $a, $b ) { return $a === $b; }
 function resolve_canonical( $id ) { return get_permalink( $id ); }
 function resolve_title( $id ) { return get_the_title( $id ); }
 function resolve_description( $id ) { return 'Summary ' . $id; }
-function get_post_thumbnail_id( $id ) { return 7; }
+function get_post_thumbnail_id( $id ) { return $GLOBALS['pictures'][$id] ?? 7; }
 function schema_attachment_url( $id ) { return home_url( '/photo.jpg' ); }
 function is_homepage_id( $id ) { return 0 === $id; }
 function inspection_canonical_key( $url, $base ) { return $url; }
@@ -81,9 +81,11 @@ function inspection_fetch( $url, $deadline, $directory = false, $coverage = fals
 		}
 	}
 	if ( isset( $GLOBALS['multi'][$id] ) && ! $ask ) { $fields['canonical'][] = array( 'value' => $url ); }
+	if ( isset( $GLOBALS['render_only'][$id] ) && $ask ) { $fields['X Card'][] = array( 'owner' => 'theme', 'value' => 'twitter:card: summary' ); }
+	if ( isset( $GLOBALS['listener'][$id] ) && S\social_enabled( $id, 'og' ) ) { $fields['Open Graph'][] = array( 'owner' => 'theme', 'value' => 'og:title: Other' ); }
 	if ( isset( $GLOBALS['visitor'][$id] ) && ! $ask ) { $fields['Open Graph'][] = array( 'owner' => 'theme' ); }
 	return array(
-		'share_cache_clear' => empty( $GLOBALS['cached'][$id] ), 'chain' => array( $url ), 'status' => '未验证',
+		'share_cache_clear' => empty( $GLOBALS['cached'][$id] ), 'chain' => array( $url ), 'status' => $GLOBALS['status'][$id] ?? '未验证',
 		'body' => json_encode( array( $fields, $receipt ) ), 'headers' => array(),
 	);
 }
@@ -156,6 +158,65 @@ $provider = 'Yoast SEO';
 assert_batch( empty( S\share_batch_preview( 3 )['values'] ), 'third-party ownership' );
 $cache['llq_preview_share_batch_1']['expires'] = time() - 1;
 assert_batch( is_wp_error( step_batch( $job, 'next' ) ), 'expired token' );
+// Signing the origin alone does not prove the ordinary visitor is missing a tag.
+$provider = '';
+$owners[12] = array( 'title' => 'external', 'description' => 'external', 'canonical' => 'external' );
+$before = $meta;
+$sample = S\share_batch_public( 12 );
+$preview = S\share_review( 12, $sample );
+assert_batch( ! S\seo_card_candidates( $sample ) && count( $preview['values'] ) === 2, 'unknown freshness allows a signed preview only' );
+assert_batch( false !== strpos( $preview['message'], '不会接管搜索字段' ) && false !== strpos( $preview['message'], '访客缓存时效未确认' ), 'delegated and cache notice' );
+assert_batch( $before === $meta && '未验证' === $sample['status'], 'verification never changes visitor evidence or assignments' );
+assert_batch( '本页尚未授权。' === S\share_group_reason( 12, 'og', $sample, $preview['values'] ), 'missing authorization explained' );
+$bad = $sample;
+$bad['fields']['canonical'] = array();
+assert_batch( ! S\share_missing_groups( 12, $bad ) && false !== strpos( S\share_review( 12, $bad )['message'], 'Canonical' ), 'missing visitor canonical blocks extra signed probe' );
+$bad['fields']['canonical'][] = array( 'value' => home_url( '/another/' ) );
+assert_batch( ! S\share_missing_groups( 12, $bad ), 'canonical mismatch even with delegated owner' );
+assert_batch( ! S\share_missing_groups( 13, $sample ), 'evidence tied to page' );
+assert_batch( ! S\share_missing_groups( 12, array( 'time' => time() - HOUR_IN_SECONDS ) + $sample ), 'expired evidence blocked' );
+$bad = array( 'needs_recheck' => true ) + $sample;
+assert_batch( ! S\share_review( 12, $bad )['values'], 'changed settings require new inspection' );
+$cached[12] = true;
+assert_batch( ! S\share_review( 12, $sample )['values'], 'no preview without signed proof' );
+unset( $cached[12] );
+$owners[12]['open_graph'] = 'unknown';
+$review = S\share_review( 12, $sample );
+assert_batch( array_keys( $review['values'] ) === array( 'X Card' ) && false !== strpos( $review['message'], '分工未确认' ), 'unknown OG does not block independent X' );
+unset( $owners[12]['open_graph'] );
+$pictures[12] = 0;
+$review = S\share_review( 12, $sample );
+assert_batch( array_keys( $review['values'] ) === array( 'X Card' ) && false !== strpos( $review['message'], '默认图' ), 'missing OG media actionable while X remains available' );
+unset( $pictures[12] );
+$render_only[12] = true;
+assert_batch( array( 'Open Graph' ) === array_keys( S\share_review( 12, $sample )['values'] ), 'existing origin X blocks X' );
+unset( $render_only[12] );
+$row = S\share_batch_preview( 12 );
+$row['values'] = array( 'Open Graph' => $row['values']['Open Graph'] );
+$visitor[12] = true;
+$stale = S\share_batch_apply( 12, $row, 'batch12' );
+assert_batch( ! S\share_batch_raw( 12 ) && false !== strpos( $stale, '未修改' ), 'visitor-only output introduced after preview aborts batch write' );
+$ticket = S\share_ticket( $sample, array() );
+$result = S\share_commit_verified( 12, $sample, $row['values'], $ticket );
+assert_batch( ! $result['ok'] && ! S\share_batch_raw( 12 ), 'visitor-only output blocks single write' );
+unset( $visitor[12] );
+$owners[12]['title'] = 'local';
+assert_batch( $ticket !== S\share_ticket( $sample, array() ) && $row['guard'] !== S\share_batch_preview_guard( 12, array() ), 'base routing changes invalidate pending previews' );
+$owners[12]['title'] = 'external';
+$listener[12] = true;
+$status[12] = '已验证';
+$result = S\share_commit_verified( 12, $sample, $row['values'], $ticket, true );
+assert_batch( ! $result['ok'] && ! S\share_batch_raw( 12 ) && false !== strpos( $result['message'], '已恢复' ), 'verified ordinary check rolls back conflict' );
+unset( $listener[12] );
+$result = S\share_commit_verified( 12, $sample, $row['values'], $ticket, true );
+assert_batch( $result['ok'] && S\social_enabled( 12, 'og' ) && ! S\social_enabled( 12, 'x' ), 'verified single opt-in respects individual formats' );
+assert_batch( ! owns_output( 'canonical', 12 ) && ! owns_output( 'description', 12 ) && ! owns_output( 'title', 12 ), 'sharing leaves search routes untouched' );
+$drop[12] = true;
+$review = S\share_review( 12, S\share_batch_public( 12 ) );
+assert_batch( ! isset( $review['values']['Open Graph'] ) && false !== strpos( $review['message'], '已有授权但未见' ), 'avoid repeated grant when output filtered' );
+$provider = 'Rank Math';
+assert_batch( ! S\share_review( 12, $sample )['values'] && false !== strpos( S\share_review( 12, $sample )['message'], 'Rank Math' ), 'provider pause explained' );
+$provider = '';
 // Request-level checks must happen before taking the lock or returning another job.
 function current_user_can( $cap ) { return ! empty( $GLOBALS['allowed'] ) && $cap === 'manage_options'; }
 function request_http_method() { return $GLOBALS['method'] ?? 'POST'; }

@@ -1,4 +1,4 @@
-# 1.16.0 · 用 AI 辅助单页 SEO
+# 1.17.0 · 用 AI 辅助单页 SEO
 
 [项目首页](../README.md) · [完整手册](guide.zh-CN.md) · [更新与回退](updates.md) · [English guide](guide.md#ai-review)
 

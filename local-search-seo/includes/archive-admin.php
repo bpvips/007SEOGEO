@@ -30,7 +30,7 @@ function archive_check_error( string $message ) {
 }
 
 /** Only inspect a resolved WordPress archive and links in its confirmed pager family. */
-function archive_check_begin( string $url, string $total, bool $suffix ) {
+function archive_check_begin( string $url, string $total, bool $suffix, bool $title_scope = false, bool $description_scope = false ) {
 	if ( ! public_source_url( $url ) || ! preg_match( '/^[1-9]\d{0,2}$/D', $total ) || (int) $total < 2 || (int) $total > 100 ) {
 		return archive_check_error( '请填写本站第 2 页完整网址，以及 2 至 100 的实际总页数。' );
 	}
@@ -44,11 +44,19 @@ function archive_check_begin( string $url, string $total, bool $suffix ) {
 	}
 	$access = archive_listing_access( $target );
 	if ( ! $access['allowed'] ) { return archive_check_error( $access['reason'] ); }
-	if ( $suffix && ! $access['title'] ) { return archive_check_error( '当前标题不由本站负责。请取消标题页码，仅核对规范网址。' ); }
+	if ( $suffix && ! $title_scope && ! $access['title'] ) { return archive_check_error( '当前标题由其他组件负责。请刷新设置后核对分页分工。' ); }
 	$rule = array(
 		'primary' => true, 'base' => $target['base'], 'total' => (int) $total, 'key' => $parts[0],
 		'handoff' => $access['handoff'], 'suffix' => $suffix, 'environment' => archive_listing_environment(),
 	);
+	if ( $suffix && $title_scope ) {
+		$rule['title_grant'] = archive_copy_owner( $target, 'title' );
+		if ( ! $rule['title_grant'] ) { return archive_check_error( '无法确认标题分工。请取消标题页码，在现有输出方调整。' ); }
+	}
+	if ( $description_scope ) {
+		$rule['description_grant'] = archive_copy_owner( $target, 'description' );
+		if ( ! $rule['description_grant'] ) { return archive_check_error( '未识别可单独交接描述的目录组件。请取消描述页码，在原组件调整描述。' ); }
+	}
 	// Dry-run the frontend guard. Only the completed set of samples may persist a verified rule.
 	if ( ! archive_listing_for_url( $target, $url, $rule + array( 'verified' => true ) ) ) {
 		return archive_check_error( '归档标准网址或组件分页参数不匹配。请从公开目录复制下一页地址。' );
@@ -67,7 +75,7 @@ function archive_check_current( array $job ): bool {
 }
 
 /** Check public and signed responses separately. A repeat observation alone is never a receipt. */
-function archive_observe_page( array $job, int $number, bool $receipt, bool $after = false ) {
+function archive_observe_page( array $job, int $number, bool $receipt, bool $after = false, ?string &$description = null ) {
 	$rule = $job['rule'];
 	$url = $rule['base'] . ( $number > 1 ? '?' . $rule['key'] . '=' . $number : '' );
 	$ask = '';
@@ -91,6 +99,14 @@ function archive_observe_page( array $job, int $number, bool $receipt, bool $aft
 			return archive_check_error( $prefix . '无法确认本次渲染。请检查页面缓存和请求头转发。' );
 		}
 	}
+	if ( $receipt && ! $after ) {
+		if ( ! empty( $rule['title_grant'] ) && '1' !== $proof->item( 0 )->getAttribute( 'data-title' ) ) {
+			return archive_check_error( $prefix . '主题没有提供可追加页码的 WordPress 标题。请取消标题页码，改在原组件设置。' );
+		}
+		if ( ! empty( $rule['description_grant'] ) && '1' !== $proof->item( 0 )->getAttribute( 'data-description' ) ) {
+			return archive_check_error( $prefix . '本次渲染未确认描述交接接口。请取消描述页码后重试。' );
+		}
+	}
 	$robots = array_merge( $fields['robots'], $fields['X-Robots-Tag'] );
 	if ( in_array( true, inspection_robot_limits( $robots ), true ) || inspection_scoped_note( $fields )
 		|| inspection_rule_notes( 'robots', $errors ) || inspection_rule_notes( 'canonical', $errors ) ) {
@@ -111,6 +127,23 @@ function archive_observe_page( array $job, int $number, bool $receipt, bool $aft
 	if ( $number > 1 && $rule['suffix'] && $after !== (bool) preg_match( '/第\s*' . $number . '\s*页|(?:^|\s)page\s+' . $number . '\b/iu', $title ) ) {
 		return archive_check_error( $prefix . ( $after ? '未见确认的页码。' : '标题已有页码，请取消追加。' ) );
 	}
+	if ( ! empty( $rule['title_grant'] ) && ! $after
+		&& ( ( $number > 1 && $title !== $job['first_title'] ) || preg_match( '/第\s*\d+\s*页|\bpage\s+\d+\b/iu', $title ) ) ) {
+		return archive_check_error( $prefix . '标题已区分页码或与第一页不同，请取消追加标题页码，保留现有标题。' );
+	}
+	if ( ! empty( $rule['description_grant'] ) ) {
+		$description = trim( $fields['description'][0]['value'] ?? '' );
+		if ( 1 !== count( $fields['description'] ) || '' === $description || strlen( $description ) > 2048 ) {
+			return archive_check_error( $prefix . '未确认唯一、非空的短描述，请取消描述页码并核对原组件。' );
+		}
+		if ( $after ) {
+			if ( PLUGIN_NAME !== $fields['description'][0]['owner'] || archive_copy_label( $rule['description'], $number, $rule['total'] ) !== $description ) {
+				return archive_check_error( $prefix . '实测描述与确认内容不一致。' );
+			}
+		} elseif ( ( $number > 1 && $description !== $rule['description'] ) || preg_match( '/第\s*\d+\s*页|\bpage\s+\d+\b/iu', $description ) ) {
+			return archive_check_error( $prefix . '描述已区分页码或与第一页不同，请取消描述页码，保留现有内容。' );
+		}
+	}
 	if ( ! $after ) {
 		$sample = public_link_sample( $dom, $url, array( 'kind' => 'post_type_archive' ), true );
 		$next = $number < $rule['total'] ? $rule['base'] . '?' . $rule['key'] . '=' . ( $number + 1 ) : '';
@@ -127,9 +160,12 @@ function archive_observe_page( array $job, int $number, bool $receipt, bool $aft
 function archive_check_step( array $job ) {
 	$n = 1 + $job['cursor'];
 	if ( $n > $job['rule']['total'] || ! archive_check_current( $job ) ) { return archive_check_error( '预览或设置已变化，请重新检查。' ); }
-	$visible = archive_observe_page( $job, $n, false );
+	$visible = archive_observe_page( $job, $n, false, false, $description );
 	if ( is_wp_error( $visible ) ) { return $visible; }
-	if ( $n > 1 ) {
+	if ( 1 === $n ) {
+		$job['first_title'] = $visible;
+		if ( ! empty( $job['rule']['description_grant'] ) ) { $job['rule']['description'] = $description; }
+	} else {
 		$live = archive_observe_page( $job, $n, true );
 		if ( is_wp_error( $live ) ) { return $live; }
 		if ( $live !== $visible ) { return archive_check_error( '两次读取的标题不同，请检查缓存或动态模板。' ); }
@@ -146,7 +182,11 @@ function archive_check_ajax(): void {
 	$key = archive_check_key();
 	$step = maintenance_input( $_POST, 'stage' );
 	if ( 'start' === $step ) {
-		$job = archive_check_begin( maintenance_input( $_POST, 'url' ), maintenance_input( $_POST, 'total' ), '1' === maintenance_input( $_POST, 'suffix' ) );
+		$suffix = maintenance_input( $_POST, 'suffix' );
+		$job = archive_check_begin(
+			maintenance_input( $_POST, 'url' ), maintenance_input( $_POST, 'total' ),
+			in_array( $suffix, array( '1', 'scoped' ), true ), 'scoped' === $suffix, '1' === maintenance_input( $_POST, 'description' )
+		);
 	} else {
 		$job = get_transient( $key );
 		if ( 'next' !== $step || ! is_array( $job ) || ! hash_equals( $job['ticket'], maintenance_input( $_POST, 'ticket' ) ) || ! delete_transient( $key ) ) {
@@ -185,6 +225,10 @@ function archive_save_submit(): void {
 	exit;
 }
 
+function archive_needs_handoff( array $rule ): bool {
+	return ! empty( $rule['handoff'] ) || ! empty( $rule['title_grant'] ) || ! empty( $rule['description_grant'] );
+}
+
 function archive_save_locked( int $until, array $input ) {
 	$previous = get_option( 'llq_archive_listing_rules', array() );
 	$rules = $previous;
@@ -203,7 +247,7 @@ function archive_save_locked( int $until, array $input ) {
 		$job = get_transient( archive_check_key() );
 		if ( ! is_array( $job ) || ! hash_equals( $job['ticket'], maintenance_input( $input, 'ticket' ) )
 			|| empty( $job['rule']['verified'] ) || $job['cursor'] !== $job['rule']['total'] || ! archive_check_current( $job )
-			|| ( $job['rule']['handoff'] && '1' !== maintenance_input( $input, 'handoff' ) )
+			|| ( archive_needs_handoff( $job['rule'] ) && '1' !== maintenance_input( $input, 'handoff' ) )
 			|| ! delete_transient( archive_check_key() ) ) { return archive_check_error( '预览已过期、目标已改变或未确认分页分工。' ); }
 		$index = $job['target']['key'];
 		$actual = archive_observe_page( $job, 2, true );
@@ -258,12 +302,16 @@ function render_archive_rules(): void {
 				<h3><?php echo esc_html( $job['target']['label'] ); ?> · 第 2 至 <?php echo (int) $rule['total']; ?> 页</h3>
 				<p>已沿真实分页链接核对。以上后续分页没有规范网址，拟为每页补本页地址。第 2 页示例</p>
 				<p><code><?php echo esc_html( $example ); ?></code></p>
-				<p>实测标题「<?php echo esc_html( $job['title'] ); ?>」 · <?php echo $rule['suffix'] ? '将追加「第 2 页」' : '保持原样'; ?>。描述与正文不变。</p>
+				<p>实测标题「<?php echo esc_html( $job['title'] ); ?>」 · <?php echo $rule['suffix'] ? '将追加「第 2 页」' : '保持原样'; ?>。</p>
+				<?php if ( ! empty( $rule['description_grant'] ) ) : ?>
+					<p>实测描述「<?php echo esc_html( $rule['description'] ); ?>」</p>
+					<p>拟输出「<?php echo esc_html( archive_copy_label( $rule['description'], 2, $rule['total'] ) ); ?>」</p>
+				<?php else : ?><p>描述保持原样。</p><?php endif; ?>
 				<?php archive_save_form( 'save' ); ?>
 				<input type="hidden" name="ticket" value="<?php echo esc_attr( $ticket ); ?>">
 				<label><input type="checkbox" name="confirm" value="1" required> 确认这是唯一主列表，且总页数正确</label>
-				<?php if ( $rule['handoff'] ) : ?>
-					<p><label><input type="checkbox" name="handoff" value="1" required> 仅将上述归档的这些分页规范网址交给本站插件，全站及其他字段的分工不变</label></p>
+				<?php if ( archive_needs_handoff( $rule ) ) : ?>
+					<p><label><input type="checkbox" name="handoff" value="1" required> 仅授权上述分页补规范网址<?php if ( $rule['suffix'] ) { echo '、在原标题加页码'; } ?><?php if ( ! empty( $rule['description_grant'] ) ) { echo '、替代原描述并加页码'; } ?>。不更改全站分工、第一页和正文</label></p>
 				<?php endif; ?>
 				<p><button class="button button-primary">确认保存并复检第 2 页</button> <a href="<?php echo esc_url( archive_admin_url() ); ?>">取消</a></p></form>
 			<?php else : ?><p>预览失效，请重新核对。</p><?php endif; ?>
@@ -276,8 +324,10 @@ function render_archive_rules(): void {
 			?>
 			<hr><strong><?php echo esc_html( $target['label'] ?? '原归档不可用' ); ?></strong>
 			<p><?php echo esc_html( $example . ' · 共 ' . $saved['total'] . ' 页' ); ?></p>
-			<p><?php echo $active ? '规则已启用，实际输出请以复检为准' : '设置、主题或负责人已变化，本规则暂停。移除后可重新核对。'; ?>
-				<?php if ( $active ) : ?><a href="<?php echo esc_url( inspection_url( array( 'target' => $example ) ) ); ?>">复检第 2 页</a><?php endif; ?></p>
+			<p><?php echo $active ? '规则已启用，实际输出请以复检为准。' : '设置、主题或负责人已变化，本规则暂停。移除后可重新核对。'; ?>
+				<?php if ( $active ) : ?>
+					<?php echo esc_html( '规范网址' . ( $active['suffix'] ? ' · 标题页码' : '' ) . ( $active['description'] ? ' · 描述页码' : '' ) ); ?>
+					<a href="<?php echo esc_url( inspection_url( array( 'target' => $example ) ) ); ?>">复检第 2 页</a><?php endif; ?></p>
 			<?php archive_save_form( 'remove' ); ?>
 			<input type="hidden" name="target" value="<?php echo esc_attr( $index ); ?>">
 			<label><input type="checkbox" name="confirm" value="1" required> 仅移除该归档的分页规则</label> <button class="button">恢复默认</button></form>
@@ -286,11 +336,9 @@ function render_archive_rules(): void {
 		<div data-llq-archive data-proof="<?php echo esc_attr( wp_create_nonce( 'llq_archive_check' ) ); ?>">
 			<p><label>归档第 2 页网址 <input class="large-text" type="url" data-address value="<?php echo esc_attr( $url ); ?>" placeholder="https://…/catalog/?product-page=2"></label></p>
 			<label>总页数 <input type="number" data-pages min="2" max="100" required></label>
-			<?php if ( owns_output( 'title', 0 ) ) : ?>
-				<label><input type="checkbox" data-suffix> 在本站负责的搜索标题中加页码</label>
-			<?php else : ?>
-				<input type="hidden" data-suffix value="0"><p class="description">标题由其他组件负责或归属未确认。这里只核对分页规范网址，不覆盖搜索标题。</p>
-			<?php endif; ?>
+			<p><label><input type="checkbox" data-suffix> 在重复的搜索标题中追加页码</label>
+				<label><input type="checkbox" data-description> 为重复的目录描述加页码</label></p>
+			<p class="description">不勾选时只检查缺失的规范网址。标题需支持 WordPress 标题过滤，描述需支持凌凌漆构造器的目录分工。即使全站已交给其他组件，也只会在逐页核对并确认后处理本组分页。</p>
 			<p class="description">2–100 页。逐页匿名检查，每页最多两次请求，检查期间保持此页打开。预览从开始起 15 分钟内有效。总页数或模板改变后请重新核对。</p>
 			<noscript>需要启用 JavaScript 才能按页检查。</noscript>
 			<button type="button" class="button" data-scan disabled>检查并预览</button>

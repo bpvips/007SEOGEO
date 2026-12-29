@@ -3,18 +3,22 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
-function render_share_batch(): void {
+function render_share_batch( array $items = array() ): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	$recent = array_keys( share_group_items( $items ) );
 	?>
-	<details class="llq-panel llq-share-batch" data-llq-share-batch data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_share_batch' ) ); ?>">
+	<details id="llq-share-batch" class="llq-panel llq-share-batch" data-llq-share-batch data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_share_batch' ) ); ?>">
 		<summary>批量检查分享标签</summary>
-		<p>逐页匿名检查 Open Graph 和 X Card，最多 30 页。预览有效期 30 分钟，仅开启已确认的缺失组。</p>
+		<p>逐页匿名检查 Open Graph 和 X Card，最多 30 页。检查不修改设置。预览 30 分钟内有效，仅补勾选的整组缺失标签。</p>
 		<noscript>请启用 JavaScript 或使用上方复检。</noscript>
 		<div data-controls hidden>
 			<label>内容编号（空格、逗号或换行分隔，首页填 0）
 				<textarea rows="2" class="large-text" data-ids maxlength="1024" placeholder="12, 34, 56"></textarea>
 			</label>
 			<div class="llq-batch-actions">
+				<?php if ( $recent ) : ?>
+					<button type="button" class="button" data-recent="<?php echo esc_attr( implode( ', ', $recent ) ); ?>">填入最近复检的 <?php echo count( $recent ); ?> 页</button>
+				<?php endif; ?>
 				<button type="button" class="button button-primary" data-start>检查并预览</button>
 				<button type="button" class="button" data-run hidden>继续</button>
 				<button type="button" class="button" data-refresh>读取进度</button>
@@ -84,7 +88,10 @@ function share_batch_public( int $id ): array {
 	if ( empty( $response['body'] ) || array( $url ) !== $response['chain'] ) { return array(); }
 	list( $fields ) = inspection_parse( $response['body'], $response['headers'], $url, $dom );
 	if ( ! $dom || ! $fields ) { return array(); }
-	return array( 'fields' => $fields, 'chain' => array( $url ), 'status' => $response['status'] );
+	return array(
+		'fields' => $fields, 'chain' => array( $url ), 'status' => $response['status'],
+		'observed_html' => true, 'standard' => true, 'time' => time(), 'id' => $id,
+	);
 }
 
 function share_batch_preview( int $id ): array {
@@ -97,33 +104,28 @@ function share_batch_preview( int $id ): array {
 	}
 	$visible = share_batch_public( $id );
 	if ( ! $visible ) { return array( 'message' => '无法读取标准公开页面，请核对网址、跳转和网络。' ); }
-	if ( ! share_verified_output( $visible, array() ) ) {
-		return array( 'message' => '访客响应缺少唯一的本页规范地址，已跳过。' );
+	$review = share_review( $id, $visible );
+	if ( ! $review['values'] ) { return array( 'message' => $review['message'] ); }
+	if ( strlen( serialize( $review['values'] ) ) > 16384 ) {
+		return array( 'message' => '标签内容过长，请在单页复检中核对。' );
 	}
-	$probe = share_render_probe( $id );
-	if ( ! $probe ) { return array( 'message' => '未能确认本次渲染，请检查缓存或请求头转发。' ); }
-	$values = seo_card_candidates( $probe );
-	foreach ( array_keys( $values ) as $name ) {
-		if ( array() !== ( $visible['fields'][$name] ?? null ) ) { unset( $values[$name] ); }
-	}
-	if ( ! $values || strlen( serialize( $values ) ) > 16384 ) {
-		return array( 'message' => '无可补充的完整缺失组。请核对已有输出、分享图与规范地址。' );
-	}
-	return array(
-		'values' => $values, 'guard' => share_batch_guard( $id, $raw ),
-		'message' => '可开启 ' . implode( '、', array_keys( $values ) ) . ( '已验证' === $visible['status'] ? '' : ' · 访客缓存时效未确认' ),
-	);
+	return $review + array( 'guard' => share_batch_preview_guard( $id, $raw ) );
+}
+
+// The rollback digest must remain compatible with batches recorded before 1.17.
+function share_batch_preview_guard( int $id, array $raw ): string {
+	return wp_hash( serialize( array( share_batch_guard( $id, $raw ), share_sources( $id ) ) ) );
 }
 
 /** Journal the exact rollback data before changing the grant; make retries identifiable. */
 function share_batch_apply( int $id, array $row, string $batch ): string {
 	$before = share_batch_raw( $id );
-	if ( output_seo_provider() || ! is_array( $before ) || share_batch_guard( $id, $before ) !== $row['guard'] ) {
+	if ( output_seo_provider() || ! is_array( $before ) || share_batch_preview_guard( $id, $before ) !== $row['guard'] ) {
 		return '内容、分享资料或分工已变化，未修改。';
 	}
 	$wanted = $row['values'];
-	$live = seo_card_candidates( share_render_probe( $id ) );
-	if ( ! $wanted || $wanted !== array_intersect_key( $live, $wanted ) || $before !== share_batch_raw( $id ) ) {
+	$live = share_review( $id, share_batch_public( $id ) )['values'];
+	if ( ! $wanted || $wanted !== array_intersect_key( $live, $wanted ) || $before !== share_batch_raw( $id ) || share_batch_preview_guard( $id, $before ) !== $row['guard'] ) {
 		return '最新渲染、规范地址或标签已变化，未修改。';
 	}
 	$after = share_grant( $id, array_keys( $wanted ), seo_card_settings( $id ) );

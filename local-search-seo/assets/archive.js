@@ -4,7 +4,7 @@
 	if (!panel || !window.ajaxurl || !window.fetch) return;
 	const input = name => panel.querySelector('[data-' + name + ']');
 	const scan = input('scan'), stop = input('stop'), note = input('note');
-	const address = input('address'), pages = input('pages'), suffix = input('suffix');
+	const address = input('address'), pages = input('pages'), suffix = input('suffix'), description = input('description');
 	let stopped = false;
 	scan.disabled = false;
 	stop.addEventListener('click', () => {
@@ -18,6 +18,7 @@
 		if (!pages.reportValidity()) return;
 		stopped = false;
 		scan.disabled = address.disabled = pages.disabled = suffix.disabled = true;
+		if (description) description.disabled = true;
 		stop.disabled = stop.hidden = false;
 		let job;
 		try {
@@ -25,7 +26,8 @@
 			while (!stopped) {
 				const body = new URLSearchParams({
 					action: 'llq_archive_check', nonce: panel.dataset.proof, stage: job ? 'next' : 'start',
-					ticket: job ? job.ticket : '', url: address.value.trim(), total: pages.value, suffix: suffix.checked ? '1' : '0'
+					ticket: job ? job.ticket : '', url: address.value.trim(), total: pages.value, suffix: suffix.checked ? 'scoped' : '0',
+					description: description && description.checked ? '1' : '0'
 				});
 				const response = await fetch(window.ajaxurl, {method: 'POST', credentials: 'same-origin', body});
 				const result = await response.json();
@@ -46,6 +48,7 @@
 			note.textContent = (err instanceof SyntaxError ? '未能读取检查结果。' : err.message) + ' 未修改设置。';
 		} finally {
 			scan.disabled = address.disabled = pages.disabled = suffix.disabled = false;
+			if (description) description.disabled = false;
 			stop.hidden = true;
 		}
 	});

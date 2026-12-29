@@ -151,7 +151,7 @@ function inspection_title_sample( int $id ): ?array {
 function render_output_restore( array $report, array $settings ): void {
 	$eligible = output_restore_candidates( $report, $settings );
 	if ( ! $eligible ) { return; }
-	echo '<details class="llq-panel llq-danger-zone"><summary>恢复由本站插件输出</summary><p>勾选要恢复的字段，可移除对应的全站手工让权。此变更影响本站可输出这些字段的页面。现有单页自动识别记录和其他输出方规则继续优先。</p>';
+	echo '<details class="llq-panel llq-danger-zone"><summary>恢复由本站插件输出</summary><p>勾选要恢复的字段，可移除对应的全站手工让权。提交前将重新核对普通访客响应。此变更影响本站可输出这些字段的页面。现有单页自动识别记录和其他输出方规则继续优先。</p>';
 	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="llq_inspect"><input type="hidden" name="mode" value="restore_fields">';
 	echo '<input type="hidden" name="config_signature" value="' . esc_attr( output_settings_signature( $settings ) ) . '">';
 	echo '<input type="hidden" name="report_signature" value="' . esc_attr( hash( 'sha256', serialize( $report ) ) ) . '">';
@@ -164,6 +164,27 @@ function render_output_restore( array $report, array $settings ): void {
 	echo '<p><label><input type="checkbox" name="confirm_restore" value="1" required> 我确认将所选字段的全站手工负责方改回本站插件，并提交公开复检。</label></p>';
 	submit_button( '确认恢复并复检', 'primary', 'submit', false );
 	echo '</form></details>';
+}
+
+/**
+ * A signed head can be generated on a different path through a proxy. Before a
+ * global handoff check that ordinary visitors also receive no competing tags.
+ */
+function restore_visitor_clear( array $urls, array $selected ): bool {
+	if ( ! $urls || count( $urls ) > 3 ) { return false; }
+	$deadline = microtime( true ) + 9;
+	foreach ( $urls as $url ) {
+		$visitor = inspection_fetch( $url, $deadline, false, false, '', '', true );
+		$document = null;
+		if ( empty( $visitor['body'] ) || ! empty( $visitor['render_evidence'] ) || 'cached' === ( $visitor['cache_state'] ?? '' )
+			|| array_filter( $visitor['headers']['age'] ?? array(), static function ( $age ) { return '0' !== $age; } ) ) { return false; }
+		list( $fields ) = inspection_parse( $visitor['body'], $visitor['headers'], $url, $document );
+		if ( ! $document || 1 !== $document->query( '//head' )->length ) { return false; }
+		foreach ( $selected as $field ) {
+			if ( array() !== ( $fields[$field] ?? null ) ) { return false; }
+		}
+	}
+	return true;
 }
 
 function restore_output_submit(): void {
@@ -187,6 +208,9 @@ function restore_output_submit(): void {
 	}
 	$ids = array();
 	foreach ( $selected as $field ) { $ids += $eligible[$field]; }
+	if ( ! restore_visitor_clear( $ids, $selected ) ) {
+		wp_die( '普通访客响应已出现所选字段，或无法重新核对。未修改输出分工，请复检后再试。', '', array( 'response' => 409, 'back_link' => true ) );
+	}
 	$settings['external'] = array_values( array_diff( $settings['external'], $selected ) );
 	// 比较原始字节。一并防止其他请求在检查与写入之间覆盖该配置。
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- 以原始配置字节为写入条件，成功后清理设置缓存。

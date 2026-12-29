@@ -78,14 +78,18 @@ function quality_evidence( \DOMXPath $dom, \DOMNode $root, array $fields, string
 			$archive = $context['archive_listing'] ?? array();
 			$detail = '归档分页 · 参数 ' . $parts[1] . '。';
 			if ( $archive ) {
-				$detail .= '已确认本列表的分页规范网址。';
+				$detail .= '本组规则要求每页使用自身的规范网址。';
 				if ( ! listing_suffix( $archive ) ) { $detail .= '沿用原有标题，连续分页可以同名。'; }
 				elseif ( false === strpos( $title, listing_suffix( $archive ) ) ) { $detail .= '预期显示页码，实测未见。请核对缓存和标题分工。'; }
 				else { $detail .= '已见预期页码。'; }
+				if ( ! empty( $archive['description'] ) ) {
+					$detail .= 1 === count( $fields['description'] ?? array() ) && $fields['description'][0]['value'] === $archive['description']
+						? '实测描述含预期页码。' : '描述数量或内容与本组规则不同，请检查缓存和描述分工。';
+				}
 			} elseif ( ! empty( $fields['canonical'] ) ) {
 				$detail .= '已有规范网址，请核对目标。若有偏差，请到原输出组件调整。';
 			} else {
-				$detail .= '未见规范网址。请用本目录第 2 页的真实地址检查归档规则，不要切换全站分工。';
+				$detail .= '未见规范网址。请用本目录第 2 页的真实地址检查归档规则；若标题或描述与第一页相同，可分别勾选页码并预览。不必切换全站分工。';
 			}
 		} elseif ( $listing && $id ) {
 			$detail = '已确认主列表。';

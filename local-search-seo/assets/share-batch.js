@@ -9,6 +9,7 @@
 	const apply = find('apply');
 	const all = find('all');
 	const input = find('ids');
+	const recent = find('recent');
 	const rows = find('rows');
 	const history = find('history');
 	const status = find('status');
@@ -32,6 +33,7 @@
 
 	function controls() {
 		start.disabled = input.disabled = busy || !loaded;
+		if (recent) recent.disabled = input.disabled;
 		find('refresh').disabled = busy;
 		run.hidden = !ongoing();
 		run.textContent = busy ? (paused ? '正在暂停…' : '暂停') : '继续';
@@ -137,6 +139,11 @@
 	}
 
 	find('controls').hidden = false;
+	if (recent) recent.addEventListener('click', () => {
+		input.value = recent.dataset.recent;
+		input.focus();
+		status.textContent = '已填入本次复检编号。请核对后再检查。';
+	});
 	start.addEventListener('click', () => {
 		if (!input.value.trim()) { input.focus(); status.textContent = '请填写内容编号。'; return; }
 		if ((ongoing() || data.phase === 'preview') && !window.confirm('结束当前进度并开始新预览？已开启的标签不会撤回。')) return;
@@ -162,4 +169,5 @@
 	});
 	document.addEventListener('visibilitychange', () => { if (document.hidden) paused = true; });
 	if (root.open) execute('read');
+	else if (window.location.hash === '#llq-share-batch') root.open = true;
 })();

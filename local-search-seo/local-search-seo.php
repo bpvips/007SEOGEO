@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 凌凌漆SEO|GEO网站优化
  * Description: 检查公开 SEO 输出与 GEO 正文证据，管理结构化数据、站点地图和品牌资料。
- * Version: 1.16.0
+ * Version: 1.17.0
  * Author: 凌凌漆
  * Author URI: https://bpvips.com/
  * Requires at least: 6.8
@@ -22,7 +22,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 const PLUGIN_NAME = '凌凌漆SEO|GEO网站优化';
-const PLUGIN_VERSION = '1.16.0';
+const PLUGIN_VERSION = '1.17.0';
 const ASSET_VERSION = PLUGIN_VERSION;
 
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
@@ -43,6 +43,10 @@ require_once __DIR__ . '/includes/modules/taxonomies.php';
 require_once __DIR__ . '/includes/index-policy.php';
 require_once __DIR__ . '/includes/frontend.php';
 require_once __DIR__ . '/includes/site-tags.php';
+if ( ! is_admin() && isset( $_SERVER['HTTP_X_LLQ_OBSERVE'] ) ) {
+	require_once __DIR__ . '/includes/render-evidence.php';
+	add_action( 'wp_head', __NAMESPACE__ . '\print_render_evidence', 99 );
+}
 add_action( 'wp_head', __NAMESPACE__ . '\print_site_tags', 5 );
 add_action( 'admin_post_llq_site_tags', __NAMESPACE__ . '\site_tag_submit' );
 require_once __DIR__ . '/includes/sitemap.php';

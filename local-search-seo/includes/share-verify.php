@@ -59,6 +59,7 @@ function render_share_result(): void {
 	if ( $id && ! bulk_eligible( $id ) ) { return; }
 	echo '<section class="llq-panel"><h2>分享预览 · ' . esc_html( $id ? get_the_title( $id ) . ' #' . $id : '首页' ) . '</h2>';
 	echo '<p>已确认本次匿名请求由本站重新渲染。仅补本页缺失组，10 分钟有效。其他访客仍可能看到旧缓存。</p>';
+	echo '<p>' . esc_html( $p['message'] ) . '</p>';
 	share_verify_form( $id, $p['token'] );
 	foreach ( $p['values'] as $format => $tags ) {
 		echo '<label><input type="checkbox" checked name="formats[]" value="' . esc_attr( $format ) . '"> ' . esc_html( $format ) . '</label><ul>';
@@ -88,15 +89,13 @@ function share_swap( int $id, array $before, array $after ): bool {
 
 function share_verified_output( array $probe, array $values ): bool {
 	if ( ! $probe ) { return false; }
-	$canonical = $probe['fields']['canonical'] ?? array();
-	$url = $probe['chain'][0];
-	if ( 1 !== count( $canonical ) || inspection_canonical_key( $canonical[0]['value'], $url ) !== inspection_canonical_key( $url, '' ) ) { return false; }
+	if ( empty( $probe['chain'][0] ) || ! share_has_self_canonical( $probe, $probe['chain'][0] ) ) { return false; }
 	foreach ( $values as $name => $tags ) {
 		$rows = $probe['fields'][$name] ?? array();
 		if ( count( $rows ) !== count( $tags ) ) { return false; }
 		foreach ( $rows as $row ) {
 			$pair = explode( ': ', $row['value'], 2 );
-			if ( PLUGIN_NAME !== $row['owner'] || ! isset( $pair[1] ) || ( $tags[$pair[0]] ?? null ) !== $pair[1] ) { return false; }
+			if ( PLUGIN_NAME !== ( $row['owner'] ?? '' ) || ! isset( $pair[1] ) || ( $tags[$pair[0]] ?? null ) !== $pair[1] ) { return false; }
 			unset( $tags[$pair[0]] );
 		}
 	}
@@ -116,17 +115,14 @@ function share_verify_submit(): void {
 		if ( empty( $item['standard'] ) || empty( $item['observed_html'] ) || ! empty( $item['needs_recheck'] ) || $item['id'] !== $id ) { continue; }
 		$current = share_ticket( $item, array() );
 		if ( 'check' === $stage && hash_equals( $current, $ticket ) ) {
-			$probe = share_render_probe( $id );
-			if ( ! $probe ) { share_result( array( 'message' => '未能确认本次渲染。请核对缓存命中、重定向、请求头转发及页面可访问性。未开启任何标签。' ) ); }
-			$values = seo_card_candidates( $probe );
-			foreach ( array_keys( $values ) as $name ) {
-				if ( array() !== ( $item['fields'][$name] ?? null ) ) { unset( $values[$name] ); }
-			}
-			share_result( compact( 'id', 'current', 'values' ) + array( 'message' => '没有可安全补充的组。请核对已有标签、分享图、输出分工及唯一的本页规范地址。' ) );
+			share_result( compact( 'id', 'current' ) + share_review( $id, $item ) );
 		}
 		$p = get_transient( share_result_key() );
 		if ( 'apply' !== $stage || empty( $p['values'] ) || $p['id'] !== $id || ! hash_equals( $p['token'], $ticket ) || $p['current'] !== $current ) { $fail(); }
-		$wanted = array_intersect_key( $p['values'], array_flip( array_filter( (array) ( filter_var( wp_unslash( $_POST['formats'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FORMATS ) ), 'is_string' ) ) );
+		$formats = filter_var( wp_unslash( $_POST['formats'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FORMATS );
+		if ( ! is_array( $formats ) || ! $formats || count( $formats ) > 2 ) { $fail(); }
+		$wanted = array_intersect_key( $p['values'], array_flip( array_filter( $formats, 'is_string' ) ) );
+		// Older clients may also echo formats already enabled. Never re-grant unoffered groups.
 		if ( ! $wanted ) { $fail(); }
 		$result = share_commit_verified( $id, $item, $wanted, $current );
 		if ( empty( $result['written'] ) ) { $fail(); }
@@ -138,18 +134,22 @@ function share_verify_submit(): void {
 	$fail();
 }
 
-function share_commit_verified( int $id, array $item, array $wanted, string $current ): array {
+function share_commit_verified( int $id, array $item, array $wanted, string $current, bool $direct = false ): array {
 	$before = seo_card_settings( $id );
 	// seo_card_settings normalizes format order. Compare and restore the exact persisted array,
 	// including numeric keys when X Card was the only previously approved format.
 	$stored = $id ? get_post_meta( $id, meta_key( 'cards' ), true ) : get_option( 'llq_home_cards', array() );
 	if ( '' === $stored ) { $stored = array(); }
 	if ( ! is_array( $stored ) || (bool) $stored !== (bool) $before ) { return array( 'ok' => false, 'message' => '设置、响应或候选已变化，请重新复检。' ); }
-	$now = seo_card_candidates( share_render_probe( $id ) );
-	if ( $wanted !== array_intersect_key( $now, $wanted ) || share_ticket( $item, array() ) !== $current ) { return array( 'ok' => false, 'message' => '设置、响应或候选已变化，请重新复检。' ); }
+	$visitor = share_batch_public( $id );
+	// A verified visitor response needs no extra receipt. Unknown freshness always requires a signed render.
+	$direct = $direct && '已验证' === ( $visitor['status'] ?? '' );
+	$now = $direct ? share_missing_groups( $id, $visitor ) : share_review( $id, $visitor )['values'];
+	if ( ! $wanted || $wanted !== array_intersect_key( $now, $wanted ) || share_ticket( $item, array() ) !== $current ) { return array( 'ok' => false, 'message' => '设置、响应或候选已变化，请重新复检。' ); }
 	$value = share_grant( $id, array_keys( $wanted ), $before );
 	if ( ! share_swap( $id, $stored, $value ) ) { return array( 'ok' => false, 'message' => '设置、响应或候选已变化，请重新复检。' ); }
-	$ok = share_verified_output( share_render_probe( $id ), $wanted );
+	$after = $direct ? share_batch_public( $id ) : share_render_probe( $id );
+	$ok = '已验证' === ( $after['status'] ?? '' ) && share_verified_output( $after, $wanted );
 	$message = '已开启 ' . implode( '、', array_keys( $wanted ) ) . '，本次渲染逐项核对通过。普通访客缓存请另行确认。可在本页分享卡片中停用。';
 	if ( ! $ok ) {
 		$message = share_swap( $id, $value, $stored ) ? '开启后未通过验证，已恢复原分工。' : '验证失败，无法安全回退。请立即核对本页分享分工。';

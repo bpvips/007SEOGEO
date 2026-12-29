@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.16.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.17.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.16.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.17.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.16.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.16.0.zip
+python tests/build-release.py 007SEOGEO-1.17.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.17.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,17 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1170"></a>
+
+## 1.17.0 测试与范围 · Validation and limits
+
+- [分页](../tests/archive-workflow.php)对照普通与签名响应，检查首尾页、连续链接、重复标签、分工变化和失败回退。[前台钩子](../tests/archive121-probes.php)核对筛选参数、描述转义及既有输出。隔离站使用凌凌漆构造器 1.11.0、1.11.1 与主题 1.2.3 验证目录和分类。真实 HTTP 验证装入已授权测试规则后的输出，保存与回退逻辑另用受控响应验证。
+- [分享](../tests/share-batch-probes.php)检查已有标签、格式缺项及撤回。[批量范围](../tests/scope117-probes.php)验证已映射布局、权限变化和旧批次撤回。不按站点地图数量推断可编辑页面数。
+- [本次渲染](../tests/render-evidence-probes.php)验证路径、查询参数、时效、身份、缓存冲突及恢复输出边界。运行 php tests/inspection-probes.php local-search-seo --render-evidence。真实 WordPress 匿名 HTTP 另测 6.8.3 / PHP 7.4.33 和 7.1.4 / PHP 8.3.30。有效回执只证明这个请求经过本站的页头渲染。
+- 网站检查使用上次扫描结果。历史数字会保留到下次检查。已保存的分页规则不会自动获得新授权，1.16.0 的分享预览应重新生成。
+
+The isolated tests cover WordPress rendering, bounded anonymous checks and the handoff and rollback paths. Archive descriptions require a compatible catalog hook. The tests do not change any production site or measure indexing outcomes.
 
 <a id="checks-1160"></a>
 

@@ -251,7 +251,7 @@ function render_bulk_page(): void {
 	$search = sanitize_text_field( query_value( 's' ) );
 	$selection = query_value( 'ids' );
 	$page = max( 1, absint( query_value( 'list_page' ) ) );
-	$args = array( 'post_type' => array_filter( managed_post_types(), 'is_post_type_viewable' ), 'post_status' => 'publish', 'has_password' => false, 's' => $search, 'posts_per_page' => 20, 'paged' => $page, 'orderby' => 'ID', 'order' => 'DESC', 'ignore_sticky_posts' => true );
+	$args = array( 's' => $search, 'paged' => $page, 'orderby' => 'ID', 'order' => 'DESC' );
 	$sort = query_value( 'sort' );
 	if ( 'title' === $sort ) { $args['orderby'] = array( 'title' => 'ASC', 'ID' => 'ASC' ); }
 	if ( 'modified' === $sort ) { $args['orderby'] = array( 'modified' => 'DESC', 'ID' => 'DESC' ); }
@@ -267,8 +267,7 @@ function render_bulk_page(): void {
 	}
 	$missing = isset( $filters[ $missing ] ) ? $missing : '';
 	$args['llq_missing'] = $missing;
-	add_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10, 2 );
-	try { $query = new \WP_Query( $args ); } finally { remove_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10 ); }
+	$results = bulk_search_page( $args );
 	echo '<section class="llq-panel llq-bulk-find"><h2 class="screen-reader-text">查找公开页面</h2>';
 	echo '<form class="llq-audit-filters" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><input type="hidden" name="page" value="local-search-seo-bulk"><label>查找内容 <input type="search" name="s" value="' . esc_attr( $search ) . '"></label> <label>手填字段 <select name="missing">';
 	foreach ( $filters as $code => $label ) { echo '<option value="' . esc_attr( $code ) . '" ' . selected( $missing, $code, false ) . '>' . esc_html( $label ) . '</option>'; }
@@ -282,23 +281,26 @@ function render_bulk_page(): void {
 	}
 	echo '</form>';
 	$toggle = maintenance_url( 'bulk', array( 'legacy' => (int) ! $legacy, 'ids' => $selection, 's' => $search, 'sort' => $sort ) );
-	echo '<div class="llq-actions"><details><summary>筛选范围</summary><p>范围可能包含模板或不索引页。标有“默认”的内容未手填。</p></details>';
+	echo '<div class="llq-actions"><details><summary>筛选范围</summary><p>按当前筛选实时查询已发布、无密码的公开内容，排除布局模板、归档和分页。可包含不索引页。只列出你能编辑的内容，标有“默认”的字段未手填。</p></details>';
 	echo '<a href="' . esc_url( $toggle ) . '">' . ( $legacy ? '隐藏旧版关键词' : '显示旧版关键词' ) . '</a><a href="#llq-batch-history">批次历史</a></div></section>';
 	maintenance_form( 'preview' );
-	echo '<section class="llq-panel"><div class="llq-panel-heading"><h2>匹配 ' . (int) $query->found_posts . ' 页</h2><span class="llq-filter-count" data-llq-selected role="status">每批最多 20 页</span></div>';
-	if ( 'posts' === get_option( 'show_on_front' ) && ! $selection && '' === $search ) {
+	echo '<section class="llq-panel"><div class="llq-panel-heading"><h2>筛选匹配 ' . (int) $results['matched'] . ' 页</h2><span class="llq-filter-count" data-llq-selected role="status">每批最多 20 页</span></div>';
+	if ( $results['hidden'] ) {
+		echo '<p class="description">' . esc_html( sprintf( '本页可编辑 %1$d 条，另有 %2$d 条因权限或可见性未列出。', count( $results['items'] ), $results['hidden'] ) ) . '</p>';
+	}
+	if ( 'posts' === get_option( 'show_on_front' ) && ! $selection && '' === $search && 1 === $page ) {
 		$blank = array_keys( array_filter( array_intersect_key( home_options(), $fields ), static function ( $v ) { return '' === trim( $v ); } ) );
 		$show = '' === $missing || ( 'any' === $missing && array_intersect( $blank, array( 'title', 'description' ) ) ) || ( 'all' === $missing && 3 === count( $blank ) ) || ( 'td' === $missing && ! array_diff( array( 'title', 'description' ), $blank ) ) || in_array( $missing, $blank, true );
 		if ( $show ) {
-			echo '<p class="llq-actions"><a href="' . esc_url( home_url( '/' ) ) . '">动态首页</a>';
+			echo '<p class="llq-actions"><a href="' . esc_url( home_url( '/' ) ) . '">动态首页（单独设置，不计入匹配数）</a>';
 			if ( $blank ) { echo '<span>未手填 ' . esc_html( implode( '、', array_intersect_key( tdk_labels(), array_flip( $blank ) ) ) ) . '</span>'; }
 			echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings' ) ) . '">编辑首页</a></p>';
 		}
 	}
-	if ( ! $query->posts ) { workspace_empty( '没有匹配的公开页面', '调整筛选条件，或从网站检查带入要修改的页面。' ); }
-	else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th class="check-column"><input type="checkbox" data-llq-bulk-all hidden aria-label="全选本页内容"></th><th>页面与网址</th><th>搜索标题</th><th>页面描述</th>' . ( $legacy ? '<th>关键词</th>' : '' ) . '</tr></thead><tbody>'; }
-	foreach ( $query->posts as $post ) {
-		if ( ! bulk_eligible( $post->ID ) ) { continue; }
+	if ( ! $results['items'] ) {
+		workspace_empty( $results['matched'] ? '本页没有可编辑的内容' : '没有匹配的公开页面', $results['pages'] > 1 ? '请翻页或调整筛选条件。' : '调整筛选条件，或从网站检查带入要修改的页面。' );
+	} else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th class="check-column"><input type="checkbox" data-llq-bulk-all hidden aria-label="全选本页内容"></th><th>页面与网址</th><th>搜索标题</th><th>页面描述</th>' . ( $legacy ? '<th>关键词</th>' : '' ) . '</tr></thead><tbody>'; }
+	foreach ( $results['items'] as $post ) {
 		$url = (string) get_permalink( $post );
 		echo '<tr><td class="check-column"><input type="checkbox" name="ids[]" value="' . (int) $post->ID . '" ' . checked( '' !== $selection, true, false ) . ' aria-label="' . esc_attr( '选择 ' . $post->post_title ) . '"></td><td><strong>' . esc_html( $post->post_title ) . '</strong> <span class="description">#' . (int) $post->ID . '</span><br><a class="llq-bulk-url" href="' . esc_url( $url ) . '" title="' . esc_attr( $url ) . '" dir="ltr">' . esc_html( ui_page_path( $url ) ) . '</a></td>';
 		foreach ( $fields as $field => $label ) {
@@ -314,8 +316,8 @@ function render_bulk_page(): void {
 		}
 		echo '</tr>';
 	}
-	if ( $query->posts ) { echo '</tbody></table></div>'; }
-	maintenance_nav( maintenance_url( 'bulk', array( 's' => $search, 'ids' => $selection, 'missing' => $missing, 'sort' => $sort, 'legacy' => (int) $legacy ) ), 'list_page', $page, $page < $query->max_num_pages );
+	if ( $results['items'] ) { echo '</tbody></table></div>'; }
+	maintenance_nav( maintenance_url( 'bulk', array( 's' => $search, 'ids' => $selection, 'missing' => $missing, 'sort' => $sort, 'legacy' => (int) $legacy ) ), 'list_page', $page, $page < $results['pages'] );
 	echo '</section><section class="llq-panel"><h2>修改方式</h2><div class="llq-form-grid" data-llq-bulk-fields>';
 	foreach ( $fields as $key => $label ) {
 		echo '<div><label>' . esc_html( $label ) . ' <select name="' . esc_attr( $key ) . '_mode"><option value="keep">保持现值</option><option value="fill">仅补未手填项</option><option value="set">统一填写或替换</option><option value="clear">清除手填内容，恢复默认</option></select></label>';

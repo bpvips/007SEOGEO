@@ -78,7 +78,7 @@ function device_review( array &$item, float $deadline ): void {
 	$url = ! empty( $item['chain'] ) ? end( $item['chain'] ) : '';
 	$note = '缺少可比较的桌面页面。';
 	if ( $url && ! empty( $item['desktop'] ) ) {
-		$fetch = inspection_fetch( $url, $deadline, false, false, '', 'mobile' );
+		$fetch = inspection_sample( $url, $deadline, false, 'mobile' );
 		$item['mobile_response'] = array( 'code' => $fetch['http_status'] ?? 0, 'time' => time(), 'cache' => $fetch['cache_state'] ?? '' );
 		$note = $fetch['note'] ?? '手机响应无法验证。';
 		if ( ! empty( $fetch['body'] ) ) {

@@ -32,6 +32,42 @@ function bulk_eligible( int $id ): bool {
 	return current_user_can( 'edit_post', $id ) && route_public_post( $id );
 }
 
+/** Exclude layouts from new SEO batches without changing historical undo permissions. */
+function bulk_content_eligible( int $id ): bool {
+	return $id > 0 && bulk_eligible( $id ) && ! is_layout_type( (string) get_post_type( $id ) );
+}
+
+/** Filter types before pagination. Check per-object editing rights on the current page only. */
+function bulk_search_page( array $args ): array {
+	$types = audit_content_types();
+	if ( ! $types ) {
+		// An empty post_type array would otherwise fall back to ordinary posts.
+		return array( 'matched' => 0, 'items' => array(), 'pages' => 0, 'hidden' => 0 );
+	}
+	$scope = array(
+		'post_type'           => $types,
+		'post_status'         => 'publish',
+		'has_password'        => false,
+		'posts_per_page'      => 20,
+		'ignore_sticky_posts' => true,
+	);
+	add_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10, 2 );
+	try {
+		$query = new \WP_Query( $scope + $args );
+	} finally {
+		remove_filter( 'posts_where', __NAMESPACE__ . '\tdk_missing_where', 10 );
+	}
+	$items = array_filter( $query->posts, static function ( $post ) {
+		return bulk_content_eligible( $post->ID );
+	} );
+	return array(
+		'matched' => (int) $query->found_posts,
+		'items'   => $items,
+		'pages'   => (int) $query->max_num_pages,
+		'hidden'  => count( $query->posts ) - count( $items ),
+	);
+}
+
 /** 在内存中预览覆盖或清空的效果。返回与编辑器相同的标题、描述。 */
 function bulk_effective( int $id, string $field, string $value ): string {
 	if ( in_array( $field, array( 'focus', 'related' ), true ) ) { return $value; }
@@ -56,7 +92,7 @@ function bulk_preview( array $raw_ids, array $input ) {
 	sort( $ids, SORT_NUMERIC );
 	$changes = array();
 	foreach ( $ids as $id ) {
-		if ( ! bulk_eligible( $id ) ) { return new \WP_Error( 'selection', '部分内容已不可编辑，请重新选择。' ); }
+		if ( ! bulk_content_eligible( $id ) ) { return new \WP_Error( 'selection', '部分内容已不在可编辑范围，请重新选择。' ); }
 		$tokens = array(
 			'{页面标题}' => get_post_field( 'post_title', $id, 'raw' ), '{站点名称}' => get_option( 'blogname' ),
 			'{当前搜索标题}' => resolve_title( $id ), '{当前描述}' => resolve_description( $id ),
@@ -177,6 +213,7 @@ function bulk_execute( string $id, bool $undo ) {
 				: $wpdb->get_row( $wpdb->prepare( "SELECT post_status,post_password,post_type FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE", $post ), ARRAY_A ) );
 			if ( $wpdb->last_error ) { throw new \RuntimeException(); }
 			if ( ! $content || 'publish' !== $content['post_status'] || '' !== $content['post_password'] || ! in_array( $content['post_type'], managed_post_types(), true ) ) { continue; }
+			if ( ! $undo && in_array( $field, array( 'title', 'description', 'keywords' ), true ) && is_layout_type( $content['post_type'] ) ) { continue; }
 			if ( ! $undo && ! empty( $row['vendor'] ) ) {
 				if ( is_layout_type( $content['post_type'] ) || ( in_array( $field, array( 'title', 'description' ), true ) && '' !== text_override( $post, $field ) ) ) { continue; }
 				$originals = ( $sqlite

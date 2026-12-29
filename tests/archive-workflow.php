@@ -119,6 +119,75 @@ verify_archive('一致'===$cmp['state'],'compare non-post archives');
 invoke_archive($save,409,true);
 invoke_archive(['stage'=>'remove','target'=>'archive:courses','revision'=>L\archive_rule_revision(),'confirm'=>'1'],303,true);
 verify_archive(empty(get_option('llq_archive_listing_rules')),'removal preserved global settings');
+// Scoped copy is a separate, explicit choice, never implicit in canonical approval.
+$start['suffix']='scoped';
+$start['description']='1';
+invoke_archive($start,409); // Unrecognized theme or catalog cannot suppress an existing description.
+class ArchiveFixtureModule { const CPT='courses'; }
+class ArchiveFixtureProvider {
+    const OPTION='qa_archive_copy';
+    static function enabled(){return true;}
+}
+class_alias('ArchiveFixtureModule','Elementor\Modules\ProductCatalog\Module');
+class_alias('ArchiveFixtureProvider','Elementor\Modules\ProductCatalog\Classes\Catalog_SEO');
+$start['url']=$base.'?llq_dir_grid_page=2';
+invoke_archive($start,409); // Known catalog class, but the rendering callback is absent.
+$core_canonical_priority=10;
+$archive_transport=static function($href,$args)use(&$mode,$base){
+    $page=strpos($href,'?')===false ? 1 : (int)substr($href,-1);
+    $hasRule=!empty(get_option('llq_archive_listing_rules')['archive:courses']);
+    $title='Courses';
+    $desc='Learn &amp; Practice';
+    if($mode==='different-title' && $page===3)$title.=' Winter';
+    if($mode==='different-description' && $page===3)$desc.=' next';
+    if($hasRule && $page>1){
+        $title.=' · 第 '.$page.' 页';
+        if($mode!=='failed-output')$desc='第 '.$page.' 页，共 3 页。'.$desc;
+    }
+    $head='<title>'.$title.'</title><meta name="description" '.($hasRule?'data-llq-output="description" ':'').'content="'.$desc.'">';
+    if($mode==='duplicate'&&$page===2)$head.='<meta name="description" content="second">';
+    if($page===1)$head.='<link rel="canonical" href="'.$base.'">';
+    if($hasRule&&$page>1)$head.='<link rel="canonical" data-llq-output="canonical" href="'.$href.'">';
+    $challenge=$args['headers']['X-LLQ-Check']??'';
+    if($challenge){
+        $token=substr($challenge,0,strrpos($challenge,'.'));
+        $scope='archive:courses:llq_dir_grid_page:'.$page;
+        $head.='<meta name="llq-render" data-title="'.(int)($mode!=='no-title-hook').'" data-description="'.(int)($mode!=='no-description-hook').'" content="'.L\share_marker(0,$token,'archive-answer:'.$scope).'">';
+    }
+    $link=$page<3?'<a href="?llq_dir_grid_page='.($page+1).'">Next</a>':'';
+    return ['body'=>'<html><head>'.$head.'</head><body>'.$link.'</body></html>','headers'=>['content-type'=>'text/html']];
+};
+foreach(['no-title-hook','no-description-hook','duplicate','different-title','different-description'] as $case){
+    $mode=$case;
+    invoke_archive($start,200);$advance();
+    if(strpos($case,'different-')===0)$advance();
+    $advance(409);
+    verify_archive(empty(get_option('llq_archive_listing_rules')),'safe refusal '.$mode);
+}
+$previewCopy=static function()use($advance,$start){
+    invoke_archive($start,200);
+    $advance();$advance();$advance();
+    verify_archive($GLOBALS['reply']['done']===true,'full scoped preview');
+    return ['stage'=>'save','confirm'=>'1','ticket'=>$GLOBALS['reply']['ticket'],'revision'=>L\archive_rule_revision()];
+};
+$mode='failed-output';
+$proposed=$previewCopy();invoke_archive($proposed,409,true);
+invoke_archive($proposed+['handoff'=>'1'],409,true);
+verify_archive(empty(get_option('llq_archive_listing_rules')),'failed description recheck undoes grant');
+$mode='';
+$saveCopy=$previewCopy()+['handoff'=>'1'];
+invoke_archive($saveCopy,303,true);
+$active=L\inspection_context_for_url($start['url'])['archive_listing'];
+verify_archive($active['suffix']&&$active['description']==='第 2 页，共 3 页。Learn & Practice','exact page description, escaped source');
+verify_archive($settings===['external'=>['canonical','title','description']],'external assignment unchanged');
+$options['qa_archive_copy']=['description'=>'Changed'];
+verify_archive(!L\inspection_context_for_url($start['url'])['archive_listing'],'provider changes suspend old copy');
+unset($options['qa_archive_copy']);
+$settings['external']=['canonical','description'];
+verify_archive(!L\inspection_context_for_url($start['url'])['archive_listing'],'title ownership changes suspend exception');
+$settings['external']=['canonical','title','description'];
+invoke_archive(['stage'=>'remove','target'=>'archive:courses','revision'=>L\archive_rule_revision(),'confirm'=>'1'],303,true);
+verify_archive(!L\inspection_context_for_url($start['url'])['archive_listing'],'withdraw copy and canonical together');
 $row=['fresh'=>true,'title'=>['count'=>1]];
 $normal=L\date_evidence_checks(['datePublished'=>'2020-08-01']);
 L\coverage_quality_record($row,$normal);

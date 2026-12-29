@@ -103,7 +103,7 @@ function audit_handle_form() {
 			wp_die( '请勾选 1 至 20 个可编辑的公开页面。', '', array( 'response' => 400, 'back_link' => true ) );
 		}
 		foreach ( $ids as $id ) {
-			if ( ! bulk_eligible( $id ) ) { wp_die( '所选内容已不可编辑或已取消公开。', '', array( 'response' => 403, 'back_link' => true ) ); }
+			if ( ! bulk_content_eligible( $id ) ) { wp_die( '所选内容已不在可编辑范围。', '', array( 'response' => 403, 'back_link' => true ) ); }
 		}
 		if ( '1' === audit_screen_value( $_POST, 'image_review' ) ) {
 			wp_safe_redirect( maintenance_url( 'bulk', array( 'mode' => 'images', 'ids' => implode( ',', $ids ) ) ), 303 );
@@ -454,7 +454,7 @@ function render_audit_screen() {
 				$base = $args;
 				unset( $base['audit_p'] );
 				?>
-				<p class="description">每段最多 500 条。进度、查重覆盖全站，统计与筛选仅限本段。</p>
+				<p class="description">每段最多 500 条。进度、查重覆盖本次检查范围，统计与筛选仅限本段。</p>
 				<p><?php if ( $segment > 1 ) : ?><a class="button" href="<?php echo esc_url( audit_screen_url( array( 'audit_segment' => $segment - 1 ) + $base ) ); ?>">上一段</a><?php endif; ?>
 					<?php echo esc_html( sprintf( '第 %d / %d 段', $segment, $segments ) ); ?>
 					<?php if ( $segment < $segments ) : ?><a class="button" href="<?php echo esc_url( audit_screen_url( array( 'audit_segment' => $segment + 1 ) + $base ) ); ?>">下一段</a><?php endif; ?>
@@ -470,9 +470,10 @@ function render_audit_screen() {
 				<?php if ( ! $error && ! $segments ) { render_audit_changes( $summary, $report_size ); } ?>
 				<details class="llq-audit-rules">
 					<summary>检查范围与规则</summary>
-					<p>站内进度统计已发布的文章、页面和公开内容。待办按页计，正文分析、入链和公开抽样另计，结果可能重叠。</p>
+					<p>进度按检查时已发布且无密码的公开内容计算，含动态首页，排除布局模板、归档和分页。批量修改按当前条件筛选，站点地图还可包含归档网址。</p>
 					<?php if ( $layouts ) : ?><p>已排除模板 <?php echo esc_html( implode( '、', $layouts ) ); ?>。调整范围后请重新检查全站。</p><?php endif; ?>
 					<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ); ?>">调整检查范围</a>
+					<p>待办按页计，正文分析、入链和公开抽样另计。不索引或指定其他规范网址的普通页面可能只计入进度。</p>
 					<p>完成后，浏览器逐页抽查最多 3 页，离开报告可停止后续抽查。未抽查的页面无法确认公开输出。已读取的标签可能来自缓存，修改是否生效仍需回源确认。</p>
 					<p><a href="<?php echo esc_url( coverage_url() ); ?>">公开网址检查</a>可核对分类、标签、目录与模板输出。正文缺少入链时，导航或目录中仍可能有入口。</p>
 					<p>标题与摘要写法、标题层级、多个 H1、目标词仅供参考，不计入站内待办。公开证据过期后仍需复检。</p>
@@ -537,7 +538,7 @@ function render_audit_progress( array $state, array $rows, bool $error ): void {
 	$done = min( $total, $state['processed'] );
 	$percent = $total > 0 ? (int) floor( $done * 100 / $total ) : ( $state['snapshot'] && ! $state['run'] ? 100 : 0 );
 	$counts = array_count_values( array_column( $rows, 'status' ) );
-	$summary = $state['run'] && $state['snapshot'] ? '显示上次报告与近期抽样' : ( $state['snapshot'] ? '' : '仅显示公开复检' );
+	$summary = $state['run'] && $state['snapshot'] ? '显示上次报告与近期抽样' : ( $state['snapshot'] ? '归档和分页另查' : '仅显示公开复检' );
 	?>
 	<section class="llq-stats llq-audit-overview" aria-label="检查进度与状态汇总">
 		<div class="llq-audit-progress-block">
@@ -550,7 +551,7 @@ function render_audit_progress( array $state, array $rows, bool $error ): void {
 				<strong id="llq-audit-percent"><?php echo $checked ? esc_html( $percent . '%' ) : '—'; ?></strong>
 			</div>
 			<div class="llq-progress-copy">
-			<span class="llq-audit-kicker">站内检查</span>
+			<span class="llq-audit-kicker">站内内容检查</span>
 			<div class="llq-audit-progress-values">
 			<span id="llq-audit-page-count"><?php echo $checked ? esc_html( number_format_i18n( $done ) . ' / ' . number_format_i18n( $total ) . ' 页' ) : '暂无检查'; ?></span></div>
 			<?php if ( $checked ) : ?><progress class="screen-reader-text" id="llq-audit-meter" max="100" value="<?php echo esc_attr( $percent ); ?>" aria-label="全站检查进度"></progress><?php endif; ?>
@@ -739,7 +740,7 @@ function render_audit_row( array $row, string $key, array $args ): void {
 	$outline = array_intersect( array( 'headings', 'many_h1' ), $row['issues'] );
 	$labels = audit_list_labels();
 	$rules = array_intersect_key( $labels, array_flip( $outline ) ) + array_intersect_key( $labels, array_flip( $codes ?: $row['issues'] ) );
-	$is_selectable = $id && bulk_eligible( $id );
+	$is_selectable = $id && bulk_content_eligible( $id );
 	?>
 	<tr>
 		<td class="check-column">
@@ -980,7 +981,7 @@ function render_audit_evidence( array $row, $post ): void {
 				<?php endif; ?>
 				<ul class="llq-audit-evidence-items"><?php foreach ( $observations as $observation ) { echo '<li>' . esc_html( $observation ) . '</li>'; } ?></ul>
 				<?php if ( $advice ) : ?><p><strong>怎么改</strong>　<?php echo esc_html( $advice ); ?></p><?php endif; ?>
-				<?php if ( 'image_alt' === $issue && $id && bulk_eligible( $id ) ) : ?>
+				<?php if ( 'image_alt' === $issue && $id && bulk_content_eligible( $id ) ) : ?>
 					<a href="<?php echo esc_url( maintenance_url( 'bulk', array( 'mode' => 'images', 'ids' => $id ) ) ); ?>">补充本页图片说明</a>
 				<?php endif; ?>
 				<?php if ( $group_url ) : ?><a href="<?php echo esc_url( $group_url ); ?>"><?php echo 'duplicate' === $issue ? '查看同组标题' : '查看同组描述'; ?></a><?php endif; ?>

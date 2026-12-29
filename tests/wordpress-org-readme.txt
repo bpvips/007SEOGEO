@@ -62,6 +62,10 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.17.0 =
+* Review titles, descriptions and canonical URLs on supported paginated archives. Check visitor tags again before enabling social cards.
+* Align the content filters for bulk edits and site checks. Anonymous HTML checks can verify a request-specific, signed response from the site's own page head. Cache hits and insufficient evidence remain unverified.
+
 = 1.16.0 =
 * Repair link, schema template, verification tag and team permission submissions. Add opt-in internal links and topic comparison, factual consistency checks and a private review history.
 

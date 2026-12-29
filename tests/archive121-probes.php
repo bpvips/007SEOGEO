@@ -23,7 +23,8 @@ function wp_get_theme() { return new class {
 	function get( $name ) { return '1.0'; }
 }; }
 function apply_filters( $hook, $value, ...$args ) { return $GLOBALS['filters'][$hook] ?? $value; }
-function has_action( $hook, $callback ) { return false; }
+function has_action( $hook, $callback ) { return ! empty( $GLOBALS['catalog_active'] ) && is_array( $callback ) && $callback[1] === 'render' ? 10 : false; }
+function doing_action( $hook ) { return 'wp_head' === $hook; }
 function add_action( $key, $fn ) { $GLOBALS['events'][$key][] = $fn; }
 function add_filter( $key, $fn ) { add_action( $key, $fn ); }
 function wp_parse_url( $url, $part = -1 ) { return parse_url( $url, $part ); }
@@ -79,6 +80,11 @@ function archive_head( $url, $proof = '', $noindex = false ) {
 	L\setup_archive_pagination();
 	foreach ( $GLOBALS['events']['wp_robots'] ?? array() as $fn ) { $fn( $noindex ? array( 'noindex' => true ) : array() ); }
 	ob_start();
+	if ( isset( $GLOBALS['catalog_hook'] ) && ! empty( $GLOBALS['events']['llq_theme_description_meta_tag'] ) ) {
+		$enabled = $GLOBALS['catalog_hook'];
+		foreach ( $GLOBALS['events']['llq_theme_description_meta_tag'] as $filter ) { $enabled = $filter( $enabled ); }
+		if ( $enabled ) { echo '<meta name="description" content="before">'; }
+	}
 	foreach ( $GLOBALS['events']['wp_head'] ?? array() as $fn ) { $fn(); }
 	return ob_get_clean();
 }
@@ -158,6 +164,44 @@ foreach ( array( 'archive:workshop' => new WP_Post_Type(), 'term:region:7' => ne
 	}
 	unset( $options['llq_output_settings'] );
 }
+// Real frontend hooks with the catalog adapter. No rule until an administrator has approved these fields.
+class ArchiveCatalogModule { const CPT = 'workshop'; }
+class ArchiveCatalogRenderer {
+	const OPTION = 'qa_workshop_copy';
+	public static function enabled() { return true; }
+}
+class_alias( 'ArchiveCatalogModule', 'Elementor\Modules\ProductCatalog\Module' );
+class_alias( 'ArchiveCatalogRenderer', 'Elementor\Modules\ProductCatalog\Classes\Catalog_SEO' );
+$catalog_active = true;
+$object = new WP_Post_Type();
+$target = L\archive_listing_target( array( 'key' => 'archive:workshop' ) );
+$url = $target['base'] . '?llq_dir_example_page=2';
+$options['llq_output_settings'] = array( 'external' => array( 'title', 'canonical', 'description' ) );
+$grant = array(
+	'base' => $target['base'], 'key' => 'llq_dir_example_page', 'primary' => true, 'total' => 3,
+	'verified' => true, 'environment' => L\archive_listing_environment(), 'handoff' => true,
+	'suffix' => true, 'title_grant' => L\archive_copy_owner( $target, 'title' ),
+	'description' => 'Arts & "Design"', 'description_grant' => L\archive_copy_owner( $target, 'description' ),
+);
+$options['llq_archive_listing_rules'] = array( $target['key'] => $grant );
+$catalog_hook = true;
+$head = archive_head( $url );
+archive_check( 1 === substr_count( $head, 'name="description"' ) && false !== strpos( $head, '第 2 页，共 3 页。Arts &amp; &quot;Design&quot;' ), 'single escaped description' );
+archive_check( 1 === substr_count( $head, 'rel="canonical"' ) && false !== strpos( $head, $url ), 'dedicated page canonical' );
+archive_check( '第 2 页' === $events['document_title_parts'][0]( array( 'title' => 'Workshop' ) )['page'], 'approved external title number' );
+$catalog_hook = false;
+archive_check( false === strpos( archive_head( $url ), 'name="description"' ), 'provider already suppressed' );
+$catalog_hook = true;
+$options['qa_workshop_copy'] = array( 'description' => 'New content' );
+archive_check( '' === archive_head( $url ), 'do not publish stale catalog text' );
+unset( $options['qa_workshop_copy'] );
+$catalog_active = false;
+archive_check( '' === archive_head( $url ), 'hook no longer attached' );
+$catalog_active = true;
+archive_check( '' === archive_head( $url . '&sort=desc' ) && '' === archive_head( $url . '0' ), 'only reviewed pages' );
+unset( $options['llq_output_settings'], $catalog_hook, $catalog_active );
+$object = new WP_Term();
+$url = $prefix . '?course_page=2';
 $options['llq_archive_listing_rules'][$key] = $rule;
 define( 'RANK_MATH_VERSION', 'fixture' );
 archive_check( '' === archive_head( $url ), 'known SEO provider' );

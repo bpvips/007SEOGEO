@@ -70,7 +70,7 @@ function render_inspection(): void {
 		<?php render_multiple_seo_notice(); ?>
 		<?php render_inspection_form(); ?>
 		<div class="llq-inspection-sharing">
-			<?php render_share_group( $items ); render_share_batch(); ?>
+			<?php render_share_group( $items ); render_share_batch( $items ); ?>
 		</div>
 		<?php if ( query_has_marker( 'share_result' ) ) { render_share_result(); } ?>
 		<?php if ( query_has_marker( 'share_done' ) ) { workspace_message( '分享设置已更新。请核对最新公开响应与缓存状态。', 'success' ); } ?>
@@ -407,6 +407,9 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 		echo '<p>请用无痕窗口确认页面可访问，再复检。</p>';
 		echo '<p class="description">' . esc_html( $note ?: '本次公开响应未验证。' ) . '</p>';
 	} else {
+		if ( 'matched' === ( $item['render_evidence'] ?? '' ) ) {
+			echo '<p class="description">已确认本次页头由本站渲染。其他访客仍可能命中不同缓存。</p>';
+		}
 		$totals = array();
 		foreach ( array( '待处理', '待核对', '未验证', '一致' ) as $status ) {
 			if ( ! empty( $counts[ $status ] ) ) { $totals[] = $counts[ $status ] . ' 项' . $status; }
@@ -478,11 +481,10 @@ function render_inspection_page_evidence( array $item, int $id, array $settings 
 
 function render_inspection_headers( array $item ): void {
 	$headers = array_intersect_key( (array) ( $item['headers'] ?? array() ),
-		array_fill_keys( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'x-cache', 'cf-cache-status', 'x-robots-tag' ), true ) );
+		array_fill_keys( array( 'content-type', 'date', 'last-modified', 'age', 'cache-control', 'cache-status', 'x-cache', 'cf-cache-status', 'x-litespeed-cache', 'x-proxy-cache', 'x-fastcgi-cache', 'x-nginx-cache', 'x-robots-tag' ), true ) );
 	echo '<h3>公开响应头</h3>';
 	if ( ! empty( $item['observed_html'] ) && empty( $item['needs_recheck'] ) ) {
-		$cache = array( 'cached' => '有缓存命中或副本年龄信号。', 'fresh' => '响应头提供了回源或不存储的线索。' );
-		echo '<p>' . esc_html( $cache[$item['cache_state'] ?? ''] ?? '响应头未提供足够的回源证据。' ) . '</p>';
+		echo '<p>' . esc_html( freshness_note( $item ) ) . '</p>';
 		echo '<p class="description">近一小时，同一账号、同一网址、同种请求方式的两次直达样本可对照标题、描述、规范网址、索引标签与响应头、更新时间及 JSON-LD。重复采样只描述标签变化，不能证明已回源或已收录。</p>';
 	}
 	echo '<dl class="llq-inspection-headers">';

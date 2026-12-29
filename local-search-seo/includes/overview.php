@@ -125,7 +125,7 @@ function render_overview_tasks( array $state, array $issues ): void {
 		</ul>
 	<?php else : ?>
 		<div class="llq-clear-state"><span class="llq-action-glyph"><?php echo wp_kses( ui_icon( 'check' ), ui_icon_elements() ); ?></span>
-			<strong>暂无站内待办</strong>
+			<strong>本次检查暂无站内待办</strong>
 			<?php render_public_recheck( array( 'ids' => '0' ), '复检首页' ); ?>
 		</div>
 	<?php endif; ?>

@@ -16,7 +16,7 @@ function overview_metrics( array $state, $issues, array $items, bool $ready, int
 	}
 	$audit = audit_screen_url();
 	$metrics = array(
-		array( 'file', '已检查', $processed, ! empty( $state['run'] ) ? '共 ' . number_format_i18n( $state['total'] ) . ' 页' : '页', $audit ),
+		array( 'file', '站内已检查', $processed, ! empty( $state['run'] ) ? '共 ' . number_format_i18n( $state['total'] ) . ' 页' : '页', $audit ),
 		array( 'alert', '站内待办', $tasks, '页', $tasks && get_option( 'blog_public' ) ? '#llq-overview-tasks' : $audit ),
 		array( 'globe', '最近公开复检', $items ? count( $items ) : null, '页', $items ? '#llq-overview-samples' : inspection_url() ),
 		array( 'geo', 'GEO 样本待核对', ( $review || ( $known && count( $items ) === $known ) ) ? $review : null, '页', $items ? '#llq-overview-samples' : ( current_user_can( 'edit_posts' ) ? geo_url() : inspection_url() ) ),
@@ -70,6 +70,7 @@ function render_overview_banner( array $state, $issues, array $items, bool $read
 	} elseif ( $segments ) {
 		$note .= ' · 共 ' . (int) $segments . ' 段报告';
 	}
+	if ( 'complete' === $mode ) { $note .= ' · 站内统计不含布局模板、归档和分页，公开输出另行核对。'; }
 	?>
 	<section class="llq-mission" aria-labelledby="llq-mission-title">
 		<div class="llq-horizon">

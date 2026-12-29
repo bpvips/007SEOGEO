@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.16.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.17.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -41,11 +41,13 @@ The waveform button in the plugin header toggles motion for this browser. System
 
 ## Reading the audit
 
+**Read the scope before comparing counts.** The scan counts published, publicly viewable content without passwords and excludes layout templates. It counts a latest-posts homepage separately. Archive and pagination URLs are outside this count. An XML sitemap can include additional URLs. A zero task count only covers priority rules from the displayed scan. Open **检查范围与规则** for details and **公开网址检查** to check public URLs.
+
 Run a new scan after upgrading. Select **正文标题层级** to locate saved heading issues. A theme may supply H1. Starting the body with H2 is valid, as is returning from H4 to H2. Check rendered HTML for builder pages. Client-side changes still require a browser review.
 
 Keep the report tab visible during public sampling. Expand visibility details to test the homepage and robots.txt. Check the sitemap to populate the subtype list. When reports exceed the memory budget, each segment contains up to 500 records. Filters, status counts and search apply to that segment. Duplicate checks still reference the full index. Full-site trends are unavailable in segmented mode.
 
-A successful read can still have uncertain cache freshness. Review the tags and recheck after refreshing the cache. If another component emits a short description, edit its excerpt or template without switching ownership.
+For a direct anonymous inspection, WordPress can return a signed receipt in the page head. It confirms that WordPress rendered the head for that request. Other visitors may still get cached copies. A cache hit or an older receipt cannot prove a new render. Read the response headers and [troubleshooting steps](operations.md) if freshness remains unknown. If another component emits a short description, edit its excerpt or template without switching ownership.
 
 For an obsolete sitemap entry, paste the same-site URL or root-relative path. If no object matches, the plugin filters the exact query-free path from core post and taxonomy sitemaps. Remove the rule to restore eligibility. This does not change the HTTP response.
 
@@ -109,7 +111,7 @@ For a first trial, enable just **标题建议** (title suggestions). Opening a p
 
 1. As an administrator, open **凌凌漆 SEO + GEO → 系统设置 → AI 接入** over HTTPS. Turn on **启用 AI 接入**. Keep the default Linglingqi endpoint `https://newapi.bpvips.com/v1` or choose **自定义接口** and enter the HTTPS base URL of a trusted OpenAI-compatible provider. Custom endpoints need public IPv4, port 443 and Chat Completions support. A bare origin gets `/v1`. Include the complete path if the provider uses another prefix.
 2. Enter your API key without the Bearer prefix. Confirm the destination before choosing **读取模型** to retrieve model IDs, or enter an ID manually. The optional **测试连接** sends a fixed test message with generation parameters and may incur charges. A text response confirms connectivity. The model must also support the structured responses required for analysis.
-3. Under **AI 优化功能**, switch on the individual tasks you need, set the site-wide daily limit and select **保存设置**. On a new installation the main switch and all nine tasks start off. An upgrade from 1.15.0 preserves your choices and daily limit. **智能内链** (internal links) and **主题重叠** (topic overlap) start off. An existing connection without task preferences also starts with no tasks selected. When all tasks are off, the analysis panel stays hidden.
+3. Under **AI 优化功能**, switch on the individual tasks you need, set the site-wide daily limit and select **保存设置**. On a new installation the main switch and all nine tasks start off. Upgrading from 1.16.0 preserves your choices and daily limit. When upgrading from 1.15.0, enable **智能内链** (internal links) and **主题重叠** (topic overlap) separately if needed. An existing connection without task preferences also starts with no tasks selected. When all tasks are off, the analysis panel stays hidden.
 
 | Task | What you can do |
 | --- | --- |
@@ -176,7 +178,11 @@ Open **AI 页面分析 → 我的优化记录** on the page. A new successful an
 
 ## Sharing and verification
 
-- In **分享与图片**, supply a public image when using Open Graph. Recheck the standard page. Open **分享卡片**, review eligible missing groups, select only what you want and confirm. For two or three eligible pages, preview the group together. You can disable groups individually. A fresh render receipt applies to that request only.
+1. Inspect the standard page by ID. Expand **分享卡片 · 本页** to see Open Graph and X Card separately. A partial group stays with its current provider. The plugin offers to supply only a completely absent group. A single canonical pointing to the current page is required.
+2. Use **编辑本页分享资料** or **默认分享图与分工** when the report asks for an image or a change in responsibility. Open Graph needs a public image. Blank copy can fall back to the local search preview, so check the actual text if another component handles search tags.
+3. For an eligible verified page, select the group and choose **确认开启并复检**. If freshness is unknown and **验证并推荐分享标签** appears, use it for a separate render check. Review the preview within 10 minutes and select **确认开启所选标签并验证**. This check does not change the original visitor sample.
+4. For two or three eligible pages use **预览分享标签** and review the proposed groups together. Verify the public page again. Each group can be disabled separately. Sharing approval preserves title, description and canonical ownership.
+
 - Use **系统设置 → 站点地图** to inspect the core and detected third-party sitemap endpoints separately. Read the actual XML and redirect information. A working third-party map can coexist with a disabled core map.
 - Under **首页与可见性 → 站点验证标签（选填）**, enter only the public verification tag's `content` value from your own Baidu, Google or Bing account. Never paste a password, private token or someone else's verification code. Use **复检已保存的标签** to check saved values. Saving a blank field removes its local verification tag. Finish ownership verification at the platform.
 
@@ -184,11 +190,13 @@ Open **AI 页面分析 → 我的优化记录** on the page. A new successful an
 
 **Image coverage.** Run the sitemap check and compare the public scan with XML. Only pages with conclusive evidence count toward coverage. Responsive variants may use different image URLs. Review missing alt attributes separately from intentionally empty thumbnails on named controls. Inspect referring pages for broken links even when the destination is excluded from the core sitemap.
 
-**Sharing in batches.** Under **公开页面复检 → 批量检查分享标签**, enter 1–30 IDs. Keep the tab visible. Select completely missing groups after preview and choose **确认开启所选并复检**. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs. Use **撤回本批** to reverse an eligible batch.
+**Sharing in batches.** Under **公开页面复检 → 批量检查分享标签**, enter 1–30 IDs (home is 0), or use **填入最近复检的 … 页** if available. Choose **检查并预览**. Keep the tab visible. Select completely missing groups after preview and choose **确认开启所选并复检**. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs. Use **撤回本批** to reverse an eligible batch.
 
 ## Bulk editing, migration and recovery
 
 Start with one field on one staging page. Preview, cancel and check that nothing changed. Repeat, confirm and recheck the public URL. Undo the batch and compare the same URL again before doing a larger edit.
+
+**筛选匹配** counts current query matches across pages. Each page lists only items you can edit. The search excludes layout types before pagination and can include noindex pages. A latest-posts homepage is handled separately in settings. If a type becomes a layout after preview, its pending search edits are skipped. Past batches still use their original undo checks.
 
 Open **SEO 优化 → 批量修改 → 搜索信息** or select eligible rows in the site audit and use **加入批量修改**. A default value can appear even if nobody entered a manual override. Choose **保持现值** for unrelated fields and **仅补未手填项** to fill blanks. **统一填写或替换** may replace existing values. Clearing a manual value restores the default. Select **预览所选修改**, compare the results and ownership, and use **确认应用这批修改** within 30 minutes. Recheck changed pages in groups of up to three.
 
@@ -231,6 +239,8 @@ Check dates and exceptions on articles, units and test conditions on products, a
 ## Paginated archives
 
 Open **系统设置 → 公开输出 → 类型目录、分类与标签分页**. Paste the actual second page of a public type or term archive. Enter the real number of pages (2–100). Use this only for one primary listing with unique page content. Leave the tab open for the serial check. The first page must declare itself as canonical. Later pages must have no existing canonical, no indexing block and a verified rendering receipt.
+
+By default, only missing canonical URLs are considered. For repeated titles, optionally enable page numbers if the WordPress document title filter is available. Descriptions require a supported Linglingqi catalog hook. Uncheck unsupported fields and adjust them in their current component. Each term archive needs its own review. Page one and requests containing additional filters are left unchanged.
 
 Within 15 minutes confirm the archive, page range and any narrowly scoped handoff. Other ownership settings remain unchanged. Page two is checked again. Review the first, second, last and filtered pages after clearing relevant caches. Use **恢复默认** on the specific rule to undo. Repeated identical public samples do not establish cache freshness. The mobile comparison is in **核对结果 → 正文、图片与设备对照**.
 

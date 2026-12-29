@@ -194,7 +194,7 @@ function map_probe_pages( array $inventory ): array {
 		foreach ( $map['locations'] as $url => $location ) {
 			if ( count( $pages ) >= 3 || microtime( true ) >= $deadline ) { break 2; }
 			if ( isset( $pages[$url] ) || ! coverage_safe_url( $url ) ) { continue; }
-			$fetch = inspection_fetch( $url, $deadline, false, true );
+			$fetch = inspection_sample( $url, $deadline, true );
 			$code = (int) ( $fetch['http_status'] ?? 0 );
 			$notes = array();
 			if ( count( $fetch['chain'] ) > 1 ) { $notes[] = '跳转至 ' . end( $fetch['chain'] ); }
@@ -204,7 +204,8 @@ function map_probe_pages( array $inventory ): array {
 				list( $noindex, $specific ) = inspection_robot_limits( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) );
 				if ( $noindex || $specific ) { $notes[] = $noindex ? '存在禁止索引指令' : '部分爬虫禁止索引'; }
 				if ( $errors ) { $notes[] = $errors[0]; }
-				if ( '已验证' !== $fetch['status'] ) { $notes[] = '缓存时效未确认'; }
+				if ( '已验证' !== $fetch['status'] ) { $notes[] = '缓存时效未确认。' . freshness_note( $fetch ); }
+				elseif ( 'matched' === ( $fetch['render_evidence'] ?? '' ) ) { $notes[] = '本次页头渲染已确认'; }
 			} else { $notes[] = $fetch['note']; }
 			$pages[$url] = array( 'source' => $source, 'code' => $code, 'notes' => $notes );
 			break;

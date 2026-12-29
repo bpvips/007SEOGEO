@@ -139,6 +139,11 @@ foreach (['incoming', 'modules/taxonomies', 'core/entities', 'core/profile-admin
     require $root . '/includes/' . $dependency . '.php';
 }
 
+if (in_array('--render-evidence', $argv, true)) {
+    require __DIR__ . '/render-evidence-probes.php';
+    exit;
+}
+
 if (in_array('--archive-workflow', $argv, true)) {
     require __DIR__ . '/archive-workflow.php';
     exit;

@@ -2,16 +2,21 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.16.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.17.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
 
 - Check the [release digest](updates.md#checksum) before replacing an earlier preview with the same version number. Reload open admin pages.
 - The activity button stores the motion preference under `local-search-seo-motion` in this browser. System reduced motion takes precedence. The globe pauses offscreen.
 - Expand the observation beside a result for its evidence. A full-text control appears when a compact preview omits content. Optional verification fields can be collapsed.
-- A completed scan covers saved content. To confirm a published change, inspect the final URL and check response freshness separately.
+- The site scan reflects saved, published content at scan time. It excludes layouts, archives and paginated URLs. A latest-posts homepage counts separately. Bulk editing filters current content and checks editing permissions on each result page. Sitemap totals may also include archives. Confirm any published change at the final public URL.
 
 ## Request and cache behavior
+
+On a direct inspection, the administrator's request can carry a short-lived, signed X-LLQ-Observe header. WordPress can answer in an HTML comment in the page head. A matching receipt confirms that WordPress rendered the head for this specific request. The check does not add a query parameter, clear caches or change ownership.
+
+- If the report shows a cache hit or an older receipt, refresh just that page and inspect its final URL again. A hit takes priority over a matching receipt.
+- If neither headers nor a receipt establish freshness, check whether your proxy forwards X-LLQ-Observe, your theme calls wp_head and your HTML optimizer retains the comment. A Date header, zero Age or a second identical response alone cannot establish freshness.
 
 Repeated inspections store bounded, site- and user-specific field digests for up to one hour. Archive previews expire after 15 minutes. They require direct same-site responses and signed fresh rendering evidence. If a proxy removes request headers, verify its configuration before retrying. Do not weaken transport checks.
 
@@ -21,7 +26,7 @@ Mobile comparison is optional. It records sample differences and response detail
 
 | Question | WordPress screen | Scope and retention |
 | --- | --- | --- |
-| Sharing batches | 公开页面复检 → 批量核对分享标签 | 30 minutes to resume. Up to five undo batches per administrator per site. Changed grants are skipped. |
+| Sharing batches | 公开页面复检 → 批量检查分享标签 | 30 minutes to resume. Up to five undo batches per administrator per site. Changed grants are skipped. |
 | What did the visitor receive? | SEO 优化 → 公开页面复检 | The current administrator's latest sample group, cached for one hour. Rechecking updates it. |
 | Which URLs were sampled? | 网站检查 → 公开网址检查 | One hour from the start of the run. Pausing does not reset the clock. Restarting or moving to another segment replaces the report. |
 | Which sitemap responded? | 系统设置 → 站点地图 | A separate one-hour diagnostic record. Check both the index and the sampled child maps. |
@@ -50,8 +55,8 @@ WordPress transients can disappear early. Capture necessary redacted evidence be
 | Public connection unavailable | Public probes need a public IPv4 address, a standard port and supported cURL features. A private, localhost, IPv6-only or nonstandard-port environment can prevent verification. Ask the host to check connectivity without disabling TLS checks. |
 | A large page fails inspection | The HTML limit is 1 MiB. A chain is capped at four requests, each up to four seconds, with a shared 12-second budget for ordinary rechecks. Try a single page and inspect response size. |
 | The editor cannot check the current draft | The editor has a 512 KiB body limit. Save and run a site check, then inspect the public output separately. |
-| No sharing candidate | Review ownership, existing tags, an eligible image and one self-referencing canonical. A proxy can also remove the verification header or receipt. Do not force duplicate tags. |
-| Sharing verification passed while normal freshness is unknown | The render receipt applies to the specific verification request. Other visitors or CDN locations may still receive an earlier response. |
+| No sharing candidate | Open **分享卡片 · 本页** and check the reason for each format. Keep partial groups with their existing provider. Confirm the sharing owner, an eligible Open Graph image, and one self-referencing canonical. If a grant is paused, verify it again. [Follow the sharing steps](guide.md#sharing-and-verification). |
+| Sharing verification passed while normal freshness is unknown | The dedicated sharing check uses its own request and receipt. Its result does not replace the ordinary sample. Other visitors or CDN locations may still receive an earlier response. |
 | The core sitemap is off | Check site visibility, permalinks and third-party maps. One unavailable alias does not invalidate a working main index. |
 | No body links point to this page | Check menus, directories and lists too. Unsampled pages and client-side rendering can limit the evidence. |
 | Sources unverified | Check the cited passage and the statement it is supposed to support. Finding a URL does not validate every claim. |

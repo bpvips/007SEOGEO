@@ -158,7 +158,7 @@ function coverage_sample( array $entry, float $deadline ): array {
 	$row['url'] = $url;
 	$row['map_context'] = array_intersect_key( $context, array_flip( array( 'object_id', 'content_id', 'taxonomy' ) ) );
 	if ( ! empty( $context['content_id'] ) ) { $row['map_context']['type'] = get_post_type( $context['content_id'] ); }
-	$fetch = inspection_fetch( $url, $deadline, false, true );
+	$fetch = inspection_sample( $url, $deadline, true );
 	$row['note'] = $fetch['note'];
 	$row['chain'] = $fetch['chain'];
 	$row['code'] = $fetch['http_status'] ?? 0;

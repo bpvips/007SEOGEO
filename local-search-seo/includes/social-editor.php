@@ -137,7 +137,7 @@ function render_social_editor( int $id ): void {
 				</div>
 			</div>
 		<?php endforeach; ?>
-		<p>留空时沿用本站搜索预览。已授权的格式随保存更新，首次开启需管理员在公开复检确认。</p>
+		<p>留空时沿用本站搜索预览。保存仅更新已授权的格式。首次开启请复检，在「分享卡片」确认缺失组。</p>
 		<?php if ( current_user_can( 'manage_options' ) && ( ! $id || route_public_post( $id ) ) ) : ?>
 			<a href="<?php echo esc_url( inspection_url( array( 'ids' => $id ) ) ); ?>" target="_blank" rel="noopener">复检已保存页面与输出分工 ↗</a>
 		<?php endif; ?>
@@ -211,6 +211,7 @@ function render_social_settings(): void {
 	}
 	echo '<p>更改分工后原授权失效。已检测到 Yoast 或 Rank Math 时，本插件暂停分享输出。</p>';
 	if ( output_seo_provider() ) { echo '<p><strong>当前已暂停 · ' . esc_html( output_seo_provider() ) . '</strong></p>'; }
+	echo '<p>保存分工不会自动开启标签。请逐页核对标签与分享图，再确认补齐缺失组。 <a href="' . esc_url( inspection_url() . '#llq-share-batch' ) . '">批量检查分享标签</a></p>';
 	social_picker( 'image', (int) ( $settings['image'] ?? 0 ), '全站默认分享图片' );
 	echo '<p>选图顺序为专用图、页面代表图、特色图、全站默认图，首页还可使用站点图标。</p>';
 	echo '<button type="submit" class="button button-primary">保存分享分工</button></form>';

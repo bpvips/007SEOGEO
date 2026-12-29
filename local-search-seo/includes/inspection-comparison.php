@@ -165,7 +165,8 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 			: inspection_conclusion( '未发现', '此项可选。' );
 	}
 	if ( ! inspection_report_has_content( $item ) && ( empty( $item['context']['taxonomy'] ) || '' === $expected )
-		&& ! ( 'canonical' === $field && ! empty( $item['context']['archive_listing']['url'] ) ) ) {
+		&& ! ( 'canonical' === $field && ! empty( $item['context']['archive_listing']['url'] ) )
+		&& ! ( 'description' === $field && ! empty( $item['context']['archive_listing']['url'] ) && ! empty( $item['context']['archive_listing']['description'] ) ) ) {
 		return inspection_conclusion( $observed ? '已观测' : '未发现', '文章级设置不适用。' );
 	}
 	$owners = (array) ( $item['owners'] ?? array() );

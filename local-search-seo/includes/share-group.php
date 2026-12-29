@@ -75,18 +75,9 @@ function share_group_submit(): void {
 	if ( count( $pages ) < 2 || output_seo_provider() ) { $reject(); }
 	if ( 'check' === $stage && hash_equals( $ticket, $input ) ) {
 		foreach ( $pages as $id => $page ) {
-			$probe = share_render_probe( $id );
-			$available = seo_card_candidates( $probe );
-			foreach ( array_keys( $available ) as $name ) {
-				if ( array() !== ( $page['fields'][$name] ?? null ) ) { unset( $available[$name] ); }
-			}
-			if ( $available ) { $values[$id] = $available; }
-			$why = '';
-			if ( ! isset( $available['Open Graph'] ) && empty( $probe['fields']['Open Graph'] ) && empty( $page['fields']['Open Graph'] ) && 'local' === social_route( 'og', $id ) && ! social_image_id( $id, 'og' ) ) {
-				$why = '如需 Open Graph，请先选择公开分享图或默认图片。';
-			}
-			$messages[$id] = $available ? '已验证本次渲染，可选以下标签。' . $why :
-				( $probe ? '未找到可安全补充的组，请核对已有标签、分工、分享图和规范地址。' : '未确认本次渲染，请核对缓存、请求头及访问状态。' );
+			$review = share_review( $id, $page );
+			if ( $review['values'] ) { $values[$id] = $review['values']; }
+			$messages[$id] = $review['message'];
 		}
 	} elseif ( 'apply' === $stage ) {
 		$p = get_transient( $key );
