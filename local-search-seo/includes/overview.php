@@ -37,6 +37,7 @@ function render_overview(): void {
 		<div class="llq-overview-grid">
 			<div>
 				<?php render_output_guidance( (array) get_option( 'llq_output_settings' ), true ); ?>
+				<?php if ( function_exists( __NAMESPACE__ . '\render_monitor_notice' ) ) { render_monitor_notice(); } ?>
 				<?php $moved = count( path_changes() ); if ( $moved ) : ?>
 					<div class="llq-review-changes llq-path-notice"><?php echo wp_kses( ui_icon( 'paths' ), ui_icon_elements() ); ?><strong><?php echo esc_html( sprintf( '%d 条网址变更', $moved ) ); ?></strong>
 						<a href="<?php echo esc_url( maintenance_url( 'paths' ) . '#llq-moved' ); ?>">核对旧网址<?php echo wp_kses( ui_icon( 'chevron' ), ui_icon_elements() ); ?></a>

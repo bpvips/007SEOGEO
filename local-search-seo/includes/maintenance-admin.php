@@ -198,8 +198,12 @@ function render_bulk_page(): void {
 				echo '<p>图片说明按页写入或撤回。跳过已改动、被锁定或无权限的页面。操作后请在<a href="' . esc_url( audit_screen_url() ) . '">网站检查</a>复查。</p>';
 			}
 			if ( ! $id && ! empty( $rows[0]['source_url'] ) && array_intersect( array( 'canonical', 'noindex' ), array_column( $rows, 'field' ) ) ) { echo '<p><strong>包含收录设置或规范网址，可能影响页面索引。请逐项核对。</strong></p>'; }
+			if ( isset( $rows[0]['ai_source'] ) ) {
+				echo '<p class="description">AI 批量优化 · 仅处理选中的搜索字段。已保存的原文、输出分工或字段有变化时跳过对应修改。</p>';
+			}
 			bulk_render_changes( $rows );
 			if ( $record ) {
+				render_batch_verification( $record );
 				$check = array();
 				foreach ( $rows as $row ) {
 					$post_id = (int) $row['post'];
@@ -318,7 +322,9 @@ function render_bulk_page(): void {
 	}
 	if ( $results['items'] ) { echo '</tbody></table></div>'; }
 	maintenance_nav( maintenance_url( 'bulk', array( 's' => $search, 'ids' => $selection, 'missing' => $missing, 'sort' => $sort, 'legacy' => (int) $legacy ) ), 'list_page', $page, $page < $results['pages'] );
-	echo '</section><section class="llq-panel"><h2>修改方式</h2><div class="llq-form-grid" data-llq-bulk-fields>';
+	echo '</section>';
+	if ( $results['items'] ) { AI\render_batch(); }
+	echo '<section class="llq-panel"><h2>修改方式</h2><div class="llq-form-grid" data-llq-bulk-fields>';
 	foreach ( $fields as $key => $label ) {
 		echo '<div><label>' . esc_html( $label ) . ' <select name="' . esc_attr( $key ) . '_mode"><option value="keep">保持现值</option><option value="fill">仅补未手填项</option><option value="set">统一填写或替换</option><option value="clear">清除手填内容，恢复默认</option></select></label>';
 		echo '<input class="regular-text" placeholder="输入新内容或模板" aria-label="' . esc_attr( $label . '模板' ) . '" name="' . esc_attr( $key ) . '"></div>';

@@ -2,6 +2,7 @@
 namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/monitor.php';
 
 function lifecycle_each_site( bool $network, callable $callback ): void {
 	if ( ! $network || ! is_multisite() ) {
@@ -20,12 +21,16 @@ function lifecycle_each_site( bool $network, callable $callback ): void {
 }
 
 function lifecycle_activate( bool $network_wide = false ): void {
-	lifecycle_each_site( $network_wide, __NAMESPACE__ . '\restore_404_schedule' );
+	lifecycle_each_site( $network_wide, static function () {
+		restore_404_schedule();
+		monitor_activate();
+	} );
 }
 
 function lifecycle_deactivate( bool $network_wide = false ): void {
 	lifecycle_each_site( $network_wide, static function () {
 		unschedule_404_cleanup();
+		monitor_deactivate();
 		wp_unschedule_hook( 'local_search_seo_refresh_image_map' );
 	} );
 }
@@ -73,6 +78,7 @@ function render_lifecycle_settings(): void {
 function lifecycle_uninstall_site(): void {
 	unschedule_404_cleanup();
 	wp_unschedule_hook( 'local_search_seo_refresh_image_map' );
+	monitor_uninstall( lifecycle_cleanup_enabled() );
 	if ( ! lifecycle_cleanup_enabled() ) { return; }
 
 	global $wpdb;
@@ -91,6 +97,7 @@ function lifecycle_uninstall_site(): void {
 	delete_option( 'llq_outline_first_run' );
 	delete_option( 'llq_audit_probe_lock' );
 	delete_option( 'llq_share_batch_lock' );
+	delete_option( 'llq_batch_verify_lock' );
 	delete_option( 'llq_listing_rules' );
 	delete_option( 'llq_archive_listing_rules' );
 	delete_option( 'llq_archive_write.lock' );

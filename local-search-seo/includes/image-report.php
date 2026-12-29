@@ -4,6 +4,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/image-coverage.php';
+require_once __DIR__ . '/image-resources.php';
 
 /** Use only visible HTML hints. A component name or a filename alone is not an accessible name. */
 function image_control_context( \DOMElement $image, bool &$gallery ): ?\DOMElement {
@@ -45,8 +46,8 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 	if ( $page_url && $base ) { $page_url = inspection_canonical_key( $base->getAttribute( 'href' ), $page_url ); }
 	$page_host = strtolower( (string) wp_parse_url( $page_url, PHP_URL_HOST ) );
 	$discovery = array( 'standard' => 0, 'fallback' => 0, 'lazy' => 0, 'responsive' => 0, 'external' => 0, 'unmatched' => 0 );
-	$total = $missing = $empty = $size = $filename = $content_images = $unnamed_controls = 0;
-	$examples = array();
+	$total = $missing = $redundant = $empty = $size = $filename = $content_images = $unnamed_controls = 0;
+	$examples = $sources = array();
 	$groups = array( 'gallery' => 0, 'named' => 0, 'unnamed' => 0, 'decorative' => 0, 'other' => 0 );
 	$controls = new \SplObjectStorage();
 	$gallery = false;
@@ -71,7 +72,7 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 				$issue = '操作控件未见名称';
 			}
 		}
-		if ( ! $decorative && ! ( $gallery && '' === $alt && $control && $controls[$control] ) && ! in_array( $region, array( '导航', '相关推荐' ), true ) ) {
+		if ( ! $decorative && ! ( '' === $alt && $control && $controls[$control] ) && ! in_array( $region, array( '导航', '相关推荐' ), true ) ) {
 			$standard = '' !== $src && '#' !== $src[0] && ! preg_match( '~^(?!https?://)[a-z][a-z0-9+.-]*:~i', $src );
 			if ( $standard || $deferred || $responsive ) { ++$content_images; }
 			if ( $responsive ) { ++$discovery['responsive']; }
@@ -85,13 +86,22 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 				++$discovery['fallback'];
 				$issue = $issue ? $issue . '，缺少标准 src 回退' : '缺少标准 src 回退';
 			}
+			if ( $standard && $page_url && strlen( $src ) <= 2048 && strpbrk( $src, '?#' ) === false ) {
+				$address = inspection_canonical_key( $src, $page_url );
+				if ( isset( $sources[$address] ) ) { ++$sources[$address]['count']; }
+				elseif ( $address && count( $sources ) < 24 ) {
+					$sources[$address] = array( 'count' => 1, 'index' => $total, 'label' => $label );
+				}
+			}
 			if ( $page_url && ( $standard || $deferred ) ) {
 				$key = image_url_key( $standard ? $src : $deferred, $page_url );
 				if ( ! $key ) { ++$discovery['unmatched']; }
 				elseif ( count( $keys ) < 24 ) { $keys[$key] = true; }
 			}
 		}
-		if ( ! $image->hasAttribute( 'alt' ) ) {
+		if ( ! $image->hasAttribute( 'alt' ) && ( $decorative || ( $control && $controls[$control] ) ) ) {
+			++$redundant;
+		} elseif ( ! $image->hasAttribute( 'alt' ) ) {
 			++$missing;
 			$issue = $issue ? $issue . '，缺少 Alt 属性' : '缺少 Alt 属性';
 		} elseif ( '' === $alt ) {
@@ -111,7 +121,8 @@ function public_image_report( \DOMXPath $xpath, string $page_url = '' ): array {
 		}
 	}
 	$keys = implode( '', array_keys( $keys ) );
-	return compact( 'keys', 'total', 'missing', 'empty', 'size', 'filename', 'examples', 'groups', 'unnamed_controls', 'content_images', 'discovery' );
+	$resources = image_resource_sample( $sources );
+	return compact( 'resources', 'redundant', 'keys', 'total', 'missing', 'empty', 'size', 'filename', 'examples', 'groups', 'unnamed_controls', 'content_images', 'discovery' );
 }
 
 function public_image_summary( array $info ): string {
@@ -125,6 +136,9 @@ function public_image_summary( array $info ): string {
 	if ( ! empty( $info['unnamed_controls'] ) ) {
 		$summary .= sprintf( '%d 个图片按钮或链接未见操作名称，请在原组件补充用途明确的名称。', $info['unnamed_controls'] );
 	}
+	if ( ! empty( $info['redundant'] ) ) {
+		$summary .= sprintf( '%d 张装饰或已命名操作图片未声明 Alt。可在原组件核对是否使用空 Alt，无需重复撰写。', $info['redundant'] );
+	}
 	$source = $info['discovery'] ?? array();
 	if ( $source && array_sum( $source ) ) {
 		$summary .= sprintf( '正文图中，标准 src %d 张，响应式候选 %d 张，脚本延迟加载线索 %d 张。', $source['standard'], $source['responsive'], $source['lazy'] );
@@ -132,7 +146,7 @@ function public_image_summary( array $info ): string {
 		if ( $source['external'] ) { $summary .= sprintf( '%d 张指向其他主机。请核对 CDN 或图源归属，本站图片地图仅收录可验证的本地附件。', $source['external'] ); }
 		if ( $source['unmatched'] ) { $summary .= sprintf( '%d 个地址带参数、锚点或不可解析，未作精确匹配。', $source['unmatched'] ); }
 	}
-	return $summary;
+	return $summary . image_resource_advice( $info['resources'] ?? array() );
 }
 
 function render_coverage_images( array $row ): void {
@@ -143,8 +157,9 @@ function render_coverage_images( array $row ): void {
 	if ( ! empty( $info['discovery']['fallback'] ) ) { echo ' · 缺少标准 src ' . (int) $info['discovery']['fallback'] . ' 张'; }
 	if ( $info['missing'] ) { echo ' · 缺少 Alt ' . (int) $info['missing'] . ' 张'; }
 	if ( ! empty( $info['unnamed_controls'] ) ) { echo ' · 操作名称待核对 ' . (int) $info['unnamed_controls'] . ' 处'; }
+	if ( ! empty( $info['resources']['review'] ) ) { echo ' · 资源待核对'; }
 	echo '</summary><p>' . esc_html( public_image_summary( $info ) ) . '</p>';
-	foreach ( $info['examples'] as $example ) { echo '<p>' . esc_html( $example ) . '</p>'; }
+	foreach ( array_merge( $info['examples'], $info['resources']['notes'] ?? array() ) as $example ) { echo '<p>' . esc_html( $example ) . '</p>'; }
 	if ( $info['empty'] ) { echo '<p>装饰图、操作名称已说明用途的冗余缩略图可保留空 Alt。仅按 HTML 判断，请在实际页面复核。</p>'; }
 	if ( $info['missing'] && preg_match( '/^content:(\d+)$/D', $row['object'] ?? '', $match ) && bulk_eligible( (int) $match[1] ) ) {
 		$url = maintenance_url( 'bulk', array( 'mode' => 'images', 'ids' => $match[1] ) );

@@ -214,6 +214,7 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( $wpdb->last_error ) { throw new \RuntimeException(); }
 			if ( ! $content || 'publish' !== $content['post_status'] || '' !== $content['post_password'] || ! in_array( $content['post_type'], managed_post_types(), true ) ) { continue; }
 			if ( ! $undo && in_array( $field, array( 'title', 'description', 'keywords' ), true ) && is_layout_type( $content['post_type'] ) ) { continue; }
+			if ( ! $undo && isset( $row['ai_source'] ) && ! AI\batch_source_current( $post, $row, $sqlite ) ) { continue; }
 			if ( ! $undo && ! empty( $row['vendor'] ) ) {
 				if ( is_layout_type( $content['post_type'] ) || ( in_array( $field, array( 'title', 'description' ), true ) && '' !== text_override( $post, $field ) ) ) { continue; }
 				$originals = ( $sqlite
@@ -257,6 +258,7 @@ function bulk_execute( string $id, bool $undo ) {
 					: $wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post, 'meta_key' => $stamp_key, 'meta_value' => $next_stamp ) );
 				if ( 1 !== $stamped ) { throw new \RuntimeException(); }
 				if ( ! $undo ) { $row['undo_stamp'] = $next_stamp; }
+				else { $row['revert_stamp'] = $next_stamp; }
 				$touched[ $post ] = true;
 				$row['status'] = $undo ? 'reverted' : 'applied';
 			}

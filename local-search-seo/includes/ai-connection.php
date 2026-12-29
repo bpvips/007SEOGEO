@@ -29,6 +29,13 @@ function ordered_features( array $features ): array {
 	return array_values( array_intersect( array_keys( feature_labels() ), array_filter( $features, 'is_string' ) ) );
 }
 
+// Independent batch permissions are never forwarded as single-page prompt tasks.
+function operator_enabled( string $task ): bool {
+	if ( ! current_user_can( 'manage_options' ) || ! secure_admin() || ! in_array( $task, array( 'batch', 'alt' ), true ) ) { return false; }
+	$config = settings();
+	return $config['enabled'] && $config['secret'] && $config['model'] && in_array( $task, $config['operators'], true );
+}
+
 function valid_analysis_limit( $limit ): bool {
 	return ( is_string( $limit ) || is_int( $limit ) ) && preg_match( '/^[1-9][0-9]{0,2}$/D', (string) $limit )
 		&& (int) $limit <= MAX_ANALYSIS_LIMIT;
@@ -54,11 +61,13 @@ function settings(): array {
 			'model'       => '',
 			'secret'      => '',
 			'features'    => array(),
+			'operators'   => array(),
 			'daily_limit' => DEFAULT_ANALYSIS_LIMIT,
 		),
 		is_array( $stored ) ? $stored : array()
 	);
 	$config['features'] = is_array( $config['features'] ) ? ordered_features( $config['features'] ) : array();
+	$config['operators'] = is_array( $config['operators'] ) ? array_values( array_intersect( array( 'batch', 'alt' ), array_filter( $config['operators'], 'is_string' ) ) ) : array();
 	$config['daily_limit'] = valid_analysis_limit( $config['daily_limit'] ) ? (int) $config['daily_limit'] : DEFAULT_ANALYSIS_LIMIT;
 	return $config;
 }
@@ -114,6 +123,7 @@ function saved_state( array $config ): array {
 		'service'     => $config['provider'],
 		'model'       => $config['model'],
 		'features'    => $config['features'] ?? array(),
+		'operators'   => $config['operators'] ?? array(),
 		'daily_limit' => $config['daily_limit'] ?? DEFAULT_ANALYSIS_LIMIT,
 	);
 }
@@ -192,6 +202,15 @@ function process( array $input ) {
 			return new \WP_Error( 'features', '存在未知或重复的 AI 功能，请刷新后重新选择。' );
 		}
 	}
+	if ( array_key_exists( 'operators', $input ) ) {
+		if ( ! is_string( $input['operators'] ) || ! in_array( $input['operators'], array( '', 'batch', 'alt', 'batch,alt' ), true ) ) {
+			return new \WP_Error( 'operators', '批量功能选择无效，请刷新设置。' );
+		}
+		$config['operators'] = '' === $input['operators'] ? array() : explode( ',', $input['operators'] );
+		if ( in_array( 'batch', $config['operators'], true ) && ! array_intersect( array( 'title', 'description' ), $config['features'] ) ) {
+			return new \WP_Error( 'operators', '批量优化至少要开启标题建议或描述建议。' );
+		}
+	}
 	if ( array_key_exists( 'daily_limit', $input ) ) {
 		if ( ! valid_analysis_limit( $input['daily_limit'] ) ) {
 			return new \WP_Error( 'daily_limit', '每日分析上限须为 1 至 500 的整数。' );
@@ -215,8 +234,8 @@ function ajax(): void {
 		wp_send_json_error( array( 'message' => '无管理权限或会话已过期，请刷新后重试。' ), 403 );
 	}
 	$input = array();
-	foreach ( array( 'stamp', 'operation', 'enabled', 'confirmed', 'provider', 'base', 'model', 'key', 'features', 'daily_limit' ) as $field ) {
-		if ( in_array( $field, array( 'features', 'daily_limit' ), true ) && ! isset( $_POST[ $field ] ) ) { continue; }
+	foreach ( array( 'stamp', 'operation', 'enabled', 'confirmed', 'provider', 'base', 'model', 'key', 'features', 'operators', 'daily_limit' ) as $field ) {
+		if ( in_array( $field, array( 'features', 'operators', 'daily_limit' ), true ) && ! isset( $_POST[ $field ] ) ) { continue; }
 		// Reject controls, invalid encoding and arrays. Do not rewrite case-sensitive credentials or IDs.
 		$value = filter_var( wp_unslash( $_POST[ $field ] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[^\x00-\x1f\x7f]{0,1024}$/uD' ) ) );
 		if ( ! is_string( $value ) ) {

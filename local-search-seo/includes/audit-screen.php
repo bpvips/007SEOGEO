@@ -342,6 +342,7 @@ function audit_segment_rows( array $state, int $segment, string $item ) {
 
 function render_audit_screen() {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
+	if ( '1' === query_value( 'monitor' ) ) { render_monitor(); return; }
 	if ( in_array( get_option( 'local_search_seo_audit_schema' ), array( '1', '2' ), true ) ) {
 		$upgrade = audit_install();
 		if ( is_wp_error( $upgrade ) ) {
@@ -855,13 +856,15 @@ function audit_current_body_evidence( $post ): array {
 	$missing_alt = array();
 	$headings = $skip = array();
 	$ordinal = 0;
+	$image_skip = array();
 	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+		$image_excluded = image_alt_excluded( $tags, $image_skip );
 		$excluded = heading_token_excluded( $tags, $skip );
 		if ( $tags->is_tag_closer() ) { continue; }
 		$name = $tags->get_tag();
 		if ( 'IMG' === $name ) {
 			++$image;
-			if ( null === $tags->get_attribute( 'alt' ) && count( $missing_alt ) < 4 ) {
+			if ( ! $image_excluded && null === $tags->get_attribute( 'alt' ) && count( $missing_alt ) < 4 ) {
 				$src = $tags->get_attribute( 'src' );
 				$missing_alt[] = '正文第 ' . $image . ' 张图片缺少 alt 属性'
 					. ( is_string( $src ) ? ' · src="' . $src . '"' : '。' );

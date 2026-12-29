@@ -100,11 +100,12 @@ function add_settings_page() {
 		'local-search-seo-paths' => array( '网址维护', 'render_paths_page' ),
 	);
 	$workspace_hooks = array( $overview, $audit, $geo, $settings );
-	$inspect = '';
+	$inspect = $bulk = '';
 	foreach ( $seo_tools as $page => list( $title, $render ) ) {
 		$hook = add_submenu_page( $slug, $title, $title, 'manage_options', $page, __NAMESPACE__ . '\\' . $render );
 		$workspace_hooks[] = $hook;
 		if ( 'local-search-seo-inspect' === $page ) { $inspect = $hook; }
+		if ( 'local-search-seo-bulk' === $page ) { $bulk = $hook; }
 	}
 	// Keep the routes present during WordPress's page capability check.
 	add_action( 'admin_head', static function () use ( $slug, $seo_tools ) {
@@ -115,7 +116,7 @@ function add_settings_page() {
 		return isset( $seo_tools[$plugin_page] ) ? 'local-search-seo-audit' : $selected;
 	} );
 	add_action( 'load-' . $audit, __NAMESPACE__ . '\audit_apply_pending' );
-	add_action( 'admin_enqueue_scripts', static function ( $hook ) use ( $overview, $audit, $inspect, $settings, $workspace_hooks ) {
+	add_action( 'admin_enqueue_scripts', static function ( $hook ) use ( $overview, $audit, $inspect, $settings, $workspace_hooks, $bulk ) {
 		// Keep only the native menu icon legible on dark and custom admin colour schemes.
 		wp_add_inline_style( 'common', '#adminmenu #toplevel_page_local-search-seo .wp-menu-image img{width:23px;height:19px;padding-top:7px;opacity:1}#adminmenu #toplevel_page_local-search-seo.wp-has-current-submenu .wp-menu-image img{filter:brightness(0) invert(1)}' );
 		$assets = plugins_url( 'assets/', dirname( __DIR__ ) . '/local-search-seo.php' );
@@ -162,6 +163,10 @@ function add_settings_page() {
 			if ( '' !== query_value( 'audit_item' ) ) { AI\enqueue_tools(); }
 			wp_enqueue_style( 'local-search-seo-audit', $assets . 'audit-page.css', array( 'local-search-seo-workspace' ), $ui );
 			wp_enqueue_script( 'local-search-seo-audit', $assets . 'audit.js', array(), PLUGIN_VERSION . '-site-check', true );
+		}
+		if ( $bulk === $hook ) {
+			if ( 'images' === query_value( 'mode' ) ) { enqueue_image_suggestions(); }
+			elseif ( '' === query_value( 'mode' ) && ! query_value( 'preview' ) && ! query_value( 'batch' ) ) { AI\enqueue_batch( $assets ); }
 		}
 		if ( $inspect === $hook ) {
 			wp_enqueue_style( 'local-search-seo-inspection', $assets . 'inspection-page.css', array( 'local-search-seo-workspace' ), $ui );

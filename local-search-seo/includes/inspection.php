@@ -65,7 +65,7 @@ function inspection_cache_state( array $headers ): string {
 
 function inspection_fetch( string $url, float $deadline, bool $directory = false, bool $coverage = false, string $share_check = '', string $device = '', bool $direct_only = false, bool $observe = false ): array {
 	$chain = $hops = array();
-	$challenge = $observe && ! $share_check && ! $direct_only && ! $directory ? render_challenge( $url ) : array();
+	$challenge = $observe && ! $share_check && ! $directory ? render_challenge( $url ) : array();
 	for ( $hop = 0; $hop < 4; ++$hop ) {
 		if ( ! inspection_scope( $url ) || ( $directory && ! public_source_url( $url ) ) || ( $coverage && ! coverage_safe_url( $url ) ) || in_array( $url, $chain, true ) ) {
 			return array( 'status' => '未验证', 'note' => '跳转到登录入口、超出本站范围或发生循环。', 'chain' => $chain, 'hops' => $hops );
@@ -77,6 +77,10 @@ function inspection_fetch( string $url, float $deadline, bool $directory = false
 		if ( $device ) { $send['User-Agent'] = device_user_agent( $device ); }
 		if ( ! $hop && $challenge ) { $send['X-LLQ-Observe'] = $challenge['ask']; }
 		if ( ! $hop && $share_check ) { $send['X-LLQ-Check'] = $share_check; }
+		if ( ! $hop && $direct_only && $observe && ! $share_check ) {
+			$path = maintenance_path( (string) wp_parse_url( $url, PHP_URL_PATH ) );
+			if ( $path ) { $send['X-LLQ-Link-Check'] = link_probe_stamp( $path, intdiv( time(), 60 ) ); }
+		}
 		$response = public_probe_get( $url, min( 4, $time ), 1048576, $send );
 		if ( is_wp_error( $response ) ) {
 			return array( 'status' => '未验证', 'note' => $response->get_error_message(), 'chain' => $chain, 'hops' => $hops );

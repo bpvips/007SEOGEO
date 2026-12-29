@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 凌凌漆SEO|GEO网站优化
  * Description: 检查公开 SEO 输出与 GEO 正文证据，管理结构化数据、站点地图和品牌资料。
- * Version: 1.19.0
+ * Version: 1.20.0
  * Author: 凌凌漆
  * Author URI: https://bpvips.com/
  * Requires at least: 6.8
@@ -22,7 +22,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 const PLUGIN_NAME = '凌凌漆SEO|GEO网站优化';
-const PLUGIN_VERSION = '1.19.0';
+const PLUGIN_VERSION = '1.20.0';
 const ASSET_VERSION = PLUGIN_VERSION;
 
 if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
@@ -67,6 +67,7 @@ add_action( 'plugins_loaded', static function () {
 	register_sitemap();
 	image_map_register_hooks();
 	register_path_maintenance();
+	register_monitor();
 	// 编辑器、接口和计划发布都可能改变页面。只在已有检查数据时维护索引。
 	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\refresh_saved_audit', 20, 4 );
 	add_action( 'after_delete_post', __NAMESPACE__ . '\refresh_saved_audit', 20, 2 );
@@ -102,6 +103,11 @@ add_action( 'plugins_loaded', static function () {
 		require_once __DIR__ . '/includes/audit-screen.php';
 		require_once __DIR__ . '/includes/overview.php';
 		require_once __DIR__ . '/includes/bulk.php';
+		require_once __DIR__ . '/includes/ai-batch.php';
+		require_once __DIR__ . '/includes/batch-verification.php';
+		register_batch_verification();
+		add_action( 'wp_ajax_llq_image_alt', __NAMESPACE__ . '\image_suggestion_ajax' );
+		add_action( 'wp_ajax_llq_ai_batch', __NAMESPACE__ . '\AI\batch_ajax' );
 		require_once __DIR__ . '/includes/maintenance-admin.php';
 		register_admin();
 		add_action( 'admin_post_llq_maintenance', __NAMESPACE__ . '\maintenance_submit' );

@@ -17,6 +17,7 @@ function render_coverage_link(): void {
 	$state = coverage_state();
 	$links = array(
 		array( 'globe', coverage_url(), '公开网址检查' ),
+		array( 'pulse', audit_screen_url( array( 'monitor' => 1 ) ), '重点页监测' ),
 		array( 'paths', site_links_url(), '内链与死链' ),
 		array( 'file', audit_screen_url( array( 'topics' => 'overlap' ) ), '主题与更新' ),
 		array( 'flag', audit_screen_url( array( 'tracking' => 1 ) ), '任务与趋势' ),
@@ -223,7 +224,7 @@ function render_coverage_results( array $state ): void {
 	if ( count( $rows ) !== $state['cursor'] ) { workspace_message( '部分样本已失效，当前结果不完整。请重新开始。', 'warning' ); }
 	$levels = coverage_priority_labels();
 	$readings = array( 'verified' => '时效已验证', 'uncertain' => '时效未验证', 'unknown' => '读取失败', 'skipped' => '已跳过', 'pending' => '待采样' );
-	$topics = array( 'duplicates' => '同组网址', 'mixed' => '内容与归档重复', 'properties' => '商品属性待核对', 'issues' => '标签问题', 'crawl' => '抓取线索', 'quality' => '内容核对', 'same' => '两次标签一致', 'changed' => '两次标签有变化', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明或尺寸' );
+	$topics = array( 'duplicates' => '同组网址', 'mixed' => '内容与归档重复', 'properties' => '商品属性待核对', 'issues' => '标签问题', 'crawl' => '抓取线索', 'quality' => '内容核对', 'same' => '两次标签一致', 'changed' => '两次标签有变化', 'heading' => '主标题与层级', 'facts' => '图谱资料', 'sharing' => '分享建议', 'missing_alt' => '缺少 Alt', 'empty_alt' => '空 Alt', 'image_gaps' => '图片地图待核对', 'image_controls' => '图片操作无名称', 'retired_http' => 'HTTP 404 / 410', 'map_excluded' => '地图已排除', 'broken_links' => '仍有失效引用', 'image_review' => '图片说明与资源' );
 	$filters = array( 'all' => '全部' ) + $levels + $readings + $topics;
 	$view = query_value( 'scope' );
 	$view = isset( $filters[$view] ) ? $view : 'all';
@@ -252,7 +253,7 @@ function render_coverage_results( array $state ): void {
 		if ( ! empty( $row['retired_http'] ) ) { $ids['retired_http'][] = $id; }
 		if ( ! empty( $row['broken_sources'] ) ) { $ids['broken_links'][] = $id; }
 		if ( ! empty( $row['images']['empty'] ) ) { $ids['empty_alt'][] = $id; }
-		if ( ! empty( $row['images']['discovery']['fallback'] ) || ! empty( $row['images']['size'] ) || ! empty( $row['images']['filename'] ) ) { $ids['image_review'][] = $id; }
+		if ( ! empty( $row['images']['discovery']['fallback'] ) || ! empty( $row['images']['size'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['resources']['review'] ) ) { $ids['image_review'][] = $id; }
 	}
 	if ( count( $state['queue'] ) > $state['cursor'] ) { $ids['pending'] = range( $state['cursor'], count( $state['queue'] ) - 1 ); }
 	save_coverage_summary( $state, $ids );

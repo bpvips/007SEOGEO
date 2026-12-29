@@ -38,7 +38,9 @@ function editor_check_locations( string $html ): array {
 	$image = $heading = $previous = $h1 = 0;
 	$active = '';
 	$skip = array();
+	$image_skip = array();
 	while ( $tags->next_token() ) {
+		$image_excluded = image_alt_excluded( $tags, $image_skip );
 		$excluded = heading_token_excluded( $tags, $skip );
 		if ( $active && ! $excluded && '#text' === $tags->get_token_type() && mb_strlen( $points[$active]['text'] ) < 80 ) {
 			$points[$active]['text'] .= mb_substr( $tags->get_modifiable_text(), 0, 80 );
@@ -46,7 +48,7 @@ function editor_check_locations( string $html ): array {
 		$tag = (string) $tags->get_tag();
 		if ( 'IMG' === $tag && ! $tags->is_tag_closer() ) {
 			++$image;
-			if ( null === $tags->get_attribute( 'alt' ) && 1 === ++$counts['image_alt'] ) {
+			if ( ! $image_excluded && null === $tags->get_attribute( 'alt' ) && 1 === ++$counts['image_alt'] ) {
 				$points['image_alt'] = array( 'kind' => 'image', 'index' => $image, 'label' => "第 {$image} 张图片" );
 			}
 		} elseif ( preg_match( '/^H([1-6])$/D', $tag, $m ) ) {

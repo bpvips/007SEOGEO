@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.19.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.20.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.19.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.20.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.19.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.19.0.zip
+python tests/build-release.py 007SEOGEO-1.20.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.20.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,17 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1200"></a>
+
+## 1.20.0 测试与范围 · Validation and limits
+
+- [批量 AI](../tests/ai-batch120-probes.php)覆盖权限、选择上限、凭据、用量、旧值保护和写入前重新读取。含加密响应的分支需 Sodium 和 cURL。缺少相关扩展时检查输出中的 SKIP。
+- [批次公开验收](../tests/batch-verification120-probes.php)和[队列](../tests/batch-verification120.js)分别检查后端核对与前端操作。[监测](../tests/monitor120-probes.php)检查基准、变化、暂停和生命周期。[图片](../tests/images120-probes.php)对照本地资源与建议，完整覆盖需要 GD 及本地 WordPress 核心目录。
+- 在 WordPress 6.8.3、7.1.4 和 7.2 隔离站从 1.19.0 安装新版。验证旧选项、标题和分工保留，新增功能没有隐式开启。PHP 7.4 和 8.3 下执行离线回归。单独检查目录版。
+- 真实后台操作与匿名页面核对使用本地测试内容。模型、外部响应与缓存状态用受控样本复现，内网地址被拒时应显示未验证。
+
+The local suite uses controlled AI and HTTP responses. It covers data flow and opt-in boundaries. It cannot predict live model accuracy, traffic-dependent scheduling or caching on any particular site.
 
 <a id="checks-1190"></a>
 

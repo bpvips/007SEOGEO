@@ -49,7 +49,7 @@ function coverage_priority( array $row ): string {
 		return 'review';
 	}
 	if ( ! empty( $row['noindex'] ) || ! empty( $row['alternate'] ) ) { return 'info'; }
-	if ( ! empty( $row['quality'] ) || ! empty( $row['review']['properties'] ) || ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) ) {
+	if ( ! empty( $row['quality'] ) || ! empty( $row['review']['properties'] ) || ! empty( $row['review']['facts'] ) || ! empty( $row['review']['sharing'] ) || ! empty( $row['images']['filename'] ) || ! empty( $row['images']['size'] ) || ! empty( $row['images']['resources']['review'] ) ) {
 		return 'optional';
 	}
 	return 'verified' === $read ? 'passed' : 'info';

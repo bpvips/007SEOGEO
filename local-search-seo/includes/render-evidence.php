@@ -10,7 +10,8 @@ function render_digest( string $target, string $ticket, string $purpose ): strin
 }
 
 function render_challenge( string $url ): array {
-	if ( ! function_exists( 'wp_hash' ) || ! function_exists( 'wp_generate_uuid4' ) || ! current_user_can( 'manage_options' ) ) { return array(); }
+	if ( ! function_exists( 'wp_hash' ) || ! function_exists( 'wp_generate_uuid4' ) || ( ! current_user_can( 'manage_options' )
+		&& ! ( function_exists( __NAMESPACE__ . '\monitor_permits_receipt' ) && monitor_permits_receipt( $url ) ) ) ) { return array(); }
 	$parts = wp_parse_url( $url );
 	$path = ( $parts['path'] ?? '/' ) . ( isset( $parts['query'] ) ? '?' . $parts['query'] : '' );
 	if ( strlen( $path ) > 4096 || ! inspection_scope( $url ) ) { return array(); }

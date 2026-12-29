@@ -3,6 +3,9 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/image-alt.php';
+require_once __DIR__ . '/image-suggestions.php';
+
 /**
  * Yield only editable body images, keeping all original occurrence numbers.
  * Artwork inside controls is reviewed in its component, including when a stale
@@ -10,28 +13,12 @@ defined( 'ABSPATH' ) || exit;
  */
 function image_bulk_nodes( \WP_HTML_Tag_Processor $tags ): \Generator {
 	$index = 0;
-	$container = '';
-	$depth = 0;
+	$skip = array();
 	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
-		$name = $tags->get_tag();
-		if ( $tags->is_tag_closer() ) {
-			if ( $container === $name && 0 === --$depth ) { $container = ''; }
-			continue;
-		}
-		if ( 'IMG' === $name ) { ++$index; }
-		if ( $container ) {
-			if ( $container === $name ) { ++$depth; }
-			continue;
-		}
-		if ( 'BUTTON' === $name || in_array( strtolower( (string) $tags->get_attribute( 'role' ) ), array( 'button', 'link', 'tab', 'option', 'menuitem' ), true )
-			|| ( 'A' === $name && ( $tags->get_attribute( 'aria-label' ) || $tags->get_attribute( 'aria-labelledby' ) || $tags->get_attribute( 'title' ) ) ) ) {
-			if ( ! in_array( $name, array( 'IMG', 'INPUT', 'BR', 'HR', 'AREA', 'LINK', 'SOURCE', 'WBR' ), true ) ) {
-				$container = $name;
-				$depth = 1;
-			}
-			continue;
-		}
-		if ( 'IMG' === $name && null === $tags->get_attribute( 'alt' ) ) { yield $index; }
+		$excluded = image_alt_excluded( $tags, $skip, true );
+		if ( $tags->is_tag_closer() || 'IMG' !== $tags->get_tag() ) { continue; }
+		++$index;
+		if ( ! $excluded && null === $tags->get_attribute( 'alt' ) ) { yield $index; }
 	}
 }
 
@@ -174,6 +161,8 @@ function render_image_bulk( string $selection ): void {
 		$ids = array_slice( $ids, 0, 10 );
 	}
 	echo '<section class="llq-panel"><h2>补充正文图片说明</h2><p>仅补缺少 Alt 属性的正文图片，留空跳过。已有空 Alt、按钮内的缩略图与已命名链接请在原组件核对。每批最多 20 张，不改媒体库。</p>';
+	$ai = AI\operator_enabled( 'alt' );
+	image_suggestion_panel();
 	maintenance_form( 'image_preview' );
 	$offset = 0;
 	$shown = 0;
@@ -195,7 +184,7 @@ function render_image_bulk( string $selection ): void {
 			}
 			++$shown;
 			$prefix = 'images[' . $id . '][' . $index . ']';
-			echo '<div class="llq-image-line">';
+			echo '<div class="llq-image-line" data-image-post="' . (int) $id . '" data-image-index="' . (int) $index . '">';
 			$attachment = $image['attachment'];
 			if ( $attachment && current_user_can( 'read_post', $attachment ) && wp_attachment_is_image( $attachment ) ) {
 				$thumbnail = wp_get_attachment_image_url( $attachment, 'thumbnail' );
@@ -208,7 +197,12 @@ function render_image_bulk( string $selection ): void {
 			if ( '' !== $suggestion ) {
 				echo '<button type="button" class="button" data-llq-media-alt="' . esc_attr( $suggestion ) . '">采用媒体库说明</button>';
 			}
-			echo '<label><input type="checkbox" name="' . esc_attr( $prefix . '[decorative]' ) . '" value="1"> 装饰图（空 Alt）</label></div>';
+			echo '<label><input type="checkbox" name="' . esc_attr( $prefix . '[decorative]' ) . '" value="1"> 装饰图（空 Alt）</label>';
+			if ( $ai ) {
+				echo '<label data-image-select hidden><input type="checkbox" data-image-choice> AI 建议</label>';
+				echo '<div data-image-answer hidden></div>';
+			}
+			echo '</div>';
 		}
 	}
 	if ( $shown ) { submit_button( '预览图片修改' ); }

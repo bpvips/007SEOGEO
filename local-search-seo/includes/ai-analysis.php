@@ -59,7 +59,7 @@ function reviewed_text( string $raw, int $limit, bool &$redacted, bool &$truncat
 	return trim( $chunks[0][ $part ] ?? '' );
 }
 
-function analysis_preview( \WP_Post $post, array $config, int $part = 0 ): array {
+function analysis_preview( \WP_Post $post, array $config, int $part = 0, bool $batch = false ): array {
 	$parts = 1;
 	$redacted = false;
 	$truncated = false;
@@ -70,8 +70,8 @@ function analysis_preview( \WP_Post $post, array $config, int $part = 0 ): array
 	foreach ( array( 'title' => 200, 'description' => 360, 'focus' => 100 ) as $field => $size ) {
 		$sample[ $field ] = reviewed_text( \LocalSearchSEO\meta_value( $post->ID, $field ), $size, $redacted, $truncated );
 	}
-	$checks = in_array( 'explain', $config['features'], true ) ? local_checks( $post ) : array();
-	$candidates = array_intersect( array( 'links', 'overlap' ), $config['features'] )
+	$checks = ! $batch && in_array( 'explain', $config['features'], true ) ? local_checks( $post ) : array();
+	$candidates = ! $batch && array_intersect( array( 'links', 'overlap' ), $config['features'] )
 		? related_candidates( $post, $sample ) : array();
 	// Bind the preview to the editor, page, complete saved body, service, model and switches.
 	$binding = array( get_current_user_id(), $post->ID, $post->post_status, $post->post_modified_gmt, hash( 'sha256', $post->post_content ), stamp( $config ), $part, $sample, $checks, $candidates );
@@ -94,7 +94,7 @@ function analysis_preview( \WP_Post $post, array $config, int $part = 0 ): array
 }
 
 /** Reserve quota once, then call the selected service at most once. Cache only encrypted output. */
-function analyze( \WP_Post $post, array $input ) {
+function analyze( \WP_Post $post, array $input, bool $batch = false ) {
 	if ( ! can_analyze( $post ) || ! active_features() ) {
 		return new \WP_Error( 'denied', '此页暂不可用 AI，请核对编辑权限、页面状态和 AI 开关。' );
 	}
@@ -103,7 +103,7 @@ function analyze( \WP_Post $post, array $input ) {
 	if ( ! is_string( $part ) || ! preg_match( '/^(?:0|[1-9][0-9]{0,3})$/D', $part ) ) {
 		return new \WP_Error( 'part', '请选择有效的正文段落。' );
 	}
-	$preview = analysis_preview( $post, $config, (int) $part );
+	$preview = analysis_preview( $post, $config, (int) $part, $batch );
 	if ( $preview['part'] >= $preview['parts'] ) {
 		return new \WP_Error( 'stale', '正文分段已变化，请重新读取。' );
 	}
@@ -113,7 +113,7 @@ function analyze( \WP_Post $post, array $input ) {
 	}
 	$requested = explode( ',', $input['features'] );
 	$features  = ordered_features( $requested );
-	if ( ! $features || count( $features ) !== count( $requested ) || array_diff( $features, $config['features'] ) ) {
+	if ( ( $batch && ( ! operator_enabled( 'batch' ) || array_diff( $features, array( 'title', 'description' ) ) ) ) || ! $features || count( $features ) !== count( $requested ) || array_diff( $features, $config['features'] ) ) {
 		return new \WP_Error( 'denied', '所选 AI 项目未开启或无效，请刷新页面。' );
 	}
 	if ( ! hash_equals( $preview['stamp'], $input['stamp'] ) ) {

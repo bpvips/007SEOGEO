@@ -1,0 +1,11 @@
+.llq-workspace .llq-image-ai { margin: 16px 0; border: 1px solid var(--llq-rule); border-radius: 10px; padding: 14px; background: var(--llq-wash); overflow-wrap: anywhere; }
+.llq-workspace .llq-image-ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.llq-workspace .llq-image-ai [hidden], .llq-workspace .llq-image-line [hidden] { display: none !important; }
+.llq-workspace .llq-image-ai [data-img-samples] { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(175px,100%),1fr)); gap: 8px; }
+.llq-workspace .llq-image-ai figure { margin: 0; padding: 10px; background: white; border-radius: 8px; }
+.llq-workspace .llq-image-ai figure img { width: 100%; height: 142px; object-fit: contain; }
+.llq-workspace .llq-image-ai figcaption { text-align: center; font-size: 12px; }
+.llq-workspace .llq-image-ai [data-img-status]:empty { display: none; }
+.llq-workspace .llq-image-line [data-image-answer] { flex: 1 1 100%; color: var(--llq-muted); word-break: break-word; }
+.llq-workspace .llq-image-line [data-image-answer] button { margin: 0 8px; }
+.llq-workspace .llq-image-line [data-image-select] { color: var(--llq-blue-dark); }

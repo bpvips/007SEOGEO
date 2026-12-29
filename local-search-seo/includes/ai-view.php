@@ -16,7 +16,7 @@ function render_setup_hint( \WP_Post $post ): void {
 	if ( ! current_user_can( 'manage_options' ) || ! secure_admin() ) { return; }
 	$config = settings();
 	if ( ! $config['enabled'] || $config['features'] || ! can_analyze( $post ) ) { return; }
-	echo '<p class="llq-ai-setup-hint"><strong>AI 助手</strong> · 尚未选择优化功能。 <a href="' .
+	echo '<p class="llq-ai-setup-hint"><strong>AI 助手</strong> · 尚未选择单页优化功能。 <a href="' .
 		esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-ai' ) ) .
 		'" target="_blank" rel="noopener noreferrer">选择功能 ↗</a> 保存后刷新本页。</p>';
 }
@@ -121,6 +121,20 @@ function render(): void {
 							</div>
 						</div>
 					<?php endforeach; ?>
+					<div class="llq-ai-group llq-ai-group-batch" role="group" aria-label="批量操作">
+						<h4><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'bulk' ), \LocalSearchSEO\ui_icon_elements() ); ?>批量操作</h4>
+						<div class="llq-ai-switches">
+							<label class="llq-ai-toggle"><strong>批量优化</strong><span>仅启用已选的标题或描述建议，每页最多一次请求</span>
+								<input type="checkbox" role="switch" name="operators[]" value="batch" aria-label="AI 批量优化" <?php checked( in_array( 'batch', $state['operators'], true ) ); ?>></label>
+							<label class="llq-ai-toggle"><strong>图片说明</strong><span>发送本站小图，每张计一次。需支持图片的模型</span>
+								<input type="checkbox" role="switch" name="operators[]" value="alt" aria-label="AI 图片说明" <?php checked( in_array( 'alt', $state['operators'], true ) ); ?>></label>
+							<p data-ai-dependency hidden role="status">请同时开启标题建议或描述建议。</p>
+							<p data-ai-batch-links hidden>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-bulk' ) ); ?>" data-ai-batch-link>批量修改搜索信息 ↗</a>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-bulk&mode=images' ) ); ?>" data-ai-image-link>批量核对图片说明 ↗</a>
+							</p>
+						</div>
+					</div>
 					<p class="llq-ai-access" id="llq-ai-access-note"><?php echo wp_kses( \LocalSearchSEO\ui_icon( 'setup' ), \LocalSearchSEO\ui_icon_elements() ); ?>仅限有编辑权限的管理员。发送前需确认，跨页比较还需勾选页面。</p>
 				</fieldset>
 				<div class="llq-ai-side">
@@ -195,6 +209,7 @@ function render(): void {
 				<details class="llq-ai-privacy">
 					<summary>数据发送与密钥保管</summary>
 					<p>读取模型使用 GET /models，测试连接和单页分析使用 POST /chat/completions。请求会向所选服务发送密钥，服务商可见服务器 IP。测试使用固定消息，分析会发送确认过的页面资料、模型 ID、任务指令及生成参数。问题解读附带本地检查项。智能内链和主题重叠仅附带勾选候选的序号、名称、目标词、摘要与链接状态。费用以服务商账单为准。</p>
+					<p>批量优化逐页发送核对过的页面名称、搜索标题、描述、目标词及摘录。图片说明只在选择并确认后向当前模型逐张发送本地小图，不发送原图、网址和正文。每次新请求可能计费，与单页分析共用每日上限。</p>
 					<p>每位管理员在每页最多保留 8 条加密建议摘要，最长 30 天。本站按站点和接口加密保存密钥。停用保留配置，更改服务商或地址需重新填密钥。更换 WordPress 安全密钥后可能需要重填。删除本地配置不会注销服务商账号或撤销密钥。</p>
 				</details>
 				<button type="button" data-ai-action="reset" class="llq-ai-text" <?php echo $state['hasKey'] ? '' : 'hidden'; ?> disabled>删除密钥与配置</button>

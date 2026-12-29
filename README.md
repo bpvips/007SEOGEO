@@ -3,7 +3,7 @@
   <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
   <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
   <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
-  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip"><strong>下载 1.19.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip"><strong>下载 1.20.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
 </div>
 
 ![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
@@ -23,13 +23,22 @@
 - **商品属性待核对**　查看本轮同类商品常见的属性名和样本依据。没有可靠资料时可以留空。
 - **空分类入口**　进入「内链与死链」，从仍指向空列表的页面着手。分类返回 200 时不会因为商品暂缺而被当作 404。
 
-[检查与处理教程](docs/guide.zh-CN.md#public-comparison) · [验证范围](docs/development.md#checks-1190)
+[检查与处理教程](docs/guide.zh-CN.md#public-comparison) · [验证范围](docs/development.md#checks-1200)
 
 ## 目录第二页缺少规范网址时怎么处理？
 
 先打开实际的第 2 页，把完整网址填到「系统设置 → 公开输出 → 类型目录、分类与标签分页」。确认总页数，按需勾选标题或描述页码。插件会逐页核对可见链接、标签和模板支持。只有确认后才处理这组分页。可单独恢复默认。
 
-- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1190)
+- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1200)
+
+## 怎样处理一批页面
+
+1. 在「SEO 优化 → 批量修改」选 1–20 页。可以沿用模板，也可以先启用[批量 AI](docs/ai.zh-CN.md#batch-ai)，预览每页材料与预计请求数。逐项编辑、勾选和确认。默认跳过已手填的字段。
+2. 在批次里点「开始验收」，按匿名访客收到的 HTML 和响应头核对。出现差异时先检查缓存和输出分工。撤回后可以再次核对。
+3. 把高价值页面加入[重点页监测](docs/guide.zh-CN.md#seo-operations)，最多 12 页，由 WP-Cron 每小时轮查其中一页。它只请求本站，不调用模型。低访问量站点执行时间可能推迟。
+4. 在「图片说明」核对正文里的本地图片资源。需要[看图起草 Alt](docs/ai.zh-CN.md#image-ai)时，单独打开图片开关，检查小图后逐张确认发送。装饰图片无须机械补全。
+
+[查看批量操作截图](docs/images/1.20.0/batch120.png) · [操作教程](docs/guide.zh-CN.md#seo-operations) · [English walkthrough](docs/guide.md#seo-operations)
 
 ## 可选的 AI 优化
 
@@ -107,7 +116,7 @@
 
 ## 安装与首次检查
 
-1. 备份站点文件和数据库。下载 [007SEOGEO-1.19.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.19.0/007SEOGEO-1.19.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+1. 备份站点文件和数据库。下载 [007SEOGEO-1.20.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
 2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
 3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
 4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
@@ -116,14 +125,14 @@
 
 ## 版本与更新
 
-**1.19.0** 重新整理 AI 助手。按运营任务选择功能，发送前核对摘录和用量，采用后可逐项还原。保存标题或描述后，可在个人记录中对照公开复检结果。
+**1.20.0** 支持 AI 批量起草标题和描述、修改或撤回后的公开验收、重点页监测、图片资源检查和看图起草 Alt。新增 AI 操作与监测均默认关闭。
 
 - GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
-- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
 
 ## 数据与隐私
 
-只有在管理员确认后才会读取模型、测试连接或把单页预览中的字段和摘录发往所选 AI 服务。勾选问题解读时还会附上已展示的本地检查项代号和名称。跨页分析额外发送勾选页的临时序号、名称、目标词、摘要和链接状态。站内加密保留本人每页最近 8 次成功分析摘要，最长 30 天。服务商可见服务器 IP，调用可能计费。密钥加密保存在当前站点，默认全站每日 20 次分析。建议由编辑核对并选择是否采用。详见[数据发送与用量](docs/ai.zh-CN.md)。
+只有在管理员确认后才会读取模型、测试连接或把单页预览中的字段和摘录发往所选 AI 服务。勾选问题解读时还会附上已展示的本地检查项代号和名称。跨页分析额外发送勾选页的临时序号、名称、目标词、摘要和链接状态。站内加密保留本人每页最近 8 次成功分析摘要，最长 30 天。批量分析按页发送已核对的材料。看图建议会发送重新编码的小图，请勿选择敏感图片。服务商可见服务器 IP，调用可能计费。密钥加密保存在当前站点，默认全站每日 20 次分析。建议由编辑核对并选择是否采用。详见[数据发送与用量](docs/ai.zh-CN.md)。
 
 配置、检测记录、草稿和修改历史保存在 WordPress。公开复检访问本站，可能经过主机或 CDN。GitHub 版检查更新和下载安装包时访问 GitHub。启用 404 记录前请核对路径是否含敏感信息。卸载默认保留数据，选择清理也会保留已发布正文。详见[数据去向、保留期限及故障排查](docs/operations.zh-CN.md)。
 
@@ -136,7 +145,7 @@
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.19.0.zip
+python tests/build-release.py 007SEOGEO-1.20.0.zip
 ```
 
 [开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)

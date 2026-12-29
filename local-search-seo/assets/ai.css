@@ -199,3 +199,7 @@
 	#llq-ai-form input[role="switch"] { appearance:auto; }
 	#llq-ai-form input[role="switch"]::before { display:none; }
 }
+
+#llq-ai-form .llq-ai-group-batch h4 svg { background:#e5f4fb; color:#17678f; }
+#llq-ai-form [data-ai-dependency] { color:#925108; padding:4px 10px; }
+#llq-ai-form [data-ai-batch-links] { display:flex; gap:6px 16px; flex-wrap:wrap; padding:5px 10px; }

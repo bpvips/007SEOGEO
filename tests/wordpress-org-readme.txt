@@ -56,11 +56,17 @@ Only an explicit, confirmed action contacts the selected provider. GET /models s
 
 Nine optional AI analysis features are individually off by default. An administrator who can edit the page may request title, description, focus phrase, search intent, content diagnosis, local issue explanations, sentence rewrites, internal links or possible topic overlap. After confirmation, POST /chat/completions sends the key, model ID, instructions, generation parameters, page name, SEO title, description, focus phrase and up to 3,200 characters of reviewed body text to the chosen service. When issue explanations are selected, up to five local check codes and their labels are also sent. For internal links or overlap, the administrator must first select candidate pages. Only their temporary reference numbers, names, focus phrases, short summaries and existing link status are added. No candidate post ID or permalink is submitted. Long text can be reviewed one segment at a time. Rewrites are for comparison or copying only. Remove sensitive information before sending. Fees may apply. Suggestions require manual adoption and saving. The plugin caches encrypted suggestions for 30 minutes per user and page and records daily aggregate usage on this site. Up to eight encrypted analysis summaries and adoption records per user and page are cached for up to 30 days.
 
+Bulk AI tasks are separate opt-ins. The selected provider receives one confirmed page at a time for title and description suggestions using the fields described above. Image suggestions require a model with vision support. After review and confirmation, each request sends a re-encoded small JPEG derived from local public media and a fixed instruction. The image request excludes the original file, source URL and page body. Avoid images containing private information. Each request may be billed and uses the shared daily limit. Optional scheduled page checks use this site's own URLs and do not invoke AI.
+
 == Credits ==
 
 The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php adapts parts of Slim SEO 4.11.7, copyright (C) 2010-2025 Tran Ngoc Tuan Anh, under GPLv3. [Upstream source](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags). This is an independent derivative work. The full license is in LICENSE.txt.
 
 == Changelog ==
+
+= 1.20.0 =
+* Add separately enabled bulk title, description and image suggestions. Review data and confirm each operation before transmission. Preview and approve edits separately.
+* Verify changes and reversals by batch, check local image resources and optionally monitor selected pages on this site.
 
 = 1.19.0 =
 * Group AI tools by editorial task. Clarify connection states, daily usage, reviewed input, suggestions and saving. AI remains opt-in.

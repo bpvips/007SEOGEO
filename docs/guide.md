@@ -2,12 +2,13 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.19.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.20.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
 | 优化总览 · Overview | [Install and run your first check](#first-run), test homepage access and select a priority task |
 | SEO 优化 · SEO | [Read an audit](#reading-the-audit), [inspect public HTML](#reviewing-the-public-response), [edit content](#edit-a-page-and-verify-the-outcome), [make bulk edits](#bulk-editing-migration-and-recovery) or [fix old URLs](#old-urls-and-team-access) |
+| SEO 优化 · After editing | [Draft in batches, verify public tags and monitor priority pages](#seo-operations) |
 | AI 页面分析 · AI page analysis | [Compare selected pages](#ai-pages), check claims and [verify saved choices](#ai-history) |
 | GEO 优化 · GEO | [Review facts, citations and questions](#geo-and-published-qa) for one page |
 | 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification), [check paginated listings](#paginated-archives) or [enable selected AI features](#ai-review) |
@@ -125,9 +126,9 @@ For a first trial, enable just **标题建议** (title suggestions). Opening a p
 1. As an administrator, open **凌凌漆 SEO + GEO → 系统设置 → AI 接入** over HTTPS. Turn on the main switch and find **服务与模型**. Keep the default Linglingqi endpoint `https://newapi.bpvips.com/v1` or choose **自定义接口** and enter the HTTPS base URL of a trusted OpenAI-compatible provider. Custom endpoints need public IPv4, port 443 and Chat Completions support. A bare origin gets `/v1`. Include the complete path if the provider uses another prefix.
 2. Enter your API key without the Bearer prefix. Confirm the destination before choosing **读取模型** to retrieve model IDs, or enter an ID manually. The optional **测试连接** sends a fixed test message with generation parameters and may incur charges. A text response confirms connectivity. The model must also support the structured responses required for analysis. The key status **已加密保存** means a key is stored. **本次测试通过** indicates a successful test in the current form.
 3. Under **优化功能**, choose tasks for search snippets (**搜索展示**), content review (**内容优化**) or page relationships (**页面关联**). **添加常用三项** adds title, description and content diagnosis without clearing other choices. **清空选择** clears the checkboxes. **放弃更改** restores the last saved settings.
-4. Set the daily limit under **今日用量**, then select **保存设置**. Fresh installations start with the main switch and all nine tasks off. An upgrade preserves the existing choices and daily limit. If the main switch is on but the count is **0 / 9**, eligible administrators see **选择功能** on the editing or audit screen. Enable at least one task, save and refresh the original page.
+4. Set the daily limit under **今日用量**, then select **保存设置**. Fresh installations start with the main switch and all nine single-page tasks and both batch switches off. An upgrade preserves the existing choices and daily limit. If the main switch is on but no single-page task is selected, eligible administrators see **选择功能** on the editing or audit screen. Enable at least one task, save and refresh the original page.
 
-[See the 1.19.0 interface and illustrated examples in Chinese](ai.zh-CN.md).
+[See the illustrated examples in Chinese](ai.zh-CN.md).
 
 | Task | What you can do |
 | --- | --- |
@@ -209,13 +210,43 @@ Expand **我的优化记录** at the top of **AI 页面分析**. **管理功能*
 
 **Sharing in batches.** Under **公开页面复检 → 批量检查分享标签**, enter 1–30 IDs (home is 0), or use **填入最近复检的 … 页** if available. Choose **检查并预览**. Keep the tab visible. Select completely missing groups after preview and choose **确认开启所选并复检**. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs. Use **撤回本批** to reverse an eligible batch.
 
+<a id="seo-operations"></a>
+
+## Batch drafts, public verification and monitoring
+
+To check a recent change, start with **批次公开验收**. To watch for later changes, use **重点页监测**. Both work without AI, including after manual bulk edits.
+
+### Optional AI drafts
+
+An administrator with edit access to the selected pages must enable AI, configure the service, key and model, then choose the relevant switches under **系统设置 → AI 接入 → 批量操作**. Both switches default to off.
+
+- **批量优化** requires at least one of **标题建议** and **描述建议**. In **SEO 优化 → 批量修改 → 搜索信息**, select 1–20 published, public, editable items. Expand **AI 批量优化**. The default fills fields without a manual value. Choose **预览发送内容** to review each page name, saved SEO title and description, focus phrase and up to 3,200 characters of text. Edit the excerpt or deselect the page before **确认发送并分析**. Review, edit and select individual fields, then choose **预览选中修改**. Use [single-page analysis](#ai-review) for other passages, content diagnosis or link suggestions.
+- **图片说明** uses the same configured model. It must accept image input. Under **SEO 优化 → 批量修改 → 图片说明**, select up to 20 eligible images missing an Alt attribute. Existing empty attributes are left alone. Inspect the local thumbnails for sensitive details. Confirm within ten minutes to send the compressed JPEG previews and a fixed instruction to the selected provider. Original files, filenames, URLs and article text stay local. Check the proposed Chinese descriptions, choose **填入说明**, edit the wording and select **预览图片修改**. This edits the saved page body only. Manual entry works without AI.
+
+All AI tasks share a daily site limit of 20 attempts by default, adjustable from 1 to 500. A new request counts once per page or image, including possible timeouts. Requests run in sequence. Pausing stops future requests only. Keep the tab open to preserve unsaved candidates. Both paths require a separate diff review and **确认应用这批修改** within 30 minutes. Use **批次历史** to review or undo eligible fields. Later manual changes are protected.
+
+### Verify a batch after applying or undoing it
+
+1. Open **SEO 优化 → 批量修改 → 搜索信息 → 批次历史 → 查看批次**. Expand **批次公开验收** or **撤回后公开验收**, then select **开始验收**.
+2. Compare expected values with actual anonymous responses, counts and timestamps. Only supported search tags written or reverted by this batch qualify. Check body text, images and links separately. This check preserves ownership and the ordinary inspection report.
+3. For **未生效**, check caches and ownership. Investigate competing outputs for **输出冲突**. Check the provider for **外部负责**. Redirects, request errors and uncertain freshness require another check. Older batches without write markers or later changes in access, content or configuration may invalidate the comparison. Inspect the current page directly in that case.
+4. Pause, reload progress, continue or retry unresolved pages. Temporary results are private to the administrator for up to one hour.
+
+### Watch priority pages
+
+Under **SEO 优化 → 网站检查 → 重点页监测**, enter 1–12 unique public, editable content IDs. Use 0 for the homepage. Exclude private, draft, password-protected and template items. Confirm the selection with **保存并启用监测**. Monitoring defaults to off. The first check is due after about a minute. WP-Cron then checks **one page per hour** in rotation. Six pages take about six hours per cycle. Sparse traffic or a disabled scheduler may delay checks.
+
+Use **立即核对本页** for a manual sample. Review alerts in **优化总览**. Compare title, description, canonical, Robots and X-Robots-Tag, including noindex, with the first fresh sample free of issues. Missing or duplicate tags, redirects, access failures and uncertain freshness deserve a **完整复检**. Unverified samples cannot replace the baseline. After an intended change, confirm **设为新基准** on an eligible sample less than an hour old.
+
+**暂停监测** retains data and allows manual checks. Save and enable again to resume. Removing an ID clears its records. Confirm **关闭并清空** to remove the schedule and monitoring data. The site keeps the baseline and latest sample per page plus the latest 24 state changes. Deactivating the plugin unschedules checks. Reactivation checks the earlier authorization. Uninstalling stops monitoring and keeps data by default. Checks request only this site's public pages and produce dashboard alerts. They send no emails, call no AI and never change output ownership.
+
 ## Bulk editing, migration and recovery
 
 Start with one field on one staging page. Preview, cancel and check that nothing changed. Repeat, confirm and recheck the public URL. Undo the batch and compare the same URL again before doing a larger edit.
 
 **筛选匹配** counts current query matches across pages. Each page lists only items you can edit. The search excludes layout types before pagination and can include noindex pages. A latest-posts homepage is handled separately in settings. If a type becomes a layout after preview, its pending search edits are skipped. Past batches still use their original undo checks.
 
-Open **SEO 优化 → 批量修改 → 搜索信息** or select eligible rows in the site audit and use **加入批量修改**. A default value can appear even if nobody entered a manual override. Choose **保持现值** for unrelated fields and **仅补未手填项** to fill blanks. **统一填写或替换** may replace existing values. Clearing a manual value restores the default. Select **预览所选修改**, compare the results and ownership, and use **确认应用这批修改** within 30 minutes. Recheck changed pages in groups of up to three.
+Open **SEO 优化 → 批量修改 → 搜索信息** or select eligible rows in the site audit and use **加入批量修改**. A default value can appear even if nobody entered a manual override. Choose **保持现值** for unrelated fields and **仅补未手填项** to fill blanks. **统一填写或替换** may replace existing values. Clearing a manual value restores the default. Select **预览所选修改**, compare the results and ownership, and use **确认应用这批修改** within 30 minutes. Use [batch verification](#seo-operations) for saved tags, or inspect up to three pages at a time in the full public report.
 
 | Task | Workflow |
 | --- | --- |

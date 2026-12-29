@@ -10,6 +10,8 @@
 	const preferences = find('preferences');
 	const limit = field('daily_limit');
 	const switches = Array.from(preferences.querySelectorAll('input[name="features[]"]'));
+	const operators = Array.from(preferences.querySelectorAll('input[name="operators[]"]'));
+	const operatorKeys = () => operators.filter(item => item.checked).map(item => item.value);
 	const selected = () => switches.filter(item => item.checked).map(item => item.value);
 	const result = find('result');
 	let saved = JSON.parse(form.dataset.saved), busy = false;
@@ -44,20 +46,28 @@
 		const matches = provider() === saved.service && target === saved.base;
 		const hasKey = !!key.value.trim() || (matches && saved.hasKey);
 		const choices = selected();
-		const preferencesChanged = choices.join(',') !== saved.features.join(',') || limit.value !== String(saved.daily_limit);
+		const extras = operatorKeys();
+		const missing = extras.includes('batch') && !choices.includes('title') && !choices.includes('description');
+		const preferencesChanged = extras.join(',') !== (saved.operators || []).join(',') || selected().join(',') !== saved.features.join(',') || limit.value !== String(saved.daily_limit);
 		const dirty = active !== saved.enabled || (active && (preferencesChanged || !matches || model.value.trim() !== saved.model || key.value !== ''));
 		const ready = active && hasKey && validTarget(target) && !!model.value.trim();
-		const count = choices.length;
+		const count = choices.length + extras.length;
+		find('dependency').hidden = !active || !missing;
+		find('batch-links').hidden = !ready || dirty || !extras.length || busy;
+		find('batch-link').hidden = !extras.includes('batch');
+		find('image-link').hidden = !extras.includes('alt');
 		let guide;
 		if (!active) guide = saved.enabled ? '保存后停用，保留上次保存的密钥与功能选择。' : '打开总开关，配置模型并选择要用的功能。';
 		else if (!ready) guide = '填写服务与模型，选择要在编辑器中使用的功能。';
 		else if (!count) guide = '尚未选择功能。选好并保存后，编辑器才会显示「AI 页面分析」。';
+		else if (missing) guide = '批量优化需要标题或描述建议。';
+		else if (!choices.length) guide = '图片说明请从「批量修改 → 图片说明」进入。';
 		else guide = dirty ? '保存后刷新已打开的编辑器，新的选择才会生效。' : '打开文章、页面或商品，在「AI 页面分析」里核对并发送。';
 		form.dataset.mode = !active ? 'off' : !ready ? 'setup' : !count ? 'empty' : 'ready';
 		form.dataset.dirty = dirty ? 'true' : 'false';
 		find('guide').textContent = guide;
-		find('selected').textContent = count + ' / ' + switches.length;
-		find('selected').setAttribute('aria-label', '已选 ' + count + ' 项，共 ' + switches.length + ' 项');
+		find('selected').textContent = count + ' / ' + (switches.length + operators.length);
+		find('selected').setAttribute('aria-label', '已选 ' + count + ' 项，共 ' + (switches.length + operators.length) + ' 项');
 		find('state').textContent = dirty ? '未保存' : saved.enabled ? '已启用' : '未启用';
 		find('state').dataset.state = dirty ? 'pending' : saved.enabled ? 'on' : 'off';
 		find('target').textContent = !target ? '待填写' : validTarget(target) ? target : '地址待核对';
@@ -73,7 +83,7 @@
 		test.dataset.kind = testState;
 		enabled.disabled = busy;
 		action('test').disabled = busy || !active;
-		action('save').disabled = busy || !dirty;
+		action('save').disabled = busy || !dirty || (active && missing);
 		action('save').textContent = !active && saved.enabled ? '保存并停用' : '保存设置';
 		action('reset').disabled = busy;
 		action('reset').hidden = !saved.hasKey;
@@ -82,7 +92,7 @@
 		find('common').disabled = common.every(k => choices.includes(k));
 		find('clear').disabled = count === 0;
 		if (find('start')) {
-			find('start').hidden = dirty || !ready || !count || busy;
+			find('start').hidden = dirty || !ready || !choices.length || busy;
 			if (find('start').hidden) find('start').open = false;
 		}
 		find('save-hint').textContent = active && !count ? '未选功能时，仅保留接入配置。' :
@@ -110,6 +120,7 @@
 		base.value = saved.service === 'custom' ? saved.base : '';
 		model.value = saved.model;
 		for (const item of switches) item.checked = saved.features.includes(item.value);
+		for (const item of operators) item.checked = (saved.operators || []).includes(item.value);
 		limit.value = String(saved.daily_limit);
 		key.value = '';
 		clearModels();
@@ -172,6 +183,7 @@
 			if (op !== 'models') body.set('model', model.value.trim());
 			if (op === 'save') {
 				body.set('features', selected().join(','));
+				body.set('operators', operatorKeys().join(','));
 				body.set('daily_limit', String(limit.valueAsNumber));
 			}
 		}
@@ -203,7 +215,7 @@
 				find('list').hidden = false;
 			}
 			if (op === 'test') testState = 'passed';
-			const note = op === 'save' && !saved.features.length ? '已保存接入配置。尚未选择功能，编辑器暂不显示分析面板。' : reply.data.message;
+			const note = op === 'save' && !saved.features.length && !saved.operators?.length ? '已保存接入配置。尚未选择功能，编辑器暂不显示分析面板。' : reply.data.message;
 			feedback(note, 'success', remote);
 		} catch (error) {
 			if (op === 'test') testState = 'failed';
@@ -239,7 +251,7 @@
 	});
 	find('clear').addEventListener('click', () => {
 		if (busy || !enabled.checked) return;
-		for (const item of switches) item.checked = false;
+		for (const item of [...switches, ...operators]) item.checked = false;
 		feedback();
 		sync();
 	});

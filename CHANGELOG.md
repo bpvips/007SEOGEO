@@ -4,6 +4,20 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.20.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0) · 2026-12-29
+
+- **批量优化**　一次选择 1–20 页，核对发送材料与用量后逐页分析。支持编辑并选择标题和描述，拦截批内重复文案，写入前再次检查来源和输出负责方。
+- **公开验收**　批量修改和撤回后，可逐页核对公开标签，暂停、继续或只重试未通过的页面。缺少可靠证据时显示未验证。
+- **重点页监测**　选择最多 12 页，WP-Cron 每小时轮查其中一页。可核对标签和访问变化、更新基准或暂停。
+- **图片说明**　检查正文中的本地图片资源，区分装饰与具名控件。可选择支持图像输入的模型逐张起草 Alt，预览后才写入。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip.sha256) · [图文教程](docs/ai.zh-CN.md#batch-ai) · [升级与回退](docs/updates.md)
+
+**English** · Draft page metadata in batches, check public output after applying or reverting changes, monitor a rotating list of pages, and review image resources with optional visual Alt suggestions. The new AI features and monitoring require separate opt-in.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.19.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0) · 2026-12-29
 
 - **功能选择**　AI 助手按搜索展示、内容优化、页面关联分组。常用组合一次选中标题、描述和内容诊断，保留已选项目。总开关已开但未选功能时，给出设置入口。

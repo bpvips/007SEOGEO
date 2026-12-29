@@ -58,7 +58,7 @@ function api_request( string $base, string $key, string $model, array $messages,
 	$proxy_blocked = false;
 	$args  = array(
 		'method'              => $list ? 'GET' : 'POST',
-		'user-agent'          => $tokens === SEO_TOKENS ? '007SEOGEO-SEO' : '007SEOGEO-Connection-Test',
+		'user-agent'          => $tokens === SEO_TOKENS ? '007SEOGEO-SEO' : ( $tokens === TEST_TOKENS ? '007SEOGEO-Connection-Test' : '007SEOGEO-Alt' ),
 		'headers'             => array( 'Accept' => 'application/json', 'Accept-Encoding' => 'identity', 'X-LLQ-Request' => $marker ),
 		'cookies'             => array(),
 		'redirection'         => 0,

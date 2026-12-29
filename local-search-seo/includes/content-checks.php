@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/image-alt.php';
+
 /** 位值写入本地报告，发布后保持稳定。 */
 function content_rules(): array {
 	return array(
@@ -208,11 +210,13 @@ function content_findings( $post, string $title, string $description, ?string $f
 	$h1 = 0;
 	$previous = 0;
 	$skip = array();
+	$image_skip = array();
 	while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+		$image_excluded = image_alt_excluded( $tags, $image_skip );
 		$excluded = heading_token_excluded( $tags, $skip );
 		if ( $tags->is_tag_closer() ) { continue; }
 		$tag = $tags->get_tag();
-		if ( 'IMG' === $tag && null === $tags->get_attribute( 'alt' ) ) {
+		if ( 'IMG' === $tag && ! $image_excluded && null === $tags->get_attribute( 'alt' ) ) {
 			$bits |= $rules['image_alt'][0];
 		} elseif ( ! $excluded && preg_match( '/^H([1-6])$/D', $tag, $m ) ) {
 			$level = (int) $m[1];

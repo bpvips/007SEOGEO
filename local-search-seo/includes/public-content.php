@@ -46,8 +46,8 @@ function public_content_report( \DOMXPath $xpath, array $fields, string $url, ar
 	}
 	if ( $root ) { $checks = array_merge( $checks, quality_evidence( $xpath, $root, $fields, $url, $context ) ); }
 	$images = $images ?? public_image_report( $xpath, $url );
-	$checks[] = public_check( $images['missing'] || $images['filename'] || ! empty( $images['unnamed_controls'] ) || ! empty( $images['discovery']['fallback'] ) ? '待核对' : '提示', '公开图片',
-		public_image_summary( $images ) . '装饰图可保留空 Alt。' . implode( '；', $images['examples'] ) );
+	$checks[] = public_check( $images['missing'] || $images['filename'] || ! empty( $images['unnamed_controls'] ) || ! empty( $images['discovery']['fallback'] ) || ! empty( $images['resources']['review'] ) ? '待核对' : '提示', '公开图片',
+		public_image_summary( $images ) . '装饰图可保留空 Alt。' . implode( '；', array_merge( $images['examples'], $images['resources']['notes'] ?? array() ) ) );
 	foreach ( array_merge( $fields['robots'], $fields['X-Robots-Tag'] ) as $row ) {
 		if ( preg_match( '/(?:^|[,\s:])(?:nosnippet|max-snippet\s*:\s*0)(?=[,\s]|$)/i', $row['value'] ) ) {
 			$checks[] = public_check( '待核对', '摘要使用受限', mb_substr( $row['value'], 0, 160 ) . '。请核对限制的爬虫范围及发布意图。' );
