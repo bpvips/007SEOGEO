@@ -768,11 +768,18 @@ function render_audit_row( array $row, string $key, array $args ): void {
 		<td data-label="问题与建议" class="llq-audit-issue-cell">
 			<?php if ( ! empty( $row['note'] ) ) : ?><div><?php echo esc_html( $row['note'] ); ?></div><?php endif; ?>
 			<?php if ( $rules ) : ?>
-				<?php echo esc_html( implode( ' · ', array_slice( $rules, 0, 2 ) ) ); ?>
+				<span><?php echo esc_html( implode( ' · ', array_slice( $rules, 0, 2 ) ) ); ?></span>
 				<?php if ( count( $rules ) > 2 ) : ?><a class="llq-audit-extra" href="<?php echo esc_url( $detail ); ?>"><?php echo esc_html( sprintf( '+%d 项', count( $rules ) - 2 ) ); ?></a><?php endif; ?>
 			<?php elseif ( empty( $row['note'] ) ) : ?><span class="llq-audit-meta" aria-hidden="true">—</span><span class="screen-reader-text">未发现站内问题</span><?php endif; ?>
 		</td>
-		<td data-label="最近核对"><time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( wp_date( 'm-d H:i', $row['checked'] ) ); ?></time></td>
+		<td data-label="最近核对">
+			<?php if ( ! empty( $row['public_issue_time'] ) ) : ?>
+				<span class="llq-audit-meta"><?php echo ! empty( $row['public_issue_stale'] ) ? '历史发现' : '公开采样'; ?></span>
+				<time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['public_issue_time'] ) ); ?>"><?php echo esc_html( wp_date( 'm-d H:i', $row['public_issue_time'] ) ); ?></time>
+				<span class="llq-audit-meta">站内核对</span>
+			<?php endif; ?>
+			<time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( wp_date( 'm-d H:i', $row['checked'] ) ); ?></time>
+		</td>
 		<td data-label="操作">
 			<div class="llq-audit-row-tools">
 				<a class="button button-small" href="<?php echo esc_url( $detail ); ?>">查看详情</a>
@@ -814,9 +821,10 @@ function render_audit_detail( ?array $row, array $args, string $key, array $summ
 					<span class="llq-audit-type"><?php echo esc_html( audit_row_type( $row )[1] ); ?></span>
 					<?php if ( isset( $row['basic'] ) ) : ?>
 						<span><?php echo esc_html( '基础 ' . $row['basic'] . ' · 公开 ' . $row['public_label'] . ' · 内容 ' . $row['quality'] ); ?></span>
-						<?php if ( $row['public_time'] ) : ?><span><?php echo esc_html( '公开采样 ' . wp_date( 'Y-m-d H:i:s T', $row['public_time'] ) ); ?></span><?php endif; ?>
+						<?php if ( ! empty( $row['public_issue_stale'] ) ) : ?><span><?php echo esc_html( '历史发现 ' . wp_date( 'Y-m-d H:i:s T', $row['public_issue_time'] ) ); ?></span><?php endif; ?>
+						<?php if ( $row['public_time'] && ( empty( $row['public_issue_stale'] ) || $row['public_time'] !== $row['public_issue_time'] ) ) : ?><span><?php echo esc_html( '公开采样 ' . wp_date( 'Y-m-d H:i:s T', $row['public_time'] ) ); ?></span><?php endif; ?>
 					<?php endif; ?>
-					<time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( '最近核对 ' . wp_date( 'Y-m-d H:i:s T', $row['checked'] ) ); ?></time>
+					<time datetime="<?php echo esc_attr( wp_date( DATE_W3C, $row['checked'] ) ); ?>"><?php echo esc_html( ( isset( $row['basic'] ) ? '站内核对 ' : '公开采样 ' ) . wp_date( 'Y-m-d H:i:s T', $row['checked'] ) ); ?></time>
 				</div>
 				<?php if ( $url ) : ?><p><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a></p><?php endif; ?>
 				<?php if ( ! empty( $row['note'] ) ) : ?><p><?php echo esc_html( $row['note'] ); ?></p><?php endif; ?>

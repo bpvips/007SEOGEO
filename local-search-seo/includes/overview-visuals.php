@@ -15,6 +15,8 @@ function overview_metrics( array $state, $issues, array $items, bool $ready, int
 		elseif ( in_array( $geo, array( '通过', '已提取正文' ), true ) ) { ++$known; }
 	}
 	$audit = audit_screen_url();
+	$last = (int) get_transient( 'llq_inspection_last_' . get_current_user_id() );
+	$empty = $last && time() - $last >= HOUR_IN_SECONDS ? '报告已过期' : '暂无样本';
 	$metrics = array(
 		array( 'file', '站内已检查', $processed, ! empty( $state['run'] ) ? '共 ' . number_format_i18n( $state['total'] ) . ' 页' : '页', $audit ),
 		array( 'alert', '站内待办', $tasks, '页', $tasks && get_option( 'blog_public' ) ? '#llq-overview-tasks' : $audit ),
@@ -32,7 +34,7 @@ function overview_metrics( array $state, $issues, array $items, bool $ready, int
 						<strong><?php echo esc_html( number_format_i18n( $count ) ); ?></strong>
 						<small><?php echo esc_html( $unit ); ?></small>
 					<?php else : ?>
-						<b><?php echo esc_html( 'geo' === $key ? ( $items ? '未确认' : '待复检' ) : ( 'globe' === $key ? '暂无样本' : ( $segments ? '分段查看' : ( $state['run'] ? '检查中' : '待检查' ) ) ) ); ?></b>
+						<b><?php echo esc_html( 'geo' === $key ? ( $items ? '未确认' : '待复检' ) : ( 'globe' === $key ? $empty : ( $segments ? '分段查看' : ( $state['run'] ? '检查中' : '待检查' ) ) ) ); ?></b>
 					<?php endif; ?>
 				</span>
 				<?php echo wp_kses( ui_icon( 'arrow-up' ), ui_icon_elements() ); ?>
@@ -42,9 +44,24 @@ function overview_metrics( array $state, $issues, array $items, bool $ready, int
 	<?php
 }
 
-function render_overview_banner( array $state, $issues, array $items, bool $ready, int $segments, bool $first ): void {
+function render_overview_coverage( array $coverage ): void {
+	$c = $coverage['counts'] ?? array();
+	$labels = array( 'action' => '优先处理', 'retry' => '需重试', 'review' => '建议优化', 'uncertain' => '时效未验证' );
+	?>
+	<nav class="llq-public-summary" aria-label="公开网址检查">
+		<a href="<?php echo esc_url( coverage_url() ); ?>"><strong>公开网址检查</strong> · <?php echo esc_html( $coverage['label'] ); ?></a>
+		<?php foreach ( $labels as $scope => $label ) : ?>
+			<?php if ( ! isset( $c[$scope] ) || ( ! $c[$scope] && ! in_array( $scope, array( 'review', 'uncertain' ), true ) ) ) { continue; } ?>
+			<a href="<?php echo esc_url( coverage_url( array( 'scope' => $scope ) ) ); ?>"><?php echo esc_html( $label ); ?> <strong><?php echo (int) $c[$scope]; ?></strong></a>
+		<?php endforeach; ?>
+		<?php if ( ! $c ) : ?><a href="<?php echo esc_url( coverage_url() ); ?>">查看检查范围 →</a><?php endif; ?>
+	</nav>
+	<?php
+}
+
+function render_overview_banner( array $state, $issues, array $items, bool $ready, int $segments, bool $first, array $coverage ): void {
 	$public = get_option( 'blog_public' );
-	$status = '检查已完成';
+	$status = '站内检查已完成';
 	$note = ! empty( $state['completed'] ) ? '上次检查 ' . wp_date( 'Y-m-d H:i', $state['completed'] ) : '';
 	$mode = 'complete';
 	if ( $first ) {
@@ -99,6 +116,7 @@ function render_overview_banner( array $state, $issues, array $items, bool $read
 			</div>
 		</div>
 		<?php if ( ! $first ) { overview_metrics( $state, $issues, $items, $ready, $segments ); } ?>
+		<?php if ( ! $first || ! empty( $coverage['counts'] ) ) { render_overview_coverage( $coverage ); } ?>
 	</section>
 	<?php
 }

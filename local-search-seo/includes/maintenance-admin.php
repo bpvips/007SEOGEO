@@ -303,19 +303,39 @@ function render_bulk_page(): void {
 	}
 	if ( ! $results['items'] ) {
 		workspace_empty( $results['matched'] ? '本页没有可编辑的内容' : '没有匹配的公开页面', $results['pages'] > 1 ? '请翻页或调整筛选条件。' : '调整筛选条件，或从网站检查带入要修改的页面。' );
-	} else { echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th class="check-column"><input type="checkbox" data-llq-bulk-all hidden aria-label="全选本页内容"></th><th>页面与网址</th><th>搜索标题</th><th>页面描述</th>' . ( $legacy ? '<th>关键词</th>' : '' ) . '</tr></thead><tbody>'; }
+	} else {
+		$routes = $shared = $groups = array();
+		foreach ( $fields as $field => $label ) {
+			foreach ( $results['items'] as $item ) {
+				$routes[ $field ][ $item->ID ] = editor_output_route( (int) $item->ID, $field );
+			}
+			$owners = array_unique( $routes[ $field ] );
+			if ( 1 === count( $owners ) && '' !== reset( $owners ) ) {
+				$shared[ $field ] = true;
+				$groups[ reset( $owners ) ][] = $label;
+			}
+		}
+		echo '<p class="description">表格显示本站插件的手填值或默认预览。';
+		foreach ( $groups as $owner => $labels ) {
+			echo '<br><strong>' . esc_html( implode( '、', $labels ) ) . '</strong> · ' . esc_html( $owner ) . '。本页所列内容只保存本地值，请到负责组件修改公开输出。';
+		}
+		if ( $groups ) { routing_settings_link(); }
+		echo '</p>';
+		echo '<div class="llq-table-wrap"><table class="widefat striped"><thead><tr><th class="check-column"><input type="checkbox" data-llq-bulk-all hidden aria-label="全选本页内容"></th><th>页面与网址</th><th>搜索标题</th><th>页面描述</th>' . ( $legacy ? '<th>关键词</th>' : '' ) . '</tr></thead><tbody>';
+	}
 	foreach ( $results['items'] as $post ) {
 		$url = (string) get_permalink( $post );
 		echo '<tr><td class="check-column"><input type="checkbox" name="ids[]" value="' . (int) $post->ID . '" ' . checked( '' !== $selection, true, false ) . ' aria-label="' . esc_attr( '选择 ' . $post->post_title ) . '"></td><td><strong>' . esc_html( $post->post_title ) . '</strong> <span class="description">#' . (int) $post->ID . '</span><br><a class="llq-bulk-url" href="' . esc_url( $url ) . '" title="' . esc_attr( $url ) . '" dir="ltr">' . esc_html( ui_page_path( $url ) ) . '</a></td>';
 		foreach ( $fields as $field => $label ) {
 			$manual = text_override( $post->ID, $field );
 			$value = bulk_effective( $post->ID, $field, meta_value( $post->ID, $field ) );
+			$route = $routes[ $field ][ $post->ID ];
 			echo '<td>';
-			if ( '' === trim( $manual ) ) {
-				echo '<span class="description">' . ( '' === $value ? '未填写' : '默认 · ' ) . '</span>';
-			} else {
-				echo '<span class="screen-reader-text">已填写 </span>';
+			if ( ! isset( $shared[ $field ] ) && '' !== $route ) {
+				echo '<small class="llq-local-only">仅存本站 · ' . esc_html( $route ) . '</small><br>';
 			}
+			$origin = '' !== trim( $manual ) ? '手填' : ( '' === $value ? '未手填，暂无预览' : '默认' );
+			echo '<span class="description">' . esc_html( $origin . ( '' !== $value ? ' · ' : '' ) ) . '</span>';
 			echo esc_html( $value ) . '</td>';
 		}
 		echo '</tr>';

@@ -234,6 +234,7 @@ function render_inspection_sample( array $item, $index, array $settings, array $
 				<?php if ( $url ) : ?><a class="llq-inspection-address" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a><?php endif; ?>
 				<p class="llq-inspection-meta"><?php echo esc_html( $type . ( null !== $object ? ' · #' . $object : '' ) ); ?>
 					<span>采样 <?php echo esc_html( wp_date( 'Y-m-d H:i:s T', $item['time'] ) ); ?></span>
+					<?php if ( isset( $item['requested_url'] ) ) : ?><span><?php echo esc_html( ( '' === ( $item['requested_ids'] ?? '' ) ? '网址' : '编号' ) . ' · 匿名' . ( ! empty( $item['check_mobile'] ) ? '桌面与手机对照' : '复检' ) ); ?></span><?php endif; ?>
 					<?php if ( isset( $item['http_status'] ) ) : ?><span>HTTP <?php echo esc_html( $item['http_status'] ); ?></span><?php endif; ?>
 				</p>
 				<?php render_public_repeat( $item ); ?>
@@ -344,9 +345,17 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 					<?php if ( $optional ) : ?><span class="description">仅查公开响应</span>
 					<?php elseif ( '' !== $row['expected'] ) :
 						inspection_value( $graph ? inspection_structured_summary( $row['expected'] ) : $row['expected'], '展开预览值' );
-						if ( $owner && 'local' !== $owner ) { echo '<p class="description">' . esc_html( 'unknown' === $owner ? '负责方未确认' : ( 'external' === $owner ? '由其他组件负责' : '由 ' . $owner . ' 负责' ) ) . '</p>'; }
 					?>
-					<?php else : ?><span class="description">—</span><?php endif; ?>
+					<?php else : ?><span class="description">无预览值</span><?php endif; ?>
+					<?php
+					if ( ! $optional && ( $owner || inspection_report_has_content( $item ) ) ) {
+						$manual = $item['preview_manual'][$field] ?? null;
+						$origin = is_bool( $manual ) ? ( $manual ? '已手填' : '未手填' ) . ' · ' : '';
+						$route = 'local' === $owner ? '本站负责' : '分工未确认';
+						if ( inspection_delegated( $owner ) ) { $route = 'external' === $owner ? '分工为其他组件' : '分工为 ' . $owner; }
+						echo '<p class="description">' . esc_html( $origin . $route ) . '</p>';
+					}
+					?>
 				</td>
 				<td data-label="公开实测">
 					<?php if ( $row['observed'] ) { echo '<small class="llq-tag-count">' . count( $row['observed'] ) . ' 项</small>'; } ?>
@@ -396,7 +405,8 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 			} else {
 				echo '<p>再次复检可对比近期样本。</p>';
 			}
-			echo '<details class="llq-cache-note"><summary>时效未验证的影响</summary><p>' . esc_html( $note ) . '</p><p>暂不用于消项、跨页对比或恢复输出。无需为检测关闭缓存。</p></details>';
+			echo '<p>' . esc_html( $note ?: freshness_note( $item ) ) . '</p>';
+			echo '<details class="llq-cache-note"><summary>时效未验证的影响</summary><p>入口抽查与公开复检的时间、请求方式可能不同。本次样本暂不用于消项、跨页对比或恢复输出。请核对响应头，再复检最终网址。无需关闭缓存。</p></details>';
 			$missing = array();
 			foreach ( array( 'title', 'description', 'canonical', 'schema', 'dateUpdate' ) as $field ) {
 				if ( ! empty( $comparison[$field]['expected'] ) && ! $comparison[$field]['observed'] ) { $missing[] = $comparison[$field]['label']; }
@@ -409,13 +419,21 @@ function render_inspection_summary( array $item, array $comparison, array $setti
 		echo '<p class="description">' . esc_html( $note ?: '本次公开响应未验证。' ) . '</p>';
 	} else {
 		if ( 'matched' === ( $item['render_evidence'] ?? '' ) ) {
-			echo '<p class="description">已确认本次页头由本站渲染。其他访客仍可能命中不同缓存。</p>';
+			echo '<p class="description">本次页头凭据匹配。其他时间或入口抽查仍可能命中缓存。</p>';
+		} elseif ( 'fresh' === ( $item['cache_state'] ?? '' ) ) {
+			echo '<p class="description">本次按响应头判断时效，未取得匹配的页头凭据。</p>';
 		}
 		$totals = array();
-		foreach ( array( '待处理', '待核对', '未验证', '一致' ) as $status ) {
+		foreach ( array( '待处理', '待核对', '未验证', '一致', '与预览相同', '索引意图相同' ) as $status ) {
 			if ( ! empty( $counts[ $status ] ) ) { $totals[] = $counts[ $status ] . ' 项' . $status; }
 		}
 		if ( $totals ) { echo '<p>' . esc_html( implode( ' · ', $totals ) ) . '</p>'; }
+		$routes = array_intersect_key( (array) ( $item['owners'] ?? array() ), $comparison );
+		if ( array_filter( $routes, __NAMESPACE__ . '\\inspection_delegated' ) ) {
+			echo '<p class="description">值相同不代表来源已确认。外部负责的字段请在相应主题、构造器或 SEO 插件中修改。';
+			routing_settings_link();
+			echo '</p>';
+		}
 		$follow_up = array_filter( $comparison, static function ( $row ) {
 			return in_array( $row['state'], array( '待处理', '待核对' ), true );
 		} );

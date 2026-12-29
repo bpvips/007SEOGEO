@@ -136,8 +136,8 @@
 		const details = node('details');
 		const label = row.parts > 1 ? '摘录仅取第一段，共 ' + row.parts + ' 段' : '核对发送内容';
 		details.append(node('summary', label + (row.redacted ? ' · 已作部分遮盖' : '')));
-		for (const [key, text] of Object.entries({name:'页面名称',title:'已填标题',description:'已填描述',focus:'目标词'})) {
-			details.append(node('p', text + ' · ' + (row.sample[key] || '未填')));
+		for (const [key, text] of Object.entries({name:'页面名称',title:'手填标题',description:'手填描述',focus:'目标词'})) {
+			details.append(node('p', text + ' · ' + (row.sample[key] || '未手填')));
 		}
 		const body = node('textarea');
 		body.rows = 4;
@@ -170,7 +170,7 @@
 			const label = node('label');
 			const use = check('采用' + name,false);
 			label.append(use, node('strong', external ? labels[key] + ' · 仅参考' : '采用' + labels[key]));
-			card.append(label,node('p','原手填值 · ' + (e.row.sample[key] || '未填')));
+			card.append(label,node('p','原手填值 · ' + (e.row.sample[key] || '未手填')));
 			const field = node('textarea');
 			field.setAttribute('aria-label','编辑' + name);
 			field.rows = key==='title' ? 2 : 3;
@@ -196,6 +196,8 @@
 		}
 	}
 	get('prepare').addEventListener('click',async()=>{
+		const selected = ids();
+		if (!selected.length || selected.length > 20 || !plan().keys.length) { sync(); return; }
 		if (busy || (entries.length && !window.confirm('重新预览会放弃当前建议和未保存的摘录，是否继续？'))) return;
 		reset();
 		busy = true;
@@ -203,7 +205,7 @@
 		sync();
 		msg('正在读取本站已保存内容…');
 		try {
-			data = await post({stage:'plan',ids:ids(),...plan()});
+			data = await post({stage:'plan',ids:selected,...plan()});
 			keepSelection();
 			get('service').textContent = data.model + ' · ' + data.base;
 			for (const row of data.rows) get('items').append(material(row));
@@ -276,25 +278,27 @@
 	});
 	box.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')) e.preventDefault();});
 	form.addEventListener('submit',e=>{if(busy || (entries.length && !window.confirm('转到模板预览会离开当前 AI 建议，是否继续？')))e.preventDefault();});
+	const changesSelection = target => tasks.includes(target) || target === get('fill') ||
+		target.matches('input[name="ids[]"],[data-llq-bulk-all]');
 	form.addEventListener('change',e=>{
-		if (busy) return;
-		if (tasks.includes(e.target)||e.target===get('fill')||e.target.matches('input[name="ids[]"],[data-llq-bulk-all]')) {
-			if (wouldLoseWork() && !window.confirm('修改选择会清除本次建议和修改过的摘录，已计用量不会退回。是否继续？')) {
-				for (const old of snapshot) {
-					old.control.checked = old.checked;
-					old.control.indeterminate = old.mixed;
-				}
-				e.stopImmediatePropagation();
-				sync();
-				return;
-			}
-			if (entries.length) {
-				reset();
-				msg('页面或任务选择已变化，请重新预览。');
-			} else reset();
-		} else if (box.contains(e.target)) sync();
+		if (busy || !changesSelection(e.target) || !wouldLoseWork()) return;
+		if (window.confirm('修改选择会清除本次建议和修改过的摘录，已计用量不会退回。是否继续？')) return;
+		for (const old of snapshot) {
+			old.control.checked = old.checked;
+			old.control.indeterminate = old.mixed;
+		}
+		e.stopImmediatePropagation();
+		sync();
 	}, true);
-	form.addEventListener('change',()=>{ if (busy) lockSelection(true); });
+	// Validate before the header action, then read the actual rows after it runs.
+	form.addEventListener('change',e=>{
+		if (busy) { lockSelection(true); return; }
+		if (changesSelection(e.target)) {
+			const hadPreview = !!data;
+			reset();
+			if (hadPreview) msg('页面或任务选择已变化，请重新预览。');
+		} else if (box.contains(e.target)) sync();
+	});
 	box.addEventListener('input',()=>{if(data&&!busy) sync();});
 	get('controls').hidden=false;
 	sync();

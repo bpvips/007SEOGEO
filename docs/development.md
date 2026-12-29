@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.20.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.20.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.20.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.20.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.20.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.20.0.zip
+python tests/build-release.py 007SEOGEO-1.20.1.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.20.1.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,16 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1201"></a>
+
+## 1.20.1 测试与范围 · Validation and limits
+
+- 运行 python tests/verify.py。新增[批量选择](../tests/batch-selection1201.js)、[本地展示](../tests/reference1201-probes.php)、[总览](../tests/overview1201-probes.php)、[复检](../tests/comparison1201-probes.php)及[内链](../tests/links1201-probes.php)测试。
+- 可另在已安装 Playwright 和 Edge 的环境中执行 python tests/links1201-ui.py。断网复现抽样、统计与列表更新、报告切换及回退链接。
+- 在 WordPress 6.8.3、7.1.4、7.2 隔离站从 1.20.0 覆盖升级，检查已有设置和 AI 选项。PHP 7.4 和 8.3 分别执行回归。目录构建单独运行 Plugin Check。
+
+The browser fixtures use controlled responses. No production site or paid AI service is required.
 
 <a id="checks-1200"></a>
 

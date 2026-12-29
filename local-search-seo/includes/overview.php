@@ -5,6 +5,17 @@ defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/overview-visuals.php';
 
+// Count exactly the H1 rows accepted by the audit filter, including older unresolved evidence.
+function overview_heading_summary( array $report, array $samples, array $state ): array {
+	$counts = array( 'current' => 0, 'history' => 0 );
+	foreach ( audit_screen_rows( $report, $samples, $state ) as $row ) {
+		if ( audit_row_matches( $row, array( 'audit_issue' => 'public_h1' ) ) ) {
+			++$counts[ empty( $row['public_issue_stale'] ) ? 'current' : 'history' ];
+		}
+	}
+	return $counts;
+}
+
 function render_overview(): void {
 	if ( ! current_user_can( 'manage_options' ) ) { return; }
 	if ( in_array( query_value( 'setup' ), array( 'start', 'review', 'unchanged' ), true ) ) {
@@ -14,26 +25,38 @@ function render_overview(): void {
 	$state = audit_state();
 	$ready = $state['snapshot'] && ! $state['run'] && ! $state['stale'] && ! $state['pending'];
 	$segments = $ready ? audit_segment_count( $state ) : 0;
-	$issues = $ready && ! $segments ? audit_results() : null;
+	$items = output_recent_report();
+	$coverage = overview_coverage();
+	$pending_h1 = array_filter( audit_pending_public(), static function ( $entry ) {
+		return in_array( 'public_h1', (array) ( $entry[2] ?? array() ), true );
+	} );
+	$heading_samples = array_filter( public_audit_samples( $items ), static function ( $item ) use ( $pending_h1 ) {
+		// Include invalidated samples too. The audit uses their change marker to age earlier findings.
+		return isset( $pending_h1[$item['id'] ?? -1] ) || in_array( 'public_h1', public_audit_flags( $item ), true );
+	} );
+	$headings = array();
+	// A page with a public H1 issue can have a clean local report. Keep the usual segment memory guard.
+	$issues = $ready && ! $segments ? audit_results( (bool) $pending_h1 ) : null;
 	if ( is_array( $issues ) ) {
-		$outline_rows = $issues;
+		if ( $pending_h1 || $heading_samples ) {
+			$selected = array_intersect_key( $issues, $pending_h1 + array_flip( array_column( $heading_samples, 'id' ) ) );
+			$headings = overview_heading_summary( $selected, $heading_samples, $state );
+			unset( $selected );
+		}
+		$outline_rows = array_filter( $issues, static function ( $row ) { return ! empty( $row['issues'] ); } );
 		$issues = array_filter( $issues, static function ( $row ) { return (bool) audit_task_codes( $row['issues'] ); } );
 		uasort( $issues, static function ( $a, $b ) {
 			return audit_task_rank( $a['issues'] ) <=> audit_task_rank( $b['issues'] );
 		} );
 	}
 	$first = ! $state['snapshot'] && ! $state['run'];
-	$items = output_recent_report();
-	$heading_samples = array_filter( public_audit_samples( $items ), static function ( $item ) {
-		return in_array( 'public_h1', public_audit_flags( $item ), true );
-	} );
 	$public_alerts = array_filter( $items, static function ( $item ) {
 		return in_array( inspection_summary_state( $item, inspection_comparison( $item ) ), array( '优先处理', '待处理' ), true );
 	} );
 	?>
 	<div class="wrap llq-workspace llq-home">
 		<?php render_brand_bar( 'overview' ); ?>
-		<?php render_overview_banner( $state, $issues, $items, $ready, $segments, $first ); ?>
+		<?php render_overview_banner( $state, $issues, $items, $ready, $segments, $first, $coverage ); ?>
 		<div class="llq-overview-grid">
 			<div>
 				<?php render_output_guidance( (array) get_option( 'llq_output_settings' ), true ); ?>
@@ -43,8 +66,14 @@ function render_overview(): void {
 						<a href="<?php echo esc_url( maintenance_url( 'paths' ) . '#llq-moved' ); ?>">核对旧网址<?php echo wp_kses( ui_icon( 'chevron' ), ui_icon_elements() ); ?></a>
 					</div>
 				<?php endif; ?>
-				<?php if ( $heading_samples ) : ?>
-					<div class="llq-review-changes"><strong><?php echo esc_html( sprintf( '%d 页的公开主标题待核对', count( $heading_samples ) ) ); ?></strong>
+				<?php if ( array_sum( $headings ) || ( ! $headings && ( $pending_h1 || $heading_samples ) ) ) : ?>
+					<div class="llq-review-changes llq-outline-review">
+						<?php if ( $headings ) : ?>
+							<strong><?php echo esc_html( sprintf( '%d 条主标题线索', array_sum( $headings ) ) ); ?></strong>
+							<span><?php echo esc_html( sprintf( '本次待核对 %d · 历史待复检 %d', $headings['current'], $headings['history'] ) ); ?></span>
+						<?php else : ?>
+							<strong><?php echo $segments ? '请分段核对主标题记录' : '请在网站检查中核对主标题记录'; ?></strong>
+						<?php endif; ?>
 						<a href="<?php echo esc_url( audit_screen_url( array( 'audit_issue' => 'public_h1' ) ) ); ?>">查看 H1</a>
 					</div>
 				<?php endif; ?>
@@ -55,12 +84,12 @@ function render_overview(): void {
 				<?php endif; ?>
 				<?php if ( $ready && ! $segments && is_array( $issues ) && get_option( 'blog_public' ) ) : ?>
 					<section class="llq-panel llq-start" id="llq-overview-tasks">
-						<?php render_overview_tasks( $state, $issues ); render_outline_counts( $outline_rows, array() ); ?>
+						<?php render_overview_tasks( $state, $issues, $coverage ); render_outline_counts( $outline_rows, array() ); ?>
 					</section>
 				<?php endif; ?>
 				<?php if ( $first ) { render_start_guide( $items, true ); } ?>
 				<?php if ( $items || get_transient( 'llq_inspection_last_' . get_current_user_id() ) ) { render_sample_overview( $items ); } ?>
-				<?php if ( ! $first ) { render_next_actions(); } ?>
+				<?php if ( ! $first ) { render_next_actions( $coverage ); } ?>
 			</div>
 			<aside class="llq-home-side">
 				<section class="llq-discovery">
@@ -100,14 +129,16 @@ function render_overview(): void {
 	<?php
 }
 
-function render_overview_tasks( array $state, array $issues ): void {
+function render_overview_tasks( array $state, array $issues, array $coverage ): void {
 	$priority = array_filter( $issues, static function ( $row ) { return in_array( 'conflict', $row['issues'], true ); } );
 	$tasks = array_slice( $priority + $issues, 0, 3, true );
 	$labels = audit_list_labels();
+	$actions = array( 'action' => '处理公开输出冲突', 'retry' => '重新读取失败的网址', 'review' => '查看公开页面优化建议', 'uncertain' => '确认公开样本时效' );
+	$next = array_key_first( array_intersect_key( $actions, array_filter( $coverage['counts'] ?? array() ) ) );
 	?>
 	<div class="llq-panel-heading">
 		<h2><?php echo wp_kses( ui_icon( 'flag' ), ui_icon_elements() ); ?>优先核对</h2>
-		<a class="llq-icon-link" href="<?php echo esc_url( audit_screen_url() ); ?>">查看全部<?php echo wp_kses( ui_icon( 'arrow' ), ui_icon_elements() ); ?></a>
+		<a class="llq-icon-link" href="<?php echo esc_url( $tasks ? audit_screen_url() : coverage_url() ); ?>"><?php echo $tasks ? '查看站内报告' : '查看公开报告'; ?><?php echo wp_kses( ui_icon( 'arrow' ), ui_icon_elements() ); ?></a>
 	</div>
 	<?php if ( $tasks ) : ?>
 		<ul class="llq-task-list">
@@ -124,6 +155,14 @@ function render_overview_tasks( array $state, array $issues ): void {
 			</a></li>
 		<?php endforeach; ?>
 		</ul>
+	<?php elseif ( empty( $coverage['counts'] ) ) : ?>
+		<div class="llq-clear-state"><strong>站内暂无优先项</strong>
+			<a href="<?php echo esc_url( coverage_url() ); ?>">核对公开网址 →</a>
+		</div>
+	<?php elseif ( $next ) : ?>
+		<div class="llq-clear-state">
+			<a href="<?php echo esc_url( coverage_url( array( 'scope' => $next ) ) ); ?>"><?php echo esc_html( $actions[$next] ); ?> →</a>
+		</div>
 	<?php else : ?>
 		<div class="llq-clear-state"><span class="llq-action-glyph"><?php echo wp_kses( ui_icon( 'check' ), ui_icon_elements() ); ?></span>
 			<strong>本次检查暂无站内待办</strong>

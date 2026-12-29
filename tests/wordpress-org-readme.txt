@@ -64,6 +64,10 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.20.1 =
+* Fix select-all, deselection and preview availability for batch AI. Show separate local and public findings, recent and historical heading checks and updated link paths.
+* Clarify field ownership, evidence freshness, local previews and optional citations. No change to AI request contents or published metadata.
+
 = 1.20.0 =
 * Add separately enabled bulk title, description and image suggestions. Review data and confirm each operation before transmission. Preview and approve edits separately.
 * Verify changes and reversals by batch, check local image resources and optionally monitor selected pages on this site.

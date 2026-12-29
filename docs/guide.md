@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.20.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.20.1**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -210,6 +210,10 @@ Expand **我的优化记录** at the top of **AI 页面分析**. **管理功能*
 
 **Sharing in batches.** Under **公开页面复检 → 批量检查分享标签**, enter 1–30 IDs (home is 0), or use **填入最近复检的 … 页** if available. Choose **检查并预览**. Keep the tab visible. Select completely missing groups after preview and choose **确认开启所选并复检**. The queue runs serially, supports pause and expires 30 minutes after starting. Check visitor caches separately. Each administrator can undo eligible grants from their last five batches. The ordinary inspection still accepts up to three IDs. Use **撤回本批** to reverse an eligible batch.
 
+## Read the evidence before editing
+
+The local count covers saved content. Review the public report separately. Open the H1 filter to distinguish recent findings from older observations that need checking again. A preview matching the public tag does not establish its source. Edit external fields in the theme, builder or SEO plugin responsible. A blank manual field may already have an automatically generated value.
+
 <a id="seo-operations"></a>
 
 ## Batch drafts, public verification and monitoring
@@ -294,7 +298,7 @@ Within 15 minutes confirm the archive, page range and any narrowly scoped handof
 
 ### Dynamic lists on individual pages
 
-1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. Reopen the link report. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
+1. Run **公开网址检查** and sample a listing with **检查所选入口** or recheck individual URLs. The internal links table refreshes after sampling. If the report cannot be refreshed, follow the reload link. A route requires actual anchors and recent samples. Check JavaScript-only links manually.
 2. For a single primary list on a public page, use **系统设置 → 公开输出 → 独立页面中的动态列表**. Supply the post ID, the query key (for example catalog_page), and the verified last page. The base URL needs a query-free permalink, indexable content, local canonical ownership and no custom canonical. Choose **预览第 2 页**, confirm the page count and unique main list, then **保存分页规则** within ten minutes. Optional title and description settings support numbering. Keep the last page current. Clear caches and recheck the first, second and last pages. The template must render the content and links. Remove the rule to revert. Native pagination and mixed filters stay unchanged.
 
 ## Old URLs and team access

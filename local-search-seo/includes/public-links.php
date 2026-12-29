@@ -268,6 +268,7 @@ function public_link_step(): void {
 		if ( $xpath ) {
 			$sample = public_link_sample( $xpath, $final, inspection_context_for_url( $final ), '已验证' === $result['status'], $fields, $result['cache_state'] ?? '' );
 			if ( $sample ) {
+				$sample['entry_scan'] = true;
 				$hashes = public_page_fingerprints( $fields );
 				if ( $previous && $url === $final ) {
 					$sample['pagination']['notes'] = array_merge(
@@ -301,6 +302,8 @@ function public_link_step(): void {
 		delete_transient( $key );
 	}
 	wp_send_json_success( array(
+		'sampled' => wp_date( 'm-d H:i:s', $sample['time'] ),
+		'evidence' => $sample['fresh'] ? '' : freshness_note( $result ),
 		'url' => $sample['url'], 'count' => count( $sample['links'] ), 'fresh' => $sample['fresh'], 'limited' => $sample['limited'],
 		'next' => $next, 'token' => $continue, 'note' => trim( $stop . ' ' . ( ! empty( $sample['pagination']['notes'] ) ? '第 ' . $sample['pagination']['number'] . ' 页 · ' . implode( ' ', $sample['pagination']['notes'] ) : '' ) ), 'canonical' => ! empty( $fields['canonical'][0]['value'] ),
 	) );
@@ -315,7 +318,7 @@ function render_link_sampler( array $records, bool $open, string $report_url = '
 		<?php if ( $old ) : ?><p class="description">历史记录保留最长 7 天，可在下方逐页重查。</p><?php endif; ?>
 		<?php render_entry_suggestions( $records ); ?>
 		<noscript><p>检查入口需要浏览器支持 JavaScript。也可以使用「公开页面复检」逐个查看。</p></noscript>
-		<form data-llq-links action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post">
+		<form data-llq-links data-recheck="<?php echo esc_url( inspection_url() ); ?>" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post">
 			<input type="hidden" name="action" value="llq_link_scan">
 			<?php wp_nonce_field( 'llq_link_scan', 'nonce', false ); ?>
 			<label>自填网址 <input type="url" name="url" required maxlength="2048" value="<?php echo esc_attr( $start ?: home_url( '/' ) ); ?>"></label>
@@ -323,8 +326,9 @@ function render_link_sampler( array $records, bool $open, string $report_url = '
 			<button type="submit" class="button">开始抽查</button>
 			<button type="button" data-stop hidden class="button">本页完成后停止</button>
 		</form>
-		<p role="status" aria-live="polite"></p>
-		<a hidden data-link-results href="<?php echo esc_url( $report_url ?: audit_screen_url( array( 'audit_issue' => 'orphan' ) ) ); ?>">刷新并查看入链结果 →</a>
+		<p class="description">入口抽查根据响应头判断时效，单页复检还会尝试核对当次页头凭据。缺少证据时保留链接线索，不必关闭缓存。</p>
+		<p role="status" aria-live="polite" tabindex="-1"></p>
+		<a hidden class="button button-primary" data-link-results href="<?php echo esc_url( $report_url ?: audit_screen_url( array( 'audit_issue' => 'orphan' ) ) ); ?>">刷新并查看入链结果 →</a>
 		<ol></ol>
 		<details class="llq-sample-history"><summary>检查范围与记录保留<?php echo $old ? ' · 上次的入口可重新检查' : ''; ?></summary>
 			<p>只查本站公开 HTML，不执行脚本。每页最多 200 个目标，每位管理员最多保留 40 页、7 天。超过 1 小时或重查失败列为历史。清理缓存可能提前移除记录。</p>
@@ -333,9 +337,13 @@ function render_link_sampler( array $records, bool $open, string $report_url = '
 				<?php if ( ! empty( $record['pagination']['notes'] ) ) : ?>
 					<p><?php echo esc_html( '第 ' . (int) $record['pagination']['number'] . ' 页 · ' . implode( ' ', $record['pagination']['notes'] ) ); ?></p>
 				<?php endif; ?>
-				<div class="llq-entry-log"><span><?php echo esc_html( wp_date( 'm-d H:i', $record['time'] ) . ' · ' . $state ); ?></span>
+				<div class="llq-entry-log"><span><?php echo esc_html( wp_date( 'm-d H:i:s', $record['time'] ) . ( ! empty( $record['entry_scan'] ) ? ' · 入口抽查' : '' ) . ' · ' . $state ); ?></span>
 					<a target="_blank" rel="noopener" href="<?php echo esc_url( $record['url'] ); ?>"><?php echo esc_html( $record['url'] ); ?></a>
+					<?php if ( empty( $record['fresh'] ) || $record['historical'] ) : ?>
+						<a class="button button-small" href="<?php echo esc_url( inspection_url( array( 'target' => rawurlencode( $record['url'] ) ) ) ); ?>">单页复检</a>
+					<?php endif; ?>
 					<button type="button" class="button button-small" data-entry-retry="<?php echo esc_attr( $record['url'] ); ?>">重查此页</button></div>
+				<?php if ( empty( $record['fresh'] ) ) : ?><small><?php echo esc_html( freshness_note( $record ) ); ?></small><?php endif; ?>
 			<?php endforeach; ?>
 		</details>
 	</details>

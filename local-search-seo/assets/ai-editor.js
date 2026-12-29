@@ -52,7 +52,7 @@
 			const validPages = review.selection(keys, busy);
 			const routed = keys.filter(key => delegated.includes(key)).map(key => fieldNames[key]);
 			get('routing').hidden = !routed.length;
-			get('routing-text').textContent = routed.length ? routed.join('、') + '未由本站插件接管。建议可供参考，保存后请复检公开页面。' : '';
+			get('routing-text').textContent = routed.length ? routed.join('、') + '未由本站插件接管。请到负责组件修改，保存后复检公开页面。' : '';
 			const repeat = lastInput === inputKey();
 			for (const node of choices) node.disabled = busy || (node === explain && !get('no-checks').hidden);
 			part.disabled = busy;
@@ -432,7 +432,24 @@
 					if (fallback && !selected().length) fallback.checked = true;
 				}
 			}
-			for (const node of box.querySelectorAll('[data-ai-value]')) node.textContent = data.sample[node.dataset.aiValue] || '—';
+			for (const node of box.querySelectorAll('[data-ai-value]')) {
+				const key = node.dataset.aiValue;
+				const manual = key === 'title' || key === 'description';
+				node.textContent = data.sample[key] || (manual ? '未手填 · 公开页面可能已有内容' : '未填');
+			}
+			const ref = data.reference;
+			const reference = get('reference');
+			if (reference) {
+				reference.hidden = !ref;
+				if (ref) {
+					for (const key of ['title','description']) {
+						get('local-' + key).textContent = ref.preview[key] || '暂无预览';
+						get('public-' + key).textContent = ref.public[key] || '';
+					}
+					get('observation').textContent = ref.status;
+					get('observed').hidden = !Object.keys(ref.public).length;
+				}
+			}
 			excerpt.value = data.sample.body;
 			initialExcerpt = excerpt.value;
 			locationNote.textContent = '';

@@ -30,7 +30,10 @@ function site_links_page_row( array $page, array $nodes ): void {
 		<div>
 			<strong><?php echo esc_html( $page['title'] ); ?></strong>
 			<a class="llq-coverage-url" href="<?php echo esc_url( $page['final'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $page['final'] ); ?></a>
-			<small><?php echo esc_html( $page['label'] . ' · ' . wp_date( 'm-d H:i', $page['time'] ) . ( $page['fresh'] ? '' : ' · 时效未验证' ) ); ?></small>
+			<small><?php echo esc_html( $page['label'] . ' · ' . wp_date( 'm-d H:i:s', $page['time'] ) . ( $page['fresh'] ? '' : ' · 时效未验证' ) ); ?></small>
+			<?php if ( ! $page['fresh'] ) : ?>
+				<small><?php echo esc_html( isset( $page['pagination'] ) ? '分页样本缺少回源证据。可在单页复检中另查页头凭据。' : freshness_note( $page ) ); ?></small>
+			<?php endif; ?>
 		</div>
 		<div>
 			<?php if ( $page['map_only'] ) : ?><strong>本轮仅见网站地图入链</strong><p>请核对分类或相关文章是否能直接打开此页。</p><?php endif; ?>
@@ -96,7 +99,7 @@ function site_links_target_row( array $target, array $nodes ): void {
 		<div>
 			<?php if ( $archive ) : ?>
 				<p><?php echo wp_kses_post( workspace_status( '待核对' ) ) . ' ' . esc_html( $target['empty_term'] ); ?></p>
-				<?php if ( empty( $target['fresh'] ) ) : ?><small>页面时效未确认，请先复检。</small><?php endif; ?>
+				<?php if ( empty( $target['fresh'] ) ) : ?><small>页面时效未确认。本次记录缺少回源证据，请单页复检。</small><?php endif; ?>
 			<?php endif; ?>
 			<?php if ( '' !== $scope ) : ?>
 				<p><?php echo esc_html( $scope ); ?>。地图排除不会移除页面上的链接，请核对下列来源。</p>
@@ -188,7 +191,7 @@ function render_site_links( array $state ): void {
 	$pages = max( 1, (int) ceil( count( $ids[$view] ) / 20 ) );
 	$paged = min( $pages, max( 1, (int) query_value( 'pg' ) ) );
 	?>
-	<section class="llq-panel llq-site-links">
+	<section class="llq-panel llq-site-links" data-llq-links-run="<?php echo esc_attr( $state['run'] ); ?>">
 		<h2>从首页能到达哪些页面？</h2>
 		<p><?php echo esc_html( sprintf( '已分析 %d 个公开页面。', count( $nodes ) ) );
 			if ( null !== $report['home'] ) { echo esc_html( sprintf( '有 %d 页未见首页路径。', count( $ids['unseen'] ) ) ); }
@@ -197,12 +200,12 @@ function render_site_links( array $state ): void {
 		<?php if ( $paging['added'] ) : ?><p><?php echo esc_html( sprintf( '已合并 %d 个从首页实际链接到的目录分页。', $paging['added'] ) ); ?></p><?php endif; ?>
 		<?php if ( $paging['uncertain'] ) : ?><p><?php echo esc_html( sprintf( '其中 %d 页的缓存时效未确认。路径仅供核对，暂不判定孤立页。', $paging['uncertain'] ) ); ?></p><?php endif; ?>
 		<?php if ( $paging['gaps'] ) : ?>
-			<p role="status">分页尚未查全，暂不判定孤立页。请补查以下入口后刷新结果（最多显示五处）。</p>
+			<p role="status">分页尚未查全，暂不判定孤立页。请补查以下入口（最多显示五处）。</p>
 			<?php foreach ( $paging['gaps'] as $url => $reason ) : ?>
 				<p class="llq-coverage-url"><?php echo esc_html( $url . ' · ' . $reason ); ?></p>
 			<?php endforeach; ?>
 		<?php endif; ?>
-		<?php render_link_sampler( public_link_history( true ), ! empty( $paging['gaps'] ), site_links_url( $view ), (string) array_key_first( $paging['gaps'] ) ); ?>
+		<?php render_link_sampler( public_link_history( true ), ! empty( $paging['gaps'] ), site_links_url( $view, $paged ), (string) array_key_first( $paging['gaps'] ) ); ?>
 		<?php if ( ! $report['ready'] ) : ?>
 			<p>要筛出疑似孤立页，请先<a href="<?php echo esc_url( audit_screen_url() ); ?>">完成基础检查</a>，再回来核对已保存的正文入链。</p>
 		<?php endif; ?>

@@ -246,7 +246,9 @@ function seo_ajax(): void {
 		$remaining = max( 0, settings()['daily_limit'] - usage_today()['calls'] );
 		wp_send_json_error( array( 'message' => $reply->get_error_message(), 'remaining' => $remaining ), $status[ $reply->get_error_code() ] ?? 400 );
 	}
-	if ( 'run' === $input['operation'] ) {
+	if ( 'preview' === $input['operation'] ) {
+		$reply['reference'] = editor_reference( $post );
+	} elseif ( 'run' === $input['operation'] ) {
 		$identity = wp_hash( wp_json_encode( array( $input['stamp'], $input['body'], $input['refs'], $reply['results'] ) ) );
 		$reply['ticket'] = record_analysis( $id, $identity, (int) $input['part'], $reply );
 	}

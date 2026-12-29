@@ -390,6 +390,12 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 		else { $context = inspection_context( 'unknown', '对象未知或未验证' ); }
 		$content_id = $context['content_id'];
 		$preview = null === $content_id ? term_inspection_preview( $context ) : inspection_content_preview( $content_id, $config );
+		if ( null !== $content_id ) {
+			// Snapshot only the origin flag. A later edit must not relabel a historical preview.
+			foreach ( array( 'title', 'description' ) as $key ) {
+				$fetched['preview_manual'][$key] = '' !== text_override( $content_id, $key );
+			}
+		}
 		if ( ! empty( $context['listing'] ) ) {
 			$listing = $context['listing'];
 			$preview['canonical'] = $listing['url'];

@@ -2,6 +2,11 @@
 /** Offline exercise of the real analysis, cache, quota and response paths. No WordPress installation required. */
 namespace LocalSearchSEO {
 	const PLUGIN_VERSION = 'fixture';
+	function resolve_title( $id ) { return 'Local preview title'; }
+	function resolve_description( $id ) { return 'Local preview description'; }
+	function route_public_post( $id ) { return true; }
+	function inspection_title_sample( $id ) { return $GLOBALS['last_public'] ?? null; }
+	function review_input_signature( $sample ) { return 'current'; }
 	function audit_content_types() { return array( 'post', 'page' ); }
 	function meta_value( $id, $field ) { return $GLOBALS['meta'][ $field ] ?? ''; }
 }
@@ -53,7 +58,7 @@ function current_user_can( $cap, $id = 0 ) {
 function check_ajax_referer( $action, $field, $die ) { return ! $die && 'llq_ai_seo_7' === $action && 'ok' === ( $_POST[ $field ] ?? '' ); }
 class AjaxReply extends Exception {}
 function wp_send_json_error( $data, $status ) { throw new AjaxReply( 'error', $status ); }
-function wp_send_json_success( $data ) { throw new AjaxReply( 'success', 200 ); }
+function wp_send_json_success( $data ) { $GLOBALS['qa_reply'] = $data; throw new AjaxReply( 'success', 200 ); }
 function ajax_status( $params ) {
 	$_POST = $params + array( 'post_id' => '7', 'nonce' => 'ok', 'operation' => 'preview' );
 	try { AI\seo_ajax(); } catch ( AjaxReply $r ) { return $r->getCode(); }
@@ -146,6 +151,8 @@ probe( 403 === ajax_status( array( 'nonce' => 'invalid' ) ), 'invalid nonce' );
 probe( 403 === ajax_status( array( 'post_id' => array( '7' ) ) ), 'bad id rejected' );
 probe( 400 === ajax_status( array( 'body' => array() ) ), 'non-scalar request' );
 probe( 200 === ajax_status( array() ), 'valid preview' );
+probe( 'Local preview title' === $qa_reply['reference']['preview']['title'] && ! $qa_reply['reference']['public'], 'separate preview, no public evidence' );
+probe( ! isset( $qa_reply['sample']['reference'] ) && ! $calls, 'references never sent with the sample' );
 $report = AI\analyze( $post, $preview );
 $run['stamp'] = $report['stamp'];
 probe( $report['redacted'] && ! $report['truncated'] && 2 === $report['remaining'], 'preview flags' );

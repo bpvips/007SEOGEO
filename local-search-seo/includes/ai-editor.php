@@ -1,7 +1,55 @@
 <?php
 namespace LocalSearchSEO\AI;
 
+use LocalSearchSEO as SEO;
+
 defined( 'ABSPATH' ) || exit;
+
+/** Local display only. This is never part of the sample, request, cache key or saved suggestions. */
+function editor_reference( \WP_Post $post ): array {
+	$id = (int) $post->ID;
+	$view = array(
+		'preview' => array( 'title' => SEO\resolve_title( $id ), 'description' => SEO\resolve_description( $id ) ),
+		'public'  => array(),
+		'status'  => '尚无有效的标准页样本，请先复检。',
+	);
+	if ( 'publish' !== $post->post_status || ! SEO\route_public_post( $id ) ) {
+		$view['status'] = '当前内容未公开，没有可对照的访客页面。';
+		return $view;
+	}
+	$sample = SEO\inspection_title_sample( $id );
+	if ( ! $sample || $id !== ( $sample['id'] ?? null ) || empty( $sample['standard'] )
+		|| ( $sample['chain'] ?? null ) !== array( get_permalink( $id ) ) ) { return $view; }
+	$time = (int) ( $sample['time'] ?? 0 );
+	if ( $time < time() - HOUR_IN_SECONDS || $time > time() ) { return $view; }
+	if ( ! empty( $sample['needs_recheck'] ) || empty( $sample['input_signature'] )
+		|| $sample['input_signature'] !== SEO\review_input_signature( $sample ) ) {
+		$view['status'] = '内容、分工或设置已变化，请重新复检。';
+		return $view;
+	}
+	$when = wp_date( 'm-d H:i T', $time );
+	if ( '已验证' !== ( $sample['status'] ?? '' ) ) {
+		$view['status'] = $when . ' · 未取得时效已验证的页面，请查看复检记录。';
+		return $view;
+	}
+	$view['status'] = $when . ' · 公开实测';
+	foreach ( array_keys( $view['preview'] ) as $field ) {
+		$tags = $sample['fields'][ $field ] ?? null;
+		$text = '未取得该字段';
+		if ( is_array( $tags ) ) {
+			if ( ! $tags ) {
+				$text = '未发现标签';
+			} elseif ( count( $tags ) > 1 ) {
+				$text = sprintf( '发现 %d 项，请复检重复输出', count( $tags ) );
+			} elseif ( is_string( $tags[0]['value'] ?? null ) ) {
+				$text = trim( $tags[0]['value'] );
+				if ( '' === $text ) { $text = '标签内容为空'; }
+			}
+		}
+		$view['public'][ $field ] = $text;
+	}
+	return $view;
+}
 
 function enqueue_tools(): void {
 	if ( ! active_features() ) { return; }
@@ -73,10 +121,29 @@ function render_tools( \WP_Post $post, string $mode ): void {
 					</fieldset>
 					<div class="llq-ai-reading">
 						<label class="llq-ai-part" data-ai-part-row hidden>正文分段<select data-ai-part></select></label>
+						<p class="llq-ai-routing" data-ai-routing hidden>
+							<span data-ai-routing-text></span>
+							<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>" target="_blank" rel="noopener noreferrer">查看输出分工 ↗</a>
+						</p>
+						<details data-ai-reference hidden>
+							<summary>对照搜索信息 <span class="llq-ai-note">仅供查看，不发送</span></summary>
+							<dl class="llq-ai-values">
+								<dt>预览标题</dt><dd data-ai-local-title></dd>
+								<dt>预览描述</dt><dd data-ai-local-description></dd>
+							</dl>
+							<p class="llq-ai-note" data-ai-observation></p>
+							<dl class="llq-ai-values" data-ai-observed hidden>
+								<dt>实测标题</dt><dd data-ai-public-title></dd>
+								<dt>实测描述</dt><dd data-ai-public-description></dd>
+							</dl>
+							<?php if ( 'publish' === $post->post_status ) : ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-inspect&ids=' . (int) $post->ID ) ); ?>" target="_blank" rel="noopener noreferrer">复检公开页面 ↗</a>
+							<?php endif; ?>
+						</details>
 						<details data-ai-inputs open>
 							<summary>本次发送内容 <span class="llq-ai-note">来自已保存页面</span></summary>
 							<dl class="llq-ai-values">
-								<?php foreach ( array( 'name' => '页面名称', 'title' => '搜索标题', 'description' => '页面描述', 'focus' => '目标词' ) as $key => $label ) : ?>
+								<?php foreach ( array( 'name' => '页面名称', 'title' => '手填标题', 'description' => '手填描述', 'focus' => '目标词' ) as $key => $label ) : ?>
 									<dt><?php echo esc_html( $label ); ?></dt><dd data-ai-value="<?php echo esc_attr( $key ); ?>"></dd>
 								<?php endforeach; ?>
 							</dl>
@@ -98,10 +165,6 @@ function render_tools( \WP_Post $post, string $mode ): void {
 					</details>
 				<?php endif; ?>
 				<div class="llq-ai-dispatch">
-					<p class="llq-ai-routing" data-ai-routing hidden>
-						<span data-ai-routing-text></span>
-						<a href="<?php echo esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-output-owner' ) ); ?>" target="_blank" rel="noopener noreferrer">查看输出分工 ↗</a>
-					</p>
 					<div class="llq-ai-destination">
 						<span class="llq-ai-note">发送至</span>
 						<strong data-ai-model></strong><span data-ai-base dir="ltr"></span>

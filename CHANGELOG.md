@@ -4,6 +4,20 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.20.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.1) · 2026-12-29
+
+- **批量 AI**　全选和取消后，实际选择、已选数量和预览按钮保持同步。取消变更会保留原选择与建议。
+- **总览**　站内待办、公开检查结果和时效分开显示。H1 数量与检查列表使用相同的筛选规则，标明历史记录和采样时间。
+- **内链**　抽查结束后重新读取当前报告，更新路径、过滤数量和列表。更新失败时可手动刷新。
+- **复检与编辑**　分清外部负责、值相同、来源未确认和缓存时效。AI 发送材料与仅在本地显示的预览及公开样本分开。GEO 问答缺少资料链接时提醒核对。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip.sha256) · [升级说明](docs/updates.md)
+
+**English** · Fix batch AI selection, refresh internal link reports after sampling and clarify local and public evidence. Preserve existing output routing and API request contents.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.20.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0) · 2026-12-29
 
 - **批量优化**　一次选择 1–20 页，核对发送材料与用量后逐页分析。支持编辑并选择标题和描述，拦截批内重复文案，写入前再次检查来源和输出负责方。

@@ -57,7 +57,20 @@
 .llq-home .llq-mission-body .button:focus-visible { outline-color:#63eaff; }
 .llq-home .llq-metrics {
 	display: grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:hidden; border: 1px solid var(--llq-rule);
-	border-top: 0; border-radius: 0 0 17px 17px;
+	border-top: 0;
+}
+.llq-home .llq-public-summary {
+	display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; padding:12px clamp(16px,2.3vw,39px);
+	border:1px solid var(--llq-rule); border-top:0; border-radius:0 0 17px 17px; background:#f8fbff;
+}
+.llq-home .llq-public-summary a { text-decoration:none; font-size:14px; }
+.llq-home .llq-public-summary a:first-child { margin-inline-end:auto; color:var(--llq-ink); }
+.llq-home .llq-public-summary a:hover { text-decoration:underline; }
+.llq-home .llq-outline-review { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:baseline; }
+.llq-home .llq-outline-review a { margin-inline-start:auto; }
+@media (max-width:540px) {
+	.llq-home .llq-public-summary a:first-child:nth-last-child(n+3) { flex-basis:100%; }
+	.llq-home .llq-outline-review span { order:1; flex-basis:100%; }
 }
 .llq-home .llq-metric {
 	display: flex; position:relative; align-items:center; text-decoration:none; gap: clamp(11px,1.2vw,21px);

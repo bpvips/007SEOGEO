@@ -150,6 +150,11 @@ function inspection_valid_date( string $value ): bool {
 	return preg_match( $pattern, $value, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] );
 }
 
+/** Routing is a preference. It cannot identify the author of an observed tag. */
+function inspection_delegated( $owner ): bool {
+	return in_array( $owner, array( 'external', 'Yoast SEO', 'Rank Math' ), true );
+}
+
 function inspection_field_conclusion( string $field, string $expected, array $observed, array $item, array $issues ): array {
 	if ( '已验证' !== $item['status'] ) {
 		$note = $issues ? '本次观测：' . $issues[0] . '。页面时效未验证。' : '公开响应未确认，暂不作一致性判断。';
@@ -176,23 +181,61 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 	} ) ) {
 		return inspection_conclusion( '待处理', 'title' === $field ? '公开页面缺少标题。' : '公开页面缺少描述。' );
 	}
-	if ( 'local' !== $owner ) {
-		$note = $owner && 'unknown' !== $owner ? '由其他组件负责，本站预览仅供参考。' : '缺少可确认的本站输出预期。';
-		return inspection_conclusion( '待核对', $note );
+	$delegated = inspection_delegated( $owner );
+	if ( 'local' !== $owner && ! $delegated ) {
+		return inspection_conclusion( '待核对', '输出分工未确认，请核对实际标签来源。' );
+	}
+	if ( $delegated ) {
+		if ( ! in_array( $field, array( 'title', 'description', 'canonical', 'robots' ), true ) || '' === trim( $expected ) ) {
+			return inspection_conclusion( '待核对', '请核对负责组件的设置和公开输出。' );
+		}
+		if ( ! empty( $item['needs_recheck'] ) ) { return inspection_conclusion( '待复检', '原样本已过期。' ); }
+		foreach ( $observed as $entry ) {
+			$source = $entry['owner'] ?? '';
+			$marked = preg_match( '/^(Yoast SEO|Rank Math)（公开区块标记）$/u', $source, $provider );
+			if ( PLUGIN_NAME === $source || ( $marked && 'external' !== $owner && $owner !== $provider[1] ) ) {
+				return inspection_conclusion( '待核对', '公开标签的来源标记与采样时分工不符。' );
+			}
+		}
 	}
 
 	if ( 'robots' === $field ) {
 		$fields = is_array( $item['fields'] ?? null ) ? $item['fields'] : array();
-		list( $restricted, $scoped ) = inspection_robot_limits( array_merge( $observed, inspection_field_rows( $fields['X-Robots-Tag'] ?? null ) ) );
+		$headers = inspection_field_rows( $fields['X-Robots-Tag'] ?? null );
+		if ( $delegated ) {
+			if ( ! is_array( $fields['X-Robots-Tag'] ?? null ) || count( $headers ) !== count( $fields['X-Robots-Tag'] ) ) {
+				return inspection_conclusion( '未验证', 'HTTP 索引指令记录不完整。' );
+			}
+			if ( ! in_array( $expected, array( 'noindex', '未设置 noindex' ), true ) ) {
+				return inspection_conclusion( '待核对', '没有可对照的索引意图。' );
+			}
+			foreach ( $observed as $entry ) {
+				if ( empty( $entry['scope'] ) || ! is_string( $entry['scope'] ) || '' === trim( explode( ':', $entry['value'], 2 )[1] ?? '' ) ) {
+					return inspection_conclusion( '待核对', '公开索引指令为空或作用范围不明。' );
+				}
+			}
+			if ( count( array_unique( array_column( $observed, 'scope' ) ) ) !== count( $observed ) ) {
+				return inspection_conclusion( '待核对', '同一爬虫范围内存在多个 Robots 标签。' );
+			}
+		}
+		list( $restricted, $scoped ) = inspection_robot_limits( array_merge( $observed, $headers ) );
 		$wanted = 'noindex' === $expected;
 		if ( $wanted && ! $restricted && $scoped ) {
 			return inspection_conclusion( '待核对', '仅观测到针对特定爬虫的限制，需核对适用范围。' );
 		}
 		if ( $wanted !== $restricted ) {
+			if ( $delegated ) {
+				return inspection_conclusion( '待核对', $restricted ? '公开响应含通用 noindex，请核对负责组件的意图。' : '未见本站预览中的通用 noindex，请核对负责组件。' );
+			}
 			return inspection_conclusion( '待处理', $restricted ? '公开响应限制索引，与后台意图不同。' : '公开响应未发现预期的通用 noindex。' );
 		}
-		$note = inspection_scoped_note( array( 'robots' => $observed, 'X-Robots-Tag' => inspection_field_rows( $fields['X-Robots-Tag'] ?? null ) ) );
-		return $note ? inspection_conclusion( '待核对', $note ) : inspection_conclusion( '一致', '已对照 noindex 索引意图。' );
+		$note = inspection_scoped_note( array( 'robots' => $observed, 'X-Robots-Tag' => $headers ) );
+		if ( $note ) { return inspection_conclusion( '待核对', $note ); }
+		if ( $delegated ) {
+			if ( ! $observed && ! $headers ) { return inspection_conclusion( '已观测', '未见索引指令，不能据此确认负责组件。' ); }
+			return inspection_conclusion( '索引意图相同', $restricted ? '均为通用 noindex。' : '仅对照是否存在 noindex。' );
+		}
+		return inspection_conclusion( '一致', '已对照 noindex 索引意图。' );
 	}
 
 	if ( '' === trim( $expected ) ) {
@@ -209,7 +252,10 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 			return inspection_conclusion( '无需输出', '本站只在自指规范网址上输出图谱。' );
 		}
 	}
-	if ( ! $observed ) { return inspection_conclusion( '待处理', '公开响应缺少预期字段。' ); }
+	if ( ! $observed ) {
+		return $delegated ? inspection_conclusion( '待核对', '未见规范网址，请核对负责组件。' )
+			: inspection_conclusion( '待处理', '公开响应缺少预期字段。' );
+	}
 	if ( $json ) {
 		$local = array_values( array_filter( $observed, static function ( $row ) { return PLUGIN_NAME === $row['owner']; } ) );
 		if ( 1 !== count( $local ) ) {
@@ -228,7 +274,7 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 		$actual = inspection_canonical_key( $value, $base );
 		$equal = '' !== $actual && $actual === inspection_canonical_key( $expected, $base );
 		if ( $equal && trim( $expected ) !== trim( $value ) ) {
-			return inspection_conclusion( '一致', '原文写法不同，解析后的规范网址相同。' );
+			return inspection_conclusion( $delegated ? '与预览相同' : '一致', '原文写法不同，解析后的规范网址相同。' );
 		}
 	} elseif ( 'dateUpdate' === $field ) {
 		$actual = trim( $value );
@@ -241,6 +287,9 @@ function inspection_field_conclusion( string $field, string $expected, array $ob
 		$equal = $expected === $actual || ( false !== $timestamp && strtotime( $expected ) === $timestamp );
 	} else {
 		$equal = inspection_normalize_text( $expected ) === inspection_normalize_text( $value );
+	}
+	if ( $delegated ) {
+		return $equal ? inspection_conclusion( '与预览相同' ) : inspection_conclusion( '待核对', '与本站预览不同，请核对负责组件中的设置。' );
 	}
 	return $equal ? inspection_conclusion( '一致' ) : inspection_conclusion( '待核对', '公开值与本站预览有差异。' );
 }

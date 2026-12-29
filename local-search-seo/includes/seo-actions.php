@@ -83,18 +83,36 @@ function save_coverage_summary( array $state, array $ids ): void {
 	if ( $record !== get_transient( $key ) ) { set_transient( $key, $record, max( 1, $state['expires'] - time() ) ); }
 }
 
-function render_next_actions(): void {
+// Use only the current administrator's completed window, never a previous scan's totals.
+function overview_coverage(): array {
 	$state = coverage_state();
+	if ( ! $state || ! is_array( $state['queue'] ) ) { return array( 'label' => '暂无有效报告' ); }
+	$total = count( $state['queue'] );
+	if ( ! $total ) { return array( 'label' => '本段暂无网址' ); }
+	if ( $state['cursor'] !== $total ) {
+		return array( 'label' => sprintf( '已采样 %d / %d 项', $state['cursor'], $total ) );
+	}
 	$digest = get_transient( 'llq_inspection_digest_' . get_current_user_id() );
-	// The dashboard already links to the URL checker and the link report.
-	if ( ! $state || ! is_array( $digest ) || $state['run'] !== $digest['run'] ) { return; }
-	echo '<section class="llq-panel llq-next-actions"><h2>' . wp_kses( ui_icon( 'focus' ), ui_icon_elements() ) . '公开网址检查</h2>';
-	$c = $digest['counts'];
-	echo '<p>' . esc_html( sprintf( '第 %d 段 · %d 项，时效未验证 %d 项。同页可命中多项。', 1 + (int) ( $state['window'] ?? 0 ), $c['all'], $c['uncertain'] ) ) . '</p>';
+	$c = $digest['counts'] ?? array();
+	if ( ( $digest['run'] ?? '' ) !== $state['run'] || ( $c['all'] ?? 0 ) !== $total ) {
+		return array( 'label' => '打开报告核对' );
+	}
+	foreach ( array( 'action', 'retry', 'review', 'uncertain' ) as $key ) {
+		if ( ! isset( $c[$key] ) || ! is_int( $c[$key] ) || $c[$key] < 0 || $c[$key] > $total ) {
+			return array( 'label' => '打开报告核对' );
+		}
+	}
+	return array( 'label' => sprintf( '第 %d 段 · %d 项', 1 + (int) ( $state['window'] ?? 0 ), $total ), 'counts' => $c );
+}
+
+function render_next_actions( array $coverage ): void {
+	$c = $coverage['counts'] ?? array();
+	if ( ! array_filter( array_intersect_key( $c, array_flip( array( 'same', 'changed', 'crawl', 'facts', 'sharing' ) ) ) ) ) { return; }
+	echo '<section class="llq-panel llq-next-actions"><h2>' . wp_kses( ui_icon( 'focus' ), ui_icon_elements() ) . '公开网址专项核对</h2>';
 	if ( ! empty( $c['same'] ) || ! empty( $c['changed'] ) ) {
 		echo '<p>' . esc_html( sprintf( '较上次一致 %d 页，变化 %d 页。不能据此确认回源。', $c['same'] ?? 0, $c['changed'] ?? 0 ) ) . '</p>';
 	}
-	foreach ( array( 'action'=>'先处理冲突','retry'=>'重新读取','review'=>'核对页面问题','crawl'=>'检查抓取线索','facts'=>'核对结构化资料','sharing'=>'检查分享资料' ) as $scope => $label ) {
+	foreach ( array( 'crawl'=>'检查抓取线索','facts'=>'核对结构化资料','sharing'=>'检查分享资料' ) as $scope => $label ) {
 		if ( empty( $c[$scope] ) ) { continue; }
 		echo '<a class="llq-action-line" href="' . esc_url( coverage_url( array( 'scope' => $scope ) ) ) . '"><span>' . esc_html( $label ) . '</span><b>' . (int) $c[$scope] . ' →</b></a>';
 	}

@@ -89,13 +89,17 @@ function audit_merge_public( array &$rows ): void {
 		}
 		list( $time, $reason, $flags ) = $pending[$id];
 		$current = $fresh && $time === $seen[0];
+		$row['public_issue_time'] = $time;
+		$row['public_issue_stale'] = ! $current;
 		$row['public_label'] = $current ? $reason . ( '已实测' === $seen[1] ? '' : '（时效未确认）' ) : '待复检';
 		$row['public_rules'] = array_unique( array_merge( $row['public_rules'] ?? array(), $flags ) );
 		if ( ! in_array( $row['status'], array( 'action', 'unknown' ), true ) ) {
 			$row['status'] = $current ? 'review' : 'unknown';
 		}
 		if ( ! $current ) {
-			$row['note'] = '上次发现' . $reason . '，尚无有效复检确认已解决。' . ( $row['note'] ?? '' );
+			$note = $row['note'] ?? '';
+			if ( $sample && ( $sample['time'] ?? 0 ) === $time && ( 0 === strpos( $note, '公开实测' ) || 0 === strpos( $note, '公开观测' ) ) ) { $note = ''; }
+			$row['note'] = '上次发现' . $reason . '，尚无有效复检确认已解决。' . $note;
 		} elseif ( empty( $row['note'] ) ) {
 			$row['note'] = $reason . ' · ' . $seen[1] . '，请查看公开复检。';
 		}

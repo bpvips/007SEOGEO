@@ -1,8 +1,8 @@
 (function () {
 	'use strict';
 
-	const coverage = document.querySelector('[data-llq-coverage]');
-	if (coverage && window.fetch && window.FormData) {
+	function bindCoverage(coverage) {
+		if (!coverage || !window.fetch || !window.FormData) return;
 		const next = coverage.querySelector('[type="submit"]');
 		const stop = coverage.querySelector('[data-stop]');
 		const restart = coverage.querySelector('[name="restart"]');
@@ -54,9 +54,13 @@
 		});
 	}
 
-	const sampler = document.querySelector('[data-llq-links]');
-	if (sampler && window.fetch && window.FormData) {
+	bindCoverage(document.querySelector('[data-llq-coverage]'));
+
+	function bindSampler(sampler) {
+		if (!sampler || !window.fetch || !window.FormData) return;
 		const panel = sampler.parentElement;
+		const report = panel.closest('[data-llq-links-run]');
+		const health = report?.querySelector('[data-llq-coverage] [type="submit"]');
 		const message = panel.querySelector('[role="status"]');
 		const results = panel.querySelector('ol');
 		const refresh = panel.querySelector('[data-link-results]');
@@ -79,11 +83,40 @@
 			stop.disabled = false;
 			address.readOnly = busy;
 			follow.disabled = busy;
+			if (health) health.disabled = busy;
 			if (picker) picker.disabled = busy;
 			refreshItems.forEach(item => { item.disabled = busy; });
 		}
+		// Re-read the saved report only. Never submit another probe to calculate counts.
+		async function updateReport() {
+			const controller = new AbortController();
+			const timeout = setTimeout(() => controller.abort(), 15000);
+			try {
+				const response = await fetch(refresh.href, {cache:'no-store', mode:'same-origin', credentials:'same-origin', redirect:'error', signal:controller.signal});
+				if (!response.ok) return false;
+				const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+				const updated = html.querySelector('[data-llq-links-run]');
+				const next = updated?.querySelector('[data-llq-links]');
+				if (!next || updated.dataset.llqLinksRun !== report.dataset.llqLinksRun || updated.querySelector('script,iframe,object,embed')) return false;
+				const area = next.parentElement;
+				area.open = panel.open;
+				area.querySelector('ol').replaceWith(results);
+				const live = area.querySelector('[role="status"]');
+				live.textContent = message.textContent + ' 已更新内链统计和列表。';
+				next.querySelector('[name="url"]').value = address.value;
+				next.querySelector('[name="follow"]').checked = follow.checked;
+				const urls = new Set(picker ? selected().map(input => input.value) : []);
+				area.querySelectorAll('[data-entry-picker] input').forEach(input => { input.checked = urls.has(input.value); });
+				const focused = report.contains(document.activeElement) || document.activeElement === document.body;
+				report.replaceWith(updated);
+				bindCoverage(updated.querySelector('[data-llq-coverage]'));
+				bindSampler(next);
+				if (focused && area.open) live.focus({preventScroll:true});
+				return true;
+			} finally { clearTimeout(timeout); }
+		}
 		async function run(entries, manual) {
-			if (submit.disabled || !entries.length) return;
+			if (submit.disabled || health?.disabled || !entries.length) return;
 			const data = new FormData(sampler);
 			results.textContent = '';
 			refresh.hidden = true;
@@ -93,9 +126,17 @@
 			let failed = 0;
 			let attempts = 0;
 			const notes = new Set();
-			const append = text => {
+			const append = (text, row) => {
 				const li = document.createElement('li');
 				li.textContent = text;
+				if (row && !row.fresh && sampler.dataset.recheck) {
+					const url = new URL(sampler.dataset.recheck, location.href);
+					url.searchParams.set('target', row.url);
+					const link = document.createElement('a');
+					link.href = url.href;
+					link.textContent = '单页复检';
+					li.append(' ', link);
+				}
 				results.append(li);
 			};
 			try {
@@ -120,10 +161,10 @@
 						}
 						const row = result.data;
 						count++;
-						append(row.url + ' · ' + row.count + ' 个本站目标 · ' + (row.fresh ? '已验证' : '已观测，时效未验证') +
-							(row.limited ? ' · 达到单页上限' : '') + (row.canonical ? '' : ' · 未见规范网址，请核对归档或分页策略'));
-						refresh.hidden = false;
-						if (row.note) notes.add(row.note);
+						append(row.url + ' · ' + (row.sampled || '') + ' · ' + row.count + ' 个本站目标 · ' +
+							(row.fresh ? '已验证' : '时效未验证 ' + (row.evidence || '')) +
+							(row.limited ? ' · 达到单页上限' : '') + (row.canonical ? '' : ' · 未见规范网址，请核对归档或分页策略') +
+							(row.note ? ' · ' + row.note : ''), row);
 						token = row.token;
 						if (row.next) {
 							entry.last = row.next;
@@ -134,10 +175,19 @@
 				}
 				if (attempts >= 20) notes.add('已达本轮 20 页上限，可单独检查其余入口。');
 				message.textContent = (stopping ? '已停止' : '抽查完成') + '，已读取 ' + count + ' 页。' +
-					(failed ? failed + ' 页未能读取。' : '') + Array.from(notes).join(' ') + '请刷新查看结果。';
+					(failed ? failed + ' 页未能读取。' : '') + Array.from(notes).join(' ');
 			} catch (err) {
 				message.textContent = '已完成 ' + count + ' 页。' + (err instanceof SyntaxError ? '响应无法解析，请刷新后台并检查登录状态。' : err.message);
 			} finally {
+				if (report && attempts) {
+					stop.hidden = true;
+					report.setAttribute('aria-busy', 'true');
+					if (!await updateReport().catch(() => false)) {
+						report.removeAttribute('aria-busy');
+						message.textContent += ' 当前统计和列表尚未更新，请刷新结果。';
+						refresh.hidden = false;
+					}
+				} else if (count || failed) refresh.hidden = false;
 				toggle(false);
 			}
 		}
@@ -160,6 +210,7 @@
 			run([{ url: address.value, follow: follow.checked }], true);
 		});
 	}
+	bindSampler(document.querySelector('[data-llq-links]'));
 
 	const copy = document.querySelector('[data-llq-copy-destination]');
 	if (copy) copy.addEventListener('click', async () => {

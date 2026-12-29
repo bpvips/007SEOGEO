@@ -2,28 +2,28 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.20.0 · Self-hosted WordPress release
+适用版本 1.20.1 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.20.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.20.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.0/007SEOGEO-1.20.0.zip.sha256) | 校验文件 · Checksum file |
-| [v1.20.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-1.20.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-1.20.1.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip.sha256) | 校验文件 · Checksum file |
+| [v1.20.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.1) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.20.0 升级提示
+### 1.20.1 升级提示
 
-从 1.19.0 可直接升级。先备份数据库和插件目录，升级后刷新后台。原有连接、任务和每日上限继续保留。批量优化、看图建议、重点页监测均默认关闭。先用少量内容试用[操作教程](guide.zh-CN.md#seo-operations)。
+从 1.20.0 可直接升级。备份数据库与插件目录，更新后刷新后台。核对原有 AI 选择、分工和用量。已启用批量 AI 的站点可以先测试全选和清空，无需发送请求。
 
 | 当前情况 | 建议操作 |
 | --- | --- |
-| GitHub 版 1.9.8.1 至 1.19.0 | 直接检查更新或上传本页 ZIP。升级后核对开关、每日上限和编辑器入口 |
+| GitHub 版 1.9.8.1 至 1.20.0 | 直接检查更新或上传本页 ZIP。升级后核对开关、每日上限和编辑器入口 |
 | 本地接入测试版 1.13.0 | 保留原连接，新增单项默认关闭。请逐一确认是否开放。无需去 GitHub 寻找 1.13.0 安装包 |
 | 1.9.8 或更早 | 先核对摘要并手动替换一次 |
 | 目录渠道 | 两个渠道共用目录名。覆盖会切换更新来源。要保留 WordPress 自有更新渠道，请勿用 GitHub 版覆盖 |
 
-回退前先暂停重点页监测。若要还原 SEO 信息或图片说明，先在当前版本按批撤回。备份后上传 [1.19.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0) 覆盖，无需卸载。换回旧代码不会还原已保存的字段。
+回退前先暂停重点页监测。若要还原 SEO 信息或图片说明，先在当前版本按批撤回。备份后上传 [1.20.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0) 覆盖，无需卸载。换回旧代码不会还原已保存的字段。
 
 从更早版本跨级升级时，请重新抽查归档分页和图片子地图，检查 WordPress 计划任务能否运行。图片子地图首次生成时可能暂时返回 503。若需回到 1.12.0，先移除不再需要的归档分页规则，停用当前版以取消图片刷新任务，再覆盖旧包并启用。详见[版本沿革](history.zh-CN.md)。
 
@@ -69,7 +69,7 @@
 
 ## English · Upgrade checklist
 
-**Version 1.20.0.** Upgrade directly from [1.19.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.19.0). Monitoring and both new AI options are off by default. Before rollback, pause monitoring, undo any edits you want to revert, back up the site and install the previous ZIP over the current one.
+**Version 1.20.1.** Upgrade directly from [1.20.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.0). Existing AI choices and output routing are preserved. Before rollback, pause monitoring, undo any edits you want to revert, back up the site and install the previous ZIP over the current one.
 
 **Before updating.** Verify WordPress 6.8+, PHP 7.4+, the required extensions and public connectivity. Keep the current plugin files and a full database backup. CSV and JSON exports cover only selected records. Keep your own old ZIP, particularly for versions predating the first GitHub release.
 
@@ -96,7 +96,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.20.0.zip'
+$zip = '007SEOGEO-1.20.1.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -106,19 +106,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.20.0.zip.sha256
+sha256sum -c 007SEOGEO-1.20.1.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.20.0.zip.sha256
+shasum -a 256 -c 007SEOGEO-1.20.1.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-a023e3d5f8f53b3cde088283e3184bf8e10b3ae882f80292981a490b84b3a44c
+a3dbba74271c1d78b488c4747ae0aae583e8199bb42d9a8ca170ebb1d3021bd8
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

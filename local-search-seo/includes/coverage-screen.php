@@ -134,6 +134,7 @@ function render_coverage_row( array $row, array $groups, string $field = 'title'
 		<div>
 			<?php echo wp_kses_post( workspace_status( coverage_priority_labels()[$level] ) ); ?>
 			<?php if ( 'uncertain' === $read ) : ?><small>已读取 · 时效未验证</small>
+				<small><?php echo esc_html( $row['note'] ?: freshness_note( $row ) ); ?></small>
 			<?php elseif ( empty( $row['retired_http'] ) && in_array( $read, array( 'failed', 'skipped' ), true ) ) : ?><p><?php echo esc_html( $row['note'] ?: public_read_label( $read ) ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['description_advice'] ) ) : ?><p><?php echo esc_html( $row['description_advice'] ); ?></p><?php endif; ?>
 			<?php if ( ! empty( $row['map_excluded'] ) ) : ?><p><?php echo esc_html( $row['map_excluded'] ); ?></p><?php endif; ?>

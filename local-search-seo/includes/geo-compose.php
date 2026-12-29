@@ -480,7 +480,12 @@ function render_geo(): void {
 			foreach ( $data['missing'] as $missing ) { echo '<li>' . esc_html( $missing ) . '</li>'; }
 			echo '</ul><p><a href="#llq-geo-compose">返回编辑问答</a></p>';
 		}
-		foreach ( $data['parts'] as $part ) { echo wp_kses_post( $part['html'] ); }
+		foreach ( $data['parts'] as $part ) {
+			echo wp_kses_post( $part['html'] );
+			if ( ! $published && ! $data['missing'] && '' === $part['source'] ) {
+				echo '<p class="description"><strong>这组问答未附出处。</strong> 如果涉及数据、规格或承诺，请核对依据，必要时补上公开资料链接。<a href="#llq-geo-compose">返回编辑</a></p>';
+			}
+		}
 		if ( $published ) { echo '<p><a href="#llq-geo-compose">继续编辑问答</a></p>'; }
 		elseif ( $changed ) { workspace_message( '请重新核对正文，并保存新的问答草稿。', 'warning' ); }
 		if ( $allowed && ! $conflict && ! $data['missing'] && ! $changed && ! $published ) {

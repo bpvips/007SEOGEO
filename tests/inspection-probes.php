@@ -139,6 +139,11 @@ foreach (['incoming', 'modules/taxonomies', 'core/entities', 'core/profile-admin
     require $root . '/includes/' . $dependency . '.php';
 }
 
+if (in_array('--comparison1201', $argv, true)) {
+    require __DIR__ . '/comparison1201-probes.php';
+    exit;
+}
+
 if (in_array('--comparison', $argv, true)) {
     require __DIR__ . '/comparison118-probes.php';
     exit;
