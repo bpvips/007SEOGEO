@@ -2,7 +2,7 @@
 
 **Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
 
-[中文首页](README.md) · [Illustrated walkthrough in Chinese](docs/tutorial.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
+[中文首页](README.md) · [Illustrated walkthrough in Chinese](docs/tutorial.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
 
 The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
 
@@ -25,7 +25,7 @@ You changed a page title, but visitors still see the old one. Before editing aga
 ## Install
 
 1. Back up your site files and database. Test the upgrade on a staging site first.
-2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.20.1.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
+2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.21.1.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
 3. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the installable ZIP, and activate it. To install from a checkout, copy only the [local-search-seo](local-search-seo) directory into `wp-content/plugins/`.
 4. In **系统设置 → 公开输出**, check which component owns each SEO field. If another plugin or your theme already emits a tag, review the public output before changing its owner.
 
@@ -45,9 +45,9 @@ Open **SEO 优化 → 公开页面复检**. Enter `0` for the homepage or select
 
 The plugin does not measure rankings or guarantee indexing, AI citations or recommendations.
 
-## What changed in 1.20.1
+## What changed in 1.21.1
 
-Batch AI now follows the actual row selection when you select or clear an entire page. The dashboard shows separate local checks, public findings and evidence age. Sampling links refreshes counts and the list. Check field ownership before editing. [See the dashboard](docs/images/1.20.1/overview.png)
+Choose the provider default or a custom output token limit independently for text analysis and image Alt suggestions. Existing connections retain their previous limits. This release also improves dashboard and report loading. [Configuration guide](docs/guide.md#output-tokens)
 
 Draft titles and descriptions for up to 20 pages. Check the excerpts, edit individual suggestions and confirm a preview before applying. Verify public tags after saving or reverting a batch. Monitor up to 12 pages in rotation and inspect local image files without AI. Visual Alt suggestions require a separate opt-in and a compatible model. Both new AI options and monitoring are off by default. [Operations guide](docs/guide.md#seo-operations) · [Screenshots](docs/ai.zh-CN.md#batch-ai)
 
@@ -59,7 +59,7 @@ Public HTML checks go to your own site and may pass through your hosting provide
 
 For 1.9.7 and earlier, upload the new plugin ZIP once and replace the existing installation. Keep it active. On 1.9.8, we recommend a verified manual upload as well. From 1.9.8.1, use **Plugins → Installed Plugins → 检查更新** (Check for updates), then **Update now** when a newer stable version is available. Use Network Admin on multisite. Back up your database and files first. [Update source and privacy](docs/updates.md). WordPress checks GitHub Releases for this self-hosted plugin. Automatic installation stays under your control.
 
-This release is distributed through GitHub. The separate WordPress.org build omits the GitHub updater. See [validation results and limits](docs/development.md#checks-1201). This GitHub package is separate from the directory distribution.
+This release is distributed through GitHub. The separate WordPress.org build omits the GitHub updater. See [validation results and limits](docs/development.md#checks-1211). This GitHub package is separate from the directory distribution.
 
 ## Verify and build
 
@@ -68,7 +68,7 @@ Run these commands from the repository root with PHP, Python 3 and Node.js on yo
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.20.1.zip
+python tests/build-release.py 007SEOGEO-1.21.1.zip
 ```
 
 [GitHub Actions](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) runs the syntax and offline checks on PHP 7.4 and 8.3. The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.

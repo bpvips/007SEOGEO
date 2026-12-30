@@ -9,6 +9,11 @@
 	const list = form.querySelector('#llq-ai-select');
 	const preferences = find('preferences');
 	const limit = field('daily_limit');
+	const tokenLimits = find('tokens');
+	const caps = Array.from(tokenLimits.querySelectorAll('[data-preset]'), input => {
+		const mode = field(input.name + '_mode');
+		return {input, mode, value: () => mode.value === 'model' ? 0 : input.valueAsNumber};
+	});
 	const switches = Array.from(preferences.querySelectorAll('input[name="features[]"]'));
 	const operators = Array.from(preferences.querySelectorAll('input[name="operators[]"]'));
 	const operatorKeys = () => operators.filter(item => item.checked).map(item => item.value);
@@ -40,15 +45,32 @@
 		find('list').hidden = true;
 		list.replaceChildren();
 	}
+	function syncCaps(active) {
+		let invalid = false;
+		tokenLimits.disabled = busy || !active;
+		for (const {input, mode} of caps) {
+			const custom = mode.value === 'custom';
+			input.hidden = !custom;
+			input.disabled = !custom || busy || !active;
+			const bad = active && custom && (!/^[0-9]+$/.test(input.value) ||
+				input.valueAsNumber < 1 || input.valueAsNumber > Number(input.max));
+			input.setAttribute('aria-invalid', String(bad));
+			invalid = invalid || bad;
+		}
+		find('token-error').hidden = !invalid;
+		return invalid;
+	}
 	function sync() {
 		const active = enabled.checked;
+		const invalidCap = syncCaps(active);
 		const target = endpoint();
 		const matches = provider() === saved.service && target === saved.base;
 		const hasKey = !!key.value.trim() || (matches && saved.hasKey);
 		const choices = selected();
 		const extras = operatorKeys();
 		const missing = extras.includes('batch') && !choices.includes('title') && !choices.includes('description');
-		const preferencesChanged = extras.join(',') !== (saved.operators || []).join(',') || selected().join(',') !== saved.features.join(',') || limit.value !== String(saved.daily_limit);
+		const preferencesChanged = extras.join(',') !== (saved.operators || []).join(',') || choices.join(',') !== saved.features.join(',') ||
+			limit.value !== String(saved.daily_limit) || invalidCap || caps.some(cap => cap.value() !== saved[cap.input.name]);
 		const dirty = active !== saved.enabled || (active && (preferencesChanged || !matches || model.value.trim() !== saved.model || key.value !== ''));
 		const ready = active && hasKey && validTarget(target) && !!model.value.trim();
 		const count = choices.length + extras.length;
@@ -83,7 +105,7 @@
 		test.dataset.kind = testState;
 		enabled.disabled = busy;
 		action('test').disabled = busy || !active;
-		action('save').disabled = busy || !dirty || (active && missing);
+		action('save').disabled = busy || !dirty || invalidCap || (active && missing);
 		action('save').textContent = !active && saved.enabled ? '保存并停用' : '保存设置';
 		action('reset').disabled = busy;
 		action('reset').hidden = !saved.hasKey;
@@ -95,7 +117,7 @@
 			find('start').hidden = dirty || !ready || !choices.length || busy;
 			if (find('start').hidden) find('start').open = false;
 		}
-		find('save-hint').textContent = active && !count ? '未选功能时，仅保留接入配置。' :
+		find('save-hint').textContent = invalidCap ? '请检查单次输出 Token 上限。' : active && !count ? '未选功能时，仅保留接入配置。' :
 			dirty ? '有未保存的更改，保存不会调用模型。' : '仅在确认发送时调用模型。';
 		const usage = find('used');
 		if (usage) {
@@ -122,20 +144,26 @@
 		for (const item of switches) item.checked = saved.features.includes(item.value);
 		for (const item of operators) item.checked = (saved.operators || []).includes(item.value);
 		limit.value = String(saved.daily_limit);
+		for (const {input, mode} of caps) {
+			const cap = saved[input.name];
+			mode.value = cap ? 'custom' : 'model';
+			input.value = cap ? String(cap) : input.dataset.preset;
+		}
 		key.value = '';
 		clearModels();
 		sync();
 	}
 	function changed(e) {
 		const el = e.target;
-		if (!preferences.contains(el) && el !== limit) testState = '';
+		const preference = preferences.contains(el) || el === limit || tokenLimits.contains(el);
+		if (!preference) testState = '';
 		if (el === list) {
 			if (list.value) {
 				model.value = list.value;
 				list.value = '';
 				list.options[0].text = '切换模型（' + (list.options.length - 1) + '）';
 			}
-		} else if (el !== model && el !== limit && !preferences.contains(el)) {
+		} else if (el !== model && !preference) {
 			clearModels();
 			if (el.name === 'provider' || el === base) {
 				key.value = '';
@@ -152,6 +180,10 @@
 	}
 	async function run(op) {
 		if (busy) return;
+		if (op === 'save' && syncCaps(enabled.checked)) {
+			tokenLimits.querySelector('[aria-invalid="true"]').focus();
+			return;
+		}
 		const remote = op === 'models' || op === 'test';
 		const target = endpoint();
 		let question = '';
@@ -185,6 +217,7 @@
 				body.set('features', selected().join(','));
 				body.set('operators', operatorKeys().join(','));
 				body.set('daily_limit', String(limit.valueAsNumber));
+				for (const cap of caps) body.set(cap.input.name, String(cap.value()));
 			}
 		}
 		if (op === 'models') clearModels();

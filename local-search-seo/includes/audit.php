@@ -544,12 +544,22 @@ function audit_issue_codes( bool $duplicate, bool $missing, bool $conflict, int 
 	return $issues;
 }
 
-/** 只展示完整报告；从同一批完整标题计算分组，复查单页也能解除另一页的重复。 */
-function audit_results( bool $include_passed = false, bool $tasks_only = false ) {
+/**
+ * Always compute groups over the whole snapshot. Admin views can request
+ * duplicate presence instead of an exact URL count, and keep selected clean
+ * rows for public evidence without materializing every passing page.
+ */
+function audit_results( bool $include_passed = false, bool $tasks_only = false, bool $presence_only = false, array $also_include = array() ) {
 	global $wpdb;
 	if ( ! audit_state()['snapshot'] ) {
 		return array();
 	}
+	// Keep zero (the posts homepage). Avoid unbounded IN lists on old reports.
+	if ( count( $also_include ) > 512 ) { $include_passed = true; }
+	$ids = $include_passed ? array() : array_values( array_unique( array_map( 'intval', $also_include ) ) );
+	// Keep the prepared IN list nonempty without selecting the homepage when no IDs are requested.
+	$bindings = $ids ?: array( 0 );
+	$args = array( (int) $tasks_only, (int) get_option( 'llq_links_first_report', 1 ), (int) $include_passed, (int) ! empty( $ids ) );
 	// A range on (run_id,wanted) rescans all body hashes per post on some MySQL plans.
 	// The primary key starts with (run_id,source_id,wanted).
 	// The index hint below is literal MySQL syntax; SQLite treats it as a comment.
@@ -580,17 +590,17 @@ function audit_results( bool $include_passed = false, bool $tasks_only = false )
 		) u ON u.source_id=a.post_id
 		WHERE %d = 1 OR copies.link_key IS NOT NULL OR u.source_id IS NOT NULL OR d.desc_key IS NOT NULL
 			OR a.findings <> 0 OR a.missing = 1 OR a.conflict <> '' OR g.title_key IS NOT NULL
-		ORDER BY a.post_id", (int) $tasks_only, (int) get_option( 'llq_links_first_report', 1 ), (int) $include_passed ), ARRAY_A );
+			OR ( %d = 1 AND a.post_id IN (" . implode( ',', array_fill( 0, count( $bindings ), '%d' ) ) . ") )
+		ORDER BY a.post_id", array_merge( $args, $bindings ) ), ARRAY_A );
 	if ( $wpdb->last_error ) {
 		return audit_db_error();
 	}
 	$wpdb->flush();
-	// Task summaries only need to distinguish one URL from multiple URLs.
-	return audit_format_results( $matches, $include_passed, $tasks_only ? $matches : null );
+	return audit_format_results( $matches, $include_passed, $tasks_only || $presence_only ? $matches : null, array_fill_keys( $ids, true ) );
 }
 
 /** 列表仅查询当前页。标题同组成员只用于判断是否存在不同网址。 */
-function audit_format_results( array $matches, bool $include_passed, ?array $title_peers = null ): array {
+function audit_format_results( array $matches, bool $include_passed, ?array $title_peers = null, array $keep = array() ): array {
 	$results = array();
 	$title_urls = array();
 	foreach ( $title_peers ?? $matches as $row ) {
@@ -606,8 +616,8 @@ function audit_format_results( array $matches, bool $include_passed, ?array $tit
 		$issues = audit_issue_codes( $distinct > 1, (bool) $row['missing'], '' !== $row['conflict'], (int) $row['findings'], ! empty( $row['shared_desc'] ) );
 		if ( $row['body_group'] ) { $issues[] = 'same_body'; }
 		if ( $row['no_incoming'] ) { $issues[] = 'no_incoming'; }
-		if ( ! $include_passed && ! $issues ) { continue; }
 		$id = (int) $row['post_id'];
+		if ( ! $include_passed && ! $issues && ! isset( $keep[ $id ] ) ) { continue; }
 		$results[ $id ] = array(
 			'id'      => $id,
 			'type'    => $row['content_type'],

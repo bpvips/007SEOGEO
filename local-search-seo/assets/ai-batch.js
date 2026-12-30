@@ -67,7 +67,8 @@
 			const ascii = (txt.match(/[\x00-\x7F]/g) || []).length;
 			chars += Math.ceil(ascii / 3) + Array.from(txt).length - ascii;
 		}
-		return todo.length + ' 页，最多 ' + todo.length + ' 次请求。材料约 ' + chars + ' tokens，不含系统提示。每页输出上限 ' + data.max_tokens + ' tokens。今日剩余 ' + data.remaining + ' 次。';
+		const output = data.max_tokens > 0 ? '每页输出上限 ' + data.max_tokens + ' tokens' : '每页输出由模型服务决定';
+		return todo.length + ' 页，最多 ' + todo.length + ' 次请求。材料约 ' + chars + ' tokens，不含系统提示。' + output + '。今日剩余 ' + data.remaining + ' 次。';
 	}
 	function sync() {
 		const count = ids().length;

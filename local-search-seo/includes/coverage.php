@@ -255,6 +255,25 @@ function coverage_part( array $state, int $offset ): string {
 	return coverage_cache_key() . '_' . $state['run'] . '_' . intdiv( $offset, coverage_block_size( $state ) );
 }
 
+/** Prime at most 16 stored parts. Core still handles expiry, filters and missing rows in get_transient(). */
+function coverage_prime_parts( array $state, int $offset ): void {
+	$size = coverage_block_size( $state );
+	$span = 16 * $size;
+	if ( $offset % $span || $offset + $size >= $state['cursor'] ) { return; }
+	if ( ! function_exists( 'wp_prime_option_caches' ) || ! function_exists( 'wp_using_ext_object_cache' )
+		|| ! function_exists( 'wp_installing' ) || wp_using_ext_object_cache() || wp_installing() ) { return; }
+
+	// Match the DB-backed branch of get_transient(). Do not collect or unserialize the entire report here.
+	$options = array();
+	$end = min( $state['cursor'], $offset + $span );
+	for ( $i = $offset; $i < $end; $i += $size ) {
+		$key = coverage_part( $state, $i );
+		$options[] = '_transient_' . $key;
+		$options[] = '_transient_timeout_' . $key;
+	}
+	wp_prime_option_caches( $options );
+}
+
 function coverage_step( string $command, string $run, int $cursor ) {
 	$state = coverage_state();
 	if ( $run !== ( $state['run'] ?? '' ) || $cursor !== ( $state['cursor'] ?? 0 ) ) {

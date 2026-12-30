@@ -3,7 +3,7 @@
   <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
   <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
   <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
-  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip"><strong>下载 1.20.1 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip"><strong>下载 1.21.1 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
 </div>
 
 ![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
@@ -23,13 +23,13 @@
 - **商品属性待核对**　查看本轮同类商品常见的属性名和样本依据。没有可靠资料时可以留空。
 - **空分类入口**　进入「内链与死链」，从仍指向空列表的页面着手。分类返回 200 时不会因为商品暂缺而被当作 404。
 
-[检查与处理教程](docs/guide.zh-CN.md#public-comparison) · [验证范围](docs/development.md#checks-1201)
+[检查与处理教程](docs/guide.zh-CN.md#public-comparison) · [验证范围](docs/development.md#checks-1211)
 
 ## 目录第二页缺少规范网址时怎么处理？
 
 先打开实际的第 2 页，把完整网址填到「系统设置 → 公开输出 → 类型目录、分类与标签分页」。确认总页数，按需勾选标题或描述页码。插件会逐页核对可见链接、标签和模板支持。只有确认后才处理这组分页。可单独恢复默认。
 
-- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1201)
+- [分页操作与兼容条件](docs/guide.zh-CN.md#目录和分页) · [核对分享标签与缓存证据](docs/guide.zh-CN.md) · [本版测试边界](docs/development.md#checks-1211)
 
 ## 怎样处理一批页面
 
@@ -41,6 +41,8 @@
 [查看批量操作截图](docs/images/1.20.0/batch120.png) · [操作教程](docs/guide.zh-CN.md#seo-operations) · [English walkthrough](docs/guide.md#seo-operations)
 
 ## 可选的 AI 优化
+
+**需要解除原来的 2,000 Token 上限？** 在「系统设置 → AI 接入 → 今日用量 → 单次输出 Token」把「单页与批量 SEO」改成「跟随模型」并保存。插件将省略请求中的 max_tokens。实际长度仍受模型和服务商限制。[设置截图与注意事项](docs/ai.zh-CN.md#output-tokens)
 
 **接入已启用，编辑器却找不到 AI？** 打开「系统设置 → AI 接入」，检查是否至少勾选一项功能。点击「添加常用三项」可一并选择标题建议、描述建议和内容诊断。保存后刷新编辑页，展开「AI 页面分析」。保存设置不会调用模型。
 
@@ -116,7 +118,7 @@
 
 ## 安装与首次检查
 
-1. 备份站点文件和数据库。下载 [007SEOGEO-1.20.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+1. 备份站点文件和数据库。下载 [007SEOGEO-1.21.1.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
 2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
 3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
 4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
@@ -125,10 +127,10 @@
 
 ## 版本与更新
 
-**1.20.1** 修复批量 AI 全选与清空。总览分开显示站内待办、公开建议和待核对的历史记录。内链抽查后自动更新列表。[查看总览](docs/images/1.20.1/overview.png) · [核对手填值和公开结果](docs/ai.zh-CN.md#compare-fields)
+**1.21.1** 新增[单次输出 Token 设置](docs/ai.zh-CN.md#output-tokens)，文字和图片可分别选择跟随模型或自定义上限。合并了 1.21.0 的总览、网站检查和内链报告性能优化。可从 1.20.1 直接升级。
 
 - GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
-- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.1) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.21.1) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
 
 ## 数据与隐私
 
@@ -145,7 +147,7 @@
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.20.1.zip
+python tests/build-release.py 007SEOGEO-1.21.1.zip
 ```
 
 [开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)

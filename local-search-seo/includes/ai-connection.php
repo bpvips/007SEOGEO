@@ -41,6 +41,13 @@ function valid_analysis_limit( $limit ): bool {
 		&& (int) $limit <= MAX_ANALYSIS_LIMIT;
 }
 
+/** Accept zero only as an explicit instruction to use the provider default. */
+function valid_output_tokens( $value ): bool {
+	return ( is_string( $value ) || is_int( $value ) )
+		&& preg_match( '/^(?:0|[1-9][0-9]{0,9})$/D', (string) $value )
+		&& false !== filter_var( $value, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => MAX_OUTPUT_TOKENS ) ) );
+}
+
 /** Keep the browser-to-admin hop protected as well as the remote request. */
 function secure_admin(): bool {
 	if ( is_ssl() && 'https' === wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_SCHEME ) ) {
@@ -53,6 +60,8 @@ function secure_admin(): bool {
 /** One configuration per site. Never register the credential for REST or settings export. */
 function settings(): array {
 	$stored = get_option( OPTION, array() );
+	// Upgrades keep the old request sizes without writing to the option on read.
+	$existing = is_array( $stored ) && ! empty( $stored );
 	$config = array_merge(
 		array(
 			'enabled'     => false,
@@ -62,13 +71,18 @@ function settings(): array {
 			'secret'      => '',
 			'features'    => array(),
 			'operators'   => array(),
-			'daily_limit' => DEFAULT_ANALYSIS_LIMIT,
+			'daily_limit'   => DEFAULT_ANALYSIS_LIMIT,
+			'output_tokens' => $existing ? SEO_TOKENS : 0,
+			'image_tokens'  => $existing ? IMAGE_TOKENS : 0,
 		),
 		is_array( $stored ) ? $stored : array()
 	);
 	$config['features'] = is_array( $config['features'] ) ? ordered_features( $config['features'] ) : array();
 	$config['operators'] = is_array( $config['operators'] ) ? array_values( array_intersect( array( 'batch', 'alt' ), array_filter( $config['operators'], 'is_string' ) ) ) : array();
 	$config['daily_limit'] = valid_analysis_limit( $config['daily_limit'] ) ? (int) $config['daily_limit'] : DEFAULT_ANALYSIS_LIMIT;
+	foreach ( array( 'output_tokens' => SEO_TOKENS, 'image_tokens' => IMAGE_TOKENS ) as $field => $fallback ) {
+		$config[ $field ] = valid_output_tokens( $config[ $field ] ) ? (int) $config[ $field ] : $fallback;
+	}
 	return $config;
 }
 
@@ -124,7 +138,9 @@ function saved_state( array $config ): array {
 		'model'       => $config['model'],
 		'features'    => $config['features'] ?? array(),
 		'operators'   => $config['operators'] ?? array(),
-		'daily_limit' => $config['daily_limit'] ?? DEFAULT_ANALYSIS_LIMIT,
+		'daily_limit'   => $config['daily_limit'] ?? DEFAULT_ANALYSIS_LIMIT,
+		'output_tokens' => $config['output_tokens'] ?? SEO_TOKENS,
+		'image_tokens'  => $config['image_tokens'] ?? IMAGE_TOKENS,
 	);
 }
 
@@ -217,6 +233,13 @@ function process( array $input ) {
 		}
 		$config['daily_limit'] = (int) $input['daily_limit'];
 	}
+	foreach ( array( 'output_tokens' => '文字分析', 'image_tokens' => '图片说明' ) as $field => $label ) {
+		if ( ! array_key_exists( $field, $input ) ) { continue; }
+		if ( ! valid_output_tokens( $input[ $field ] ) ) {
+			return new \WP_Error( 'tokens', sprintf( '%s的输出上限无效。请选择跟随模型，或填写 1 至 %d 的整数。', $label, MAX_OUTPUT_TOKENS ) );
+		}
+		$config[ $field ] = (int) $input[ $field ];
+	}
 	$config['enabled']  = true;
 	$config['provider'] = $service;
 	$config['base']     = $base;
@@ -234,8 +257,8 @@ function ajax(): void {
 		wp_send_json_error( array( 'message' => '无管理权限或会话已过期，请刷新后重试。' ), 403 );
 	}
 	$input = array();
-	foreach ( array( 'stamp', 'operation', 'enabled', 'confirmed', 'provider', 'base', 'model', 'key', 'features', 'operators', 'daily_limit' ) as $field ) {
-		if ( in_array( $field, array( 'features', 'operators', 'daily_limit' ), true ) && ! isset( $_POST[ $field ] ) ) { continue; }
+	foreach ( array( 'stamp', 'operation', 'enabled', 'confirmed', 'provider', 'base', 'model', 'key', 'features', 'operators', 'daily_limit', 'output_tokens', 'image_tokens' ) as $field ) {
+		if ( in_array( $field, array( 'features', 'operators', 'daily_limit', 'output_tokens', 'image_tokens' ), true ) && ! isset( $_POST[ $field ] ) ) { continue; }
 		// Reject controls, invalid encoding and arrays. Do not rewrite case-sensitive credentials or IDs.
 		$value = filter_var( wp_unslash( $_POST[ $field ] ?? '' ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/^[^\x00-\x1f\x7f]{0,1024}$/uD' ) ) );
 		if ( ! is_string( $value ) ) {

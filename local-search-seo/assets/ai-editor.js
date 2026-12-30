@@ -45,6 +45,9 @@
 				!sheet.hidden ? '收起' : !output.hidden ? '查看本次建议' : '预览发送内容';
 			open.classList.toggle('llq-ai-pending', undo.size > 0);
 		}
+		function outputLimit() {
+			return preview.max_tokens > 0 ? '输出上限 ' + preview.max_tokens + ' tokens' : '输出由模型服务决定';
+		}
 		function controls() {
 			const count = Array.from(excerpt.value).length;
 			const invalid = !excerpt.value.trim() || count > 3200;
@@ -90,8 +93,8 @@
 			const ascii = (text.match(/[\x00-\x7F]/g) || []).length;
 			const low = Math.ceil(ascii / 4) + size - ascii;
 			const high = Math.ceil(ascii / 3) + (size - ascii) * 2;
-			get('estimate').textContent = '预览材料约 ' + low + '–' + high + ' tokens（不含系统提示），输出上限 ' +
-				preview.max_tokens + ' tokens。费用以服务商账单为准。';
+			get('estimate').textContent = '预览材料约 ' + low + '–' + high + ' tokens（不含系统提示），' +
+				outputLimit() + '。费用以服务商账单为准。';
 		}
 		function jump(node) {
 			node.focus({preventScroll:true});
@@ -475,7 +478,7 @@
 				const segment = preview.parts > 1 ? ' · 第 ' + (preview.part + 1) + ' 段' : '';
 				const extra = explain?.checked ? '\n附带本站检查项：' + Object.values(preview.checks).join('、') : '';
 				const related = review.refs() ? '\n附带所选 ' + review.refs().split(',').length + ' 页的名称、目标词、摘要与链接状态。' : '';
-				if (!window.confirm(tasks + segment + extra + related + '\n' + preview.base + '\n' + preview.model + '\n\n' + prompt)) return;
+				if (!window.confirm(tasks + segment + extra + related + '\n' + preview.base + '\n' + preview.model + ' · ' + outputLimit() + '\n\n' + prompt)) return;
 				body.set('features', keys.join(','));
 				if (review.refs()) body.set('refs', review.refs());
 				body.set('stamp', preview.stamp);

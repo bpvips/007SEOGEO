@@ -11,6 +11,7 @@ namespace LocalSearchSEO {
 namespace LocalSearchSEO\AI {
 	const OPTION = 'fixture_connection';
 	const USAGE = 'fixture_usage';
+	const IMAGE_TOKENS = 256;
 	function operator_enabled( $task ) { return 'alt' === $task && $GLOBALS['active']; }
 	function settings() { return $GLOBALS['config']; }
 	function stamp( $cfg ) { return wp_hash( json_encode( $cfg ) ); }
@@ -25,11 +26,15 @@ namespace LocalSearchSEO\AI {
 		return array();
 	}
 	function record_tokens( $u, $n ) { $GLOBALS['counted'] = $n; }
-	function api_request( $base, $key, $model, $messages, $limit ) {
+	function api_request( $base, $key, $model, $messages, $limit, $purpose ) {
 		$GLOBALS['sent'][] = $messages;
-		return array( 'body' => 'fixture', 'limit' => $limit, 'code' => 200 );
+		$GLOBALS['image_request'] = array( $limit, $purpose );
+		return array( 'body' => 'fixture', 'limit' => 65536, 'code' => 200 );
 	}
-	function checked_response() { return $GLOBALS['response']; }
+	function checked_response( $code, $body, $list, $bytes, $tokens ) {
+		$GLOBALS['response_tokens'] = $tokens;
+		return $GLOBALS['response'];
+	}
 }
 namespace {
 	use LocalSearchSEO as L;
@@ -38,10 +43,13 @@ namespace {
 	define( 'ABSPATH', isset( $argv[1] ) ? rtrim( $argv[1], '/\\' ) . '/' : __DIR__ . '/' );
 	define( 'MINUTE_IN_SECONDS', 60 );
 	class WP_Error {
-		private $code;
-		function __construct( $code, $message ) { $this->code = $code; }
+		private $code, $message, $data;
+		function __construct( $code, $message, $data = null ) {
+			$this->code = $code; $this->message = $message; $this->data = $data;
+		}
 		function get_error_code() { return $this->code; }
-		function get_error_message() { return 'Error'; }
+		function get_error_message() { return $this->message; }
+		function get_error_data() { return $this->data; }
 	}
 	class WP_Post {
 		public $post_status = 'publish', $post_password = '', $post_content = '';
@@ -146,6 +154,28 @@ namespace {
 		$bad = $response;
 		$bad['choices'][0]['message']['content'] = '{"alt":"one","alt":"other"}';
 		image_check( '' === L\image_suggestion_answer( $bad, 'fixture-only' ), 'reject repeated member' );
+		$bad = $response;
+		$bad['choices'][0]['finish_reason'] = 'length';
+		image_check( '' === L\image_suggestion_answer( $bad, 'fixture-only' ), 'reject truncated answer even if JSON parses' );
+
+		// These are offline calls into the actual send path, stopping at the transport stub.
+		$parameters = array( 'daily_limit' => 6, 'output_tokens' => 3131 ) + $config;
+		foreach ( array( null, 0, 16, 2000, 8192 ) as $tokens ) {
+			if ( null !== $tokens ) { $parameters['image_tokens'] = $tokens; }
+			$alt = L\image_suggestion_send( 'fixture', $parameters );
+			$expected = $tokens ?? 256;
+			image_check( ! is_wp_error( $alt ) && array( $expected, 'image' ) === $image_request, 'independent image cap and request type' );
+			image_check( $expected === $response_tokens, 'response validation receives actual image budget' );
+		}
+		$response = new WP_Error( 'incomplete', '图片输出已截断', array( 'tokens' => 53 ) );
+		$fail = L\image_suggestion_send( 'fixture', $parameters );
+		image_check( is_wp_error( $fail ) && $response === $fail && 53 === $counted && 6 === count( $sent ), 'preserve truncation reason and account for usage once' );
+		$parameters['image_tokens'] = 0;
+		$fail = L\image_suggestion_send( 'fixture', $parameters );
+		image_check( is_wp_error( $fail ) && 'limit' === $fail->get_error_code() && 6 === count( $sent ), 'model defaults do not disable daily quota' );
+		$calls = 0;
+		$sent = array();
+		$response = $answer( '白色仪器放在木桌上' );
 		foreach ( array( 'allowed', 'active', 'nonce', 'method', 'consent' ) as $name ) {
 			$allowed = 'allowed' !== $name;
 			$active = 'active' !== $name;
@@ -185,6 +215,10 @@ namespace {
 				$make( 255 );
 				image_check( is_wp_error( $send( $sample['ticket'] ) ) && ! $sent, 'changed image' );
 				$sample = $preview();
+				$config['image_tokens'] = 0;
+				$invalidated = $send( $sample['ticket'] );
+				image_check( is_wp_error( $invalidated ) && 'stale' === $invalidated->get_error_code() && ! $sent, 'changed image limit invalidates existing consent' );
+				unset( $config['image_tokens'] );
 				$uid = 2;
 				image_check( is_wp_error( $send( $sample['ticket'] ) ) && ! $sent, 'different user' );
 				$uid = 1;

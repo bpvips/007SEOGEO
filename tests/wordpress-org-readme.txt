@@ -52,6 +52,8 @@ By default, checks and answer templates stay local. Public inspection reads page
 
 AI access is disabled by default. In Settings > AI 接入 an administrator may opt in to Linglingqi (https://newapi.bpvips.com/, API https://newapi.bpvips.com/v1) or choose a trusted OpenAI-compatible HTTPS endpoint. Check your provider's terms, privacy practices and pricing before connecting. For a custom provider, consult that provider directly.
 
+Text analysis (including batch) and image Alt requests have separate output limits. New configurations use the service default by omitting max_tokens. Older configurations retain 2,000 tokens for text and 256 for images until changed. Larger responses can cost more. The connection test and daily call limit are separate.
+
 Only an explicit, confirmed action contacts the selected provider. GET /models sends the API key to list available model IDs. POST /chat/completions sends the key, model ID, fixed message "Reply with OK.", stream=false and max_tokens=16 to check for a text response. A test may incur charges. The service sees the server IP. Saving settings does not contact any model. Keys are encrypted in site options using WordPress security material. Disabling retains the configuration. Deleting it removes the stored key but does not revoke it at the provider.
 
 Nine optional AI analysis features are individually off by default. An administrator who can edit the page may request title, description, focus phrase, search intent, content diagnosis, local issue explanations, sentence rewrites, internal links or possible topic overlap. After confirmation, POST /chat/completions sends the key, model ID, instructions, generation parameters, page name, SEO title, description, focus phrase and up to 3,200 characters of reviewed body text to the chosen service. When issue explanations are selected, up to five local check codes and their labels are also sent. For internal links or overlap, the administrator must first select candidate pages. Only their temporary reference numbers, names, focus phrases, short summaries and existing link status are added. No candidate post ID or permalink is submitted. Long text can be reviewed one segment at a time. Rewrites are for comparison or copying only. Remove sensitive information before sending. Fees may apply. Suggestions require manual adoption and saving. The plugin caches encrypted suggestions for 30 minutes per user and page and records daily aggregate usage on this site. Up to eight encrypted analysis summaries and adoption records per user and page are cached for up to 30 days.
@@ -63,6 +65,14 @@ Bulk AI tasks are separate opt-ins. The selected provider receives one confirmed
 The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php adapts parts of Slim SEO 4.11.7, copyright (C) 2010-2025 Tran Ngoc Tuan Anh, under GPLv3. [Upstream source](https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags). This is an independent derivative work. The full license is in LICENSE.txt.
 
 == Changelog ==
+
+= 1.21.1 =
+* Choose the provider default (omit max_tokens) or a per-request output limit separately for SEO text and image suggestions. Existing connections keep the former limits. No automatic retries or partial suggestions.
+* Includes the dashboard and report performance improvements from 1.21.0.
+
+= 1.21.0 =
+* Reduce memory use for dashboard heading checks and batch reads for visible audit rows.
+* Limit redundant permalink lookups and prime database-backed public and internal link report parts in small batches. Keep the existing expiration and missing-data checks.
 
 = 1.20.1 =
 * Fix select-all, deselection and preview availability for batch AI. Show separate local and public findings, recent and historical heading checks and updated link paths.

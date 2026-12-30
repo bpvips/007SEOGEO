@@ -240,10 +240,26 @@ if ( ! function_exists( 'sodium_crypto_secretbox' ) || ! function_exists( 'sodiu
 	reject( array( 'force' => 'yes' ), 'limit' );
 	reject( array( 'body' => 'Changed input' ), 'limit' );
 	probe( AI\analyze( $post, $run )['cached'] && 38 === AI\usage_today()['tokens'] && ! $wpdb->busy, 'free cache at limit' );
+	$options[ AI\OPTION ]['output_tokens'] = 8192;
+	reject( array(), 'stale' );
+	$new_preview = AI\analyze( $post, $preview );
+	probe( 8192 === $new_preview['max_tokens'] && $new_preview['stamp'] !== $run['stamp'], 'new output cap invalidates old sample' );
+	reject( array( 'stamp' => $new_preview['stamp'] ), 'limit' );
+	probe( 2 === count( $calls ), 'old cached reply cannot bypass a changed budget' );
+	$options[ AI\OPTION ] = $config;
 	$day = '2026-01-03';
+	$options[ AI\OPTION ]['output_tokens'] = 0;
+	$automatic = AI\analyze( $post, $preview );
+	$uncapped = AI\analyze( $post, array( 'stamp' => $automatic['stamp'] ) + $run );
+	probe( 0 === $automatic['max_tokens'] && ! $uncapped['cached'] && ! array_key_exists( 'max_tokens', $calls[2] ), 'automatic mode omits max_tokens for real analysis' );
+	$options[ AI\OPTION ]['output_tokens'] = 8192;
+	$custom = AI\analyze( $post, array( 'stamp' => $new_preview['stamp'] ) + $run );
+	probe( ! $custom['cached'] && 8192 === $calls[3]['max_tokens'], 'custom mode forwards selected limit to SEO' );
+	$options[ AI\OPTION ] = $config;
+	$day = '2026-01-04';
 	$answer = '{}';
 	reject( array( 'force' => 'yes' ), 'suggestions' );
-	probe( 3 === count( $calls ) && ! $wpdb->busy && 1 === AI\usage_today()['calls'] && 19 === AI\usage_today()['tokens'], 'failed parse counts returned usage and releases lock' );
+	probe( 5 === count( $calls ) && ! $wpdb->busy && 1 === AI\usage_today()['calls'] && 19 === AI\usage_today()['tokens'], 'failed parse counts returned usage and releases lock' );
 }
 echo 'AI analysis: ' . $checks . " passed\n";
 }

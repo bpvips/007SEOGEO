@@ -48,6 +48,10 @@ function render(): void {
 	$usage  = function_exists( __NAMESPACE__ . '\usage_today' ) ? usage_today() : null;
 	$labels = feature_labels();
 	$copy   = feature_descriptions();
+	$token_fields = array(
+		'output_tokens' => array( '单页与批量 SEO', SEO_TOKENS ),
+		'image_tokens'  => array( '图片说明（Alt）', IMAGE_TOKENS ),
+	);
 	$icons  = array( 'inspect', 'guide', 'paths' );
 	$types  = array();
 	foreach ( \LocalSearchSEO\audit_content_types() as $type ) {
@@ -192,6 +196,24 @@ function render(): void {
 							<p class="llq-ai-caption"><?php if ( $usage['calls'] > $usage['unknown'] ) { echo '已知用量 ' . esc_html( number_format_i18n( $usage['tokens'] ) ) . ' tokens。'; } ?>
 								<?php if ( $usage['unknown'] ) { echo (int) $usage['unknown'] . ' 次未返回用量。'; } ?></p>
 						<?php endif; ?>
+						<fieldset class="llq-ai-token-limits" data-ai-tokens disabled aria-labelledby="llq-ai-tokens-heading">
+							<h4 id="llq-ai-tokens-heading">单次输出 Token</h4>
+							<?php foreach ( $token_fields as $name => list( $label, $preset ) ) : ?>
+								<?php $cap = (int) $state[ $name ]; ?>
+								<div class="llq-ai-token-row">
+									<label for="llq-ai-<?php echo esc_attr( $name ); ?>-mode"><?php echo esc_html( $label ); ?></label>
+									<select id="llq-ai-<?php echo esc_attr( $name ); ?>-mode" name="<?php echo esc_attr( $name ); ?>_mode" aria-describedby="llq-ai-tokens-note">
+										<option value="model" <?php selected( 0 === $cap ); ?>>跟随模型</option>
+										<option value="custom" <?php selected( $cap > 0 ); ?>>自定义</option>
+									</select>
+									<input type="number" name="<?php echo esc_attr( $name ); ?>" min="1" max="<?php echo (int) MAX_OUTPUT_TOKENS; ?>" step="1" inputmode="numeric" required
+										aria-label="<?php echo esc_attr( $label . '单次输出 Token 上限' ); ?>" aria-describedby="llq-ai-tokens-error llq-ai-tokens-note"
+										data-preset="<?php echo (int) $preset; ?>" value="<?php echo (int) ( $cap ?: $preset ); ?>" <?php echo $cap ? '' : 'hidden disabled'; ?>>
+								</div>
+							<?php endforeach; ?>
+							<p id="llq-ai-tokens-error" data-ai-token-error role="alert" hidden>自定义上限请填写 1 至 <?php echo esc_html( number_format_i18n( MAX_OUTPUT_TOKENS ) ); ?> 的整数。</p>
+							<p class="llq-ai-caption" id="llq-ai-tokens-note">跟随模型时不传 max_tokens，实际输出仍受服务商限制。此设置不改变每日次数和正文摘录长度。输出越长，费用可能越高。</p>
+						</fieldset>
 					</div>
 				</div>
 			</div>

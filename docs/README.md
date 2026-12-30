@@ -1,6 +1,6 @@
 # 007SEOGEO 文档中心
 
-[项目首页](../README.md) · [中文速查](../README.zh-CN.md) · [English](../README.en.md) · [下载 1.20.1](https://github.com/bpvips/007SEOGEO/releases/download/v1.20.1/007SEOGEO-1.20.1.zip) · [所有正式版本](https://github.com/bpvips/007SEOGEO/releases)
+[项目首页](../README.md) · [中文速查](../README.zh-CN.md) · [English](../README.en.md) · [下载 1.21.1](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip) · [所有正式版本](https://github.com/bpvips/007SEOGEO/releases)
 
 第一次用，建议先读[图文教程](tutorial.zh-CN.md)。先让插件读取一个公开页面，再决定是否修改。需要某个按钮的操作细节时，查[完整手册](guide.zh-CN.md)。
 

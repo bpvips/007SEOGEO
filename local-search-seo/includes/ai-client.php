@@ -6,6 +6,8 @@ defined( 'ABSPATH' ) || exit;
 const OFFICIAL = 'https://newapi.bpvips.com/v1';
 const TEST_MESSAGE = 'Reply with OK.';
 const TEST_TOKENS = 16;
+const IMAGE_TOKENS = 256;
+const MAX_OUTPUT_TOKENS = 2147483647;
 const MODEL_LIMIT = 1000;
 
 require_once __DIR__ . '/ai-seo-model.php';
@@ -38,43 +40,44 @@ function request( string $operation, string $base, string $key, string $model ) 
 		return new \WP_Error( 'invalid', '请检查接口、密钥和模型 ID。' );
 	}
 	$messages = $list ? array() : array( array( 'role' => 'user', 'content' => TEST_MESSAGE ) );
-	$reply    = api_request( $base, $key, $model, $messages, TEST_TOKENS );
+	$reply    = api_request( $base, $key, $model, $messages, TEST_TOKENS, $operation );
 	return is_wp_error( $reply ) ? $reply : parse_response( $reply['code'], $reply['body'], $list, $key, $reply['limit'] );
 }
 
-/** One explicit action, one request. Empty messages select GET /models. */
-function api_request( string $base, string $key, string $model, array $messages, int $tokens ) {
-	$list = ! $messages;
-	if ( '' === $base || base_url( $base ) !== $base || ! valid_key( $key )
-		|| ( ! $list && ( ! valid_model( $model ) || $tokens < 1 || $tokens > SEO_TOKENS ) ) ) {
+/** One explicit action per request. A zero budget omits max_tokens entirely. */
+function api_request( string $base, string $key, string $model, array $messages, int $tokens, string $purpose = 'seo' ) {
+	$list = 'models' === $purpose;
+	if ( ! in_array( $purpose, array( 'seo', 'image', 'models', 'test' ), true )
+		|| $list !== empty( $messages ) || ( 'test' === $purpose && TEST_TOKENS !== $tokens )
+		|| '' === $base || base_url( $base ) !== $base || ! valid_key( $key )
+		|| ( ! $list && ( ! valid_model( $model ) || $tokens < 0 || $tokens > MAX_OUTPUT_TOKENS ) ) ) {
 		return new \WP_Error( 'invalid', '请检查接口、密钥和模型 ID。' );
 	}
 	if ( ! function_exists( 'curl_init' ) || ! defined( 'CURLOPT_RESOLVE' ) || ! defined( 'CURLOPT_HTTP_CONTENT_DECODING' ) ) {
 		return new \WP_Error( 'transport', '请在服务器启用支持安全连接的 PHP cURL。' );
 	}
 	$url   = $base . ( $list ? '/models' : '/chat/completions' );
-	$limit = $list ? 1048576 : 65536;
+	// Keep transport memory bounded, including reasoning metadata from larger responses.
+	$limit = $list || 0 === $tokens || $tokens > SEO_TOKENS ? 1048576 : 65536;
 	$marker = wp_generate_uuid4();
 	$proxy_blocked = false;
 	$args  = array(
 		'method'              => $list ? 'GET' : 'POST',
-		'user-agent'          => $tokens === SEO_TOKENS ? '007SEOGEO-SEO' : ( $tokens === TEST_TOKENS ? '007SEOGEO-Connection-Test' : '007SEOGEO-Alt' ),
+		'user-agent'          => 'seo' === $purpose ? '007SEOGEO-SEO' : ( 'image' === $purpose ? '007SEOGEO-Alt' : '007SEOGEO-Connection-Test' ),
 		'headers'             => array( 'Accept' => 'application/json', 'Accept-Encoding' => 'identity', 'X-LLQ-Request' => $marker ),
 		'cookies'             => array(),
 		'redirection'         => 0,
 		'sslverify'           => true,
-		'timeout'             => $list ? 12 : ( $tokens === SEO_TOKENS ? 40 : 25 ),
+		'timeout'             => $list ? 12 : ( 'seo' === $purpose ? 40 : 25 ),
 		'limit_response_size' => $limit + 1,
 		'llq_ai_request'      => true,
 	);
 	if ( ! $list ) {
 		$args['headers']['Content-Type'] = 'application/json';
-		$args['body'] = wp_json_encode( array(
-			'model'      => $model,
-			'messages'   => $messages,
-			'max_tokens' => $tokens,
-			'stream'     => false,
-		) );
+		$payload = array( 'model' => $model, 'messages' => $messages );
+		if ( $tokens > 0 ) { $payload['max_tokens'] = $tokens; }
+		$payload['stream'] = false;
+		$args['body'] = wp_json_encode( $payload );
 		if ( false === $args['body'] ) {
 			return new \WP_Error( 'invalid', '请求编码失败，请检查输入内容。' );
 		}
@@ -147,7 +150,7 @@ function api_request( string $base, string $key, string $model, array $messages,
 }
 
 /** Internal envelope. The provider's raw JSON or error body must not reach the UI. */
-function checked_response( int $code, string $body, bool $list, int $limit ) {
+function checked_response( int $code, string $body, bool $list, int $limit, ?int $requested_tokens = null ) {
 	if ( 200 !== $code ) {
 		$reasons = array(
 			400 => '请核对模型 ID 和接口是否支持本次请求参数。',
@@ -168,6 +171,12 @@ function checked_response( int $code, string $body, bool $list, int $limit ) {
 		return new \WP_Error( 'format', '未收到有效的接口结果，请确认服务兼容 OpenAI 格式。' );
 	}
 	if ( ! $list ) {
+		if ( null !== $requested_tokens && 'length' === ( $json['choices'][0]['finish_reason'] ?? '' ) ) {
+			$tip = $requested_tokens > 0
+				? sprintf( '本次请求上限为 %d 个 Token。可在「系统设置 → AI 接入」调高上限或改为跟随模型。', $requested_tokens )
+				: '本次未指定输出上限。请核对服务商的默认额度、模型上下文或精简输入。';
+			return new \WP_Error( 'incomplete', '模型在达到长度限制时停止，未采用本次结果。' . $tip, array( 'tokens' => reported_tokens( $json ) ) );
+		}
 		$text = $json['choices'][0]['message']['content'] ?? null;
 		if ( ! is_string( $text ) || '' === trim( $text ) || ( isset( $json['choices'][0]['message']['role'] ) && 'assistant' !== $json['choices'][0]['message']['role'] ) ) {
 			return new \WP_Error( 'empty', '没有收到可验证的文本，请核对模型是否支持聊天及当前输出上限。本次可能计费。', array( 'tokens' => reported_tokens( $json ) ) );

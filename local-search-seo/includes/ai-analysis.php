@@ -87,7 +87,7 @@ function analysis_preview( \WP_Post $post, array $config, int $part = 0, bool $b
 		'model'      => $config['model'],
 		'limit'      => $config['daily_limit'],
 		'remaining'  => max( 0, $config['daily_limit'] - $usage['calls'] ),
-		'max_tokens' => SEO_TOKENS,
+		'max_tokens' => $config['output_tokens'] ?? SEO_TOKENS,
 		'redacted'   => $redacted,
 		'truncated'  => $truncated,
 	);

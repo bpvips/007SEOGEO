@@ -72,6 +72,15 @@ namespace {
 	$page = $snapshot['rows'][0];
 	probe( ! isset( $page['source'] ) && ! isset( $page['analysis'] ) && ! isset( $page['sample']['candidates'] ), 'minimal material' );
 	$send = array( 'stage' => 'run', 'id' => 7, 'stamp' => $page['stamp'], 'body' => $page['sample']['body'], 'confirmed' => true ) + $base;
+	$original = $options[ AI\OPTION ];
+	$options[ AI\OPTION ]['output_tokens'] = 0;
+	batch_reject( $send, 'previous plan cannot send after cap changes' );
+	$auto = AI\batch_process( $plan );
+	probe( 0 === $auto['max_tokens'], 'provider default in plan' );
+	$options[ AI\OPTION ]['output_tokens'] = 8192;
+	$limited = AI\batch_process( $plan );
+	probe( 8192 === $limited['max_tokens'] && $limited['rows'][0]['stamp'] !== $auto['rows'][0]['stamp'], 'custom cap bound to plan' );
+	$options[ AI\OPTION ] = $original;
 	batch_reject( array( 'confirmed' => false ) + $send, 'confirm first' );
 	batch_reject( array( 'stamp' => 'stale' ) + $send, 'bad signature' );
 	batch_reject( array( 'keys' => array( 'title' ) ) + $send, 'task change' );

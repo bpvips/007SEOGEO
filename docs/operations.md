@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.20.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.21.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
 

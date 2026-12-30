@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.20.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.21.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.20.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.21.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.20.1.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.20.1.zip
+python tests/build-release.py 007SEOGEO-1.21.1.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.21.1.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,16 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1211"></a>
+
+## 1.21.1 测试与范围 · Validation and limits
+
+- 运行 python tests/verify.py。[请求参数和选项](../tests/ai-tokens1211-probes.php)覆盖跟随模型、整数校验、旧站回退、凭据、并发保存和错误响应。另在 WordPress 核心 sodium_compat 或原生 Sodium 可用时复测保存与缓存路径。
+- [网站检查](../tests/audit-performance1210.php)核对同名组与当前页批量读取。[公开报告](../tests/coverage-performance1210.php)核对数据库暂存分块、过期、旧格式以及外部缓存旁路。1.21.0 为本地性能版本，这两项改进随 1.21.1 一起发布。
+- 隔离 WordPress 7.1.4 中拦截序列化的 HTTP 参数，复核单页、批量与图片建议、取消和截断。已有配置在 WordPress 6.8.3、7.1.4、7.2 从 1.20.1 覆盖升级保留。PHP 7.4 和 8.3 分别运行回归。目录构建单独检查。
+
+The tests use controlled fixtures with no live model calls. The reported output cap is a request parameter. It cannot guarantee that a provider will accept a particular value or generate a complete reply.
 
 <a id="checks-1201"></a>
 

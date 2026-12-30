@@ -36,7 +36,7 @@ function render_overview(): void {
 	} );
 	$headings = array();
 	// A page with a public H1 issue can have a clean local report. Keep the usual segment memory guard.
-	$issues = $ready && ! $segments ? audit_results( (bool) $pending_h1 ) : null;
+	$issues = $ready && ! $segments ? audit_results( false, false, true, array_keys( $pending_h1 ) ) : null;
 	if ( is_array( $issues ) ) {
 		if ( $pending_h1 || $heading_samples ) {
 			$selected = array_intersect_key( $issues, $pending_h1 + array_flip( array_column( $heading_samples, 'id' ) ) );

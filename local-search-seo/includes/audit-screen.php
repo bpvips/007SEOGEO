@@ -373,7 +373,7 @@ function render_audit_screen() {
 	}
 	if ( $segments ) { $args['audit_segment'] = min( $segments, max( 1, $args['audit_segment'] ?? 1 ) ); }
 	else { unset( $args['audit_segment'] ); }
-	$report = $segments ? audit_segment_rows( $state, $args['audit_segment'], $item ) : audit_results( true, $tracking );
+	$report = $segments ? audit_segment_rows( $state, $args['audit_segment'], $item ) : audit_results( true, $tracking, true );
 	$error = is_wp_error( $report );
 	$summary = $error || $segments ? array() : audit_review_snapshot( $report, $state );
 	if ( $tracking ) {
@@ -593,6 +593,16 @@ function audit_row_matches( array $row, array $args ): bool {
 	return false !== stripos( audit_row_title( $row ), $search ) || false !== stripos( rawurldecode( $url ), $search ) || false !== stripos( $url, $search );
 }
 
+// Only warm the current page. Home and archive samples are not post IDs.
+function audit_prime_visible( array $visible ): void {
+	$ids = array();
+	foreach ( $visible as $row ) {
+		$id = (int) ( $row['id'] ?? 0 );
+		if ( $id > 0 && 'archive' !== ( $row['type'] ?? '' ) ) { $ids[ $id ] = $id; }
+	}
+	if ( $ids ) { _prime_post_caches( array_values( $ids ), false, true ); }
+}
+
 function render_audit_results( array $rows, array $args ): void {
 	$filtered = array_filter( $rows, static function ( $row ) use ( $args ) { return audit_row_matches( $row, $args ); } );
 	$preferences = array_intersect_key( $args, array( 'audit_size' => true, 'audit_sort' => true ) );
@@ -607,6 +617,7 @@ function render_audit_results( array $rows, array $args ): void {
 		return array( $order[$left['status']], audit_task_rank( $left['issues'] ), -$left['checked'] ) <=> array( $order[$right['status']], audit_task_rank( $right['issues'] ), -$right['checked'] );
 	} );
 	$visible = array_slice( $filtered, ( $page - 1 ) * $size, $size, true );
+	audit_prime_visible( $visible );
 	$types = array( 'home' => '首页', 'content' => '内容页', 'brand' => '机构与服务页' );
 	if ( optional_module( 'product' ) || in_array( 'product', array_column( $rows, 'type' ), true ) ) { $types['product'] = '商品页'; }
 	foreach ( array_unique( array_column( $rows, 'type' ) ) as $type ) {

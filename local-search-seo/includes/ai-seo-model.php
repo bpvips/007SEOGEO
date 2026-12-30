@@ -251,9 +251,11 @@ function suggest( array $config, array $features, array $sample ) {
 	if ( false !== strpos( $messages[1]['content'], $key ) ) {
 		return new \WP_Error( 'sample', '摘录可能包含密钥，请移除后再试。' );
 	}
-	$reply = api_request( $base, $key, $model, $messages, SEO_TOKENS );
+	$budget = $config['output_tokens'] ?? SEO_TOKENS;
+	if ( ! valid_output_tokens( $budget ) ) { return new \WP_Error( 'tokens', '请检查文字分析的输出上限。' ); }
+	$reply = api_request( $base, $key, $model, $messages, (int) $budget, 'seo' );
 	if ( is_wp_error( $reply ) ) { return $reply; }
-	$json = checked_response( $reply['code'], $reply['body'], false, $reply['limit'] );
+	$json = checked_response( $reply['code'], $reply['body'], false, $reply['limit'], (int) $budget );
 	if ( is_wp_error( $json ) ) { return $json; }
 	$tokens = reported_tokens( $json );
 	$choice = $json['choices'][0];

@@ -129,7 +129,7 @@ function batch_plan( array $data, array $allowed ) {
 	$cfg = settings();
 	return array(
 		'rows' => array_values( $rows ), 'base' => $cfg['base'], 'model' => $cfg['model'],
-		'remaining' => max( 0, $cfg['daily_limit'] - usage_today()['calls'] ), 'max_tokens' => SEO_TOKENS,
+		'remaining' => max( 0, $cfg['daily_limit'] - usage_today()['calls'] ), 'max_tokens' => $cfg['output_tokens'] ?? SEO_TOKENS,
 	);
 }
 

@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.20.1**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.21.1**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -190,7 +190,7 @@ Expand **我的优化记录** at the top of **AI 页面分析**. **管理功能*
 
 ### Usage, caching and disabling AI
 
-- The default daily limit is **20 analyses** across the site. Choose 1–500 per site-local calendar day. Selecting multiple tasks in a single analysis uses at most one model call. Model listing and connection tests do not use this allowance. The plugin reserves a slot before dispatch, so failed requests and timeouts can count. The input estimate excludes system instructions. Output is capped at 2,000 tokens. **今日用量** shows remaining analyses against the saved limit, reported usage and calls with missing usage. Check the provider's bill for actual costs.
+- The default daily limit is **20 analyses** across the site. Choose 1–500 per site-local calendar day. Selecting multiple tasks in a single analysis uses at most one model call. Model listing and connection tests do not use this allowance. The plugin reserves a slot before dispatch, so failed requests and timeouts can count. The input estimate excludes system instructions. Choose the provider default or a per-request [output token limit](#output-tokens). **今日用量** shows remaining analyses against the saved limit, reported usage and calls with missing usage. Check the provider's bill for actual costs.
 - Encrypted results can be reused for up to 30 minutes for the same user, page, configuration, segment, excerpt, selected candidates and tasks. Switching segments, changing the shortlist or a change in local findings can lead to a new call. **优先读取缓存** checks for a matching result first. A cache hit uses no allowance, even when the daily limit has been reached. If it expires, confirming can send a new request. **重新分析** explicitly bypasses the cache and may incur another charge. Reload the saved sample if the page or configuration changed.
 - Turn off individual tasks and save to keep the others. Turning off the main switch and selecting **保存并停用** retains your saved connection and preferences. The key is encrypted locally. Changing provider, endpoint or WordPress security keys may require re-entry. **删除密钥与配置** removes the local connection and resets the choices and limit. To revoke the key, use the provider's console. See the [AI guide in Chinese](ai.zh-CN.md).
 
@@ -213,6 +213,18 @@ Expand **我的优化记录** at the top of **AI 页面分析**. **管理功能*
 ## Read the evidence before editing
 
 The local count covers saved content. Review the public report separately. Open the H1 filter to distinguish recent findings from older observations that need checking again. A preview matching the public tag does not establish its source. Edit external fields in the theme, builder or SEO plugin responsible. A blank manual field may already have an automatically generated value.
+
+<a id="output-tokens"></a>
+
+## Configure AI output length
+
+In **系统设置 → AI 接入 → 今日用量 → 单次输出 Token**, select **跟随模型** (provider default) or **自定义** (positive integer) for SEO text and image Alt suggestions separately. Save, then reload any open analysis or batch previews. The text setting applies per page, including each request in a batch.
+
+The provider default omits the max_tokens parameter. Model context, provider defaults, billing, response validation, transport size and timeouts still apply. An incomplete reply is rejected without an automatic retry. Review the excerpt or change the setting before trying again.
+
+For upgrades, an existing connection starts at 2,000 tokens for text and 256 for images. New configurations start with the provider default. This does not affect the 3,200-character excerpt, daily request allowance or the 16-token connection probe.
+
+[Desktop example](images/1.21.1/custom-1440.png) · [Mobile example](images/1.21.1/model-390.png)
 
 <a id="seo-operations"></a>
 

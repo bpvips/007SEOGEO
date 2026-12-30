@@ -84,7 +84,9 @@ function site_link_depths( array $adjacent, int $start, array &$parents ): array
 
 /** Process the stored pages in chunks, without re-reading public URLs or loading every anchor at once. */
 function site_link_rows( array $state ): \Generator {
+	$prime = function_exists( __NAMESPACE__ . '\coverage_prime_parts' );
 	for ( $i = 0; $i < $state['cursor']; $i += coverage_block_size( $state ) ) {
+		if ( $prime ) { coverage_prime_parts( $state, $i ); }
 		$part = get_transient( coverage_part( $state, $i ) );
 		if ( ! is_array( $part ) ) { continue; }
 		foreach ( $part as $id => $row ) {

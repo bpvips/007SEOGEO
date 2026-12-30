@@ -23,6 +23,7 @@ function image_suggestion_panel(): void {
 	?>
 	<div class="llq-image-ai" data-llq-image-ai data-nonce="<?php echo esc_attr( wp_create_nonce( 'llq_image_alt' ) ); ?>"
 		data-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-remaining="<?php echo (int) $remaining; ?>"
+		data-max-tokens="<?php echo (int) ( $config['image_tokens'] ?? AI\IMAGE_TOKENS ); ?>"
 		data-stamp="<?php echo esc_attr( AI\stamp( $config ) ); ?>" data-host="<?php echo esc_attr( $config['base'] ); ?>" data-model="<?php echo esc_attr( $config['model'] ); ?>">
 		<strong>AI 图片说明</strong>
 		<p>勾选下方图片，先核对本地小图。确认后逐张发送给当前视觉模型，每张最多 1 次，可能收费。提示词要求只描述可见内容。请勿选择人物隐私、个人信息或保密资料。</p>
@@ -123,11 +124,13 @@ function image_suggestion_send( string $image, array $config ) {
 	) ) );
 	$usage = AI\reserve_analysis( $config['daily_limit'], mb_strlen( $prompt ) );
 	if ( is_wp_error( $usage ) ) { return $usage; }
-	$raw = AI\api_request( $config['base'], $key, $config['model'], $messages, 256 );
-	$json = is_wp_error( $raw ) ? $raw : AI\checked_response( $raw['code'], $raw['body'], false, $raw['limit'] );
+	$limit = (int) ( $config['image_tokens'] ?? AI\IMAGE_TOKENS );
+	$raw = AI\api_request( $config['base'], $key, $config['model'], $messages, $limit, 'image' );
+	$json = is_wp_error( $raw ) ? $raw : AI\checked_response( $raw['code'], $raw['body'], false, $raw['limit'], $limit );
 	if ( is_wp_error( $json ) ) {
 		$details = $json->get_error_data();
 		AI\record_tokens( $usage, $details['tokens'] ?? null );
+		if ( 'incomplete' === $json->get_error_code() ) { return $json; }
 		return new \WP_Error( 'provider', $json->get_error_message() . ' 请核对模型是否支持图片输入。' );
 	}
 	$tokens = AI\reported_tokens( $json );

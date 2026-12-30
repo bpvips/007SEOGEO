@@ -87,6 +87,7 @@ function coverage_compare( array $rows ): array {
 function coverage_report( array $state ): array {
 	$rows = array();
 	for ( $i = 0; $i < $state['cursor']; $i += coverage_block_size( $state ) ) {
+		coverage_prime_parts( $state, $i );
 		$part = get_transient( coverage_part( $state, $i ) );
 		if ( ! is_array( $part ) ) { continue; }
 		foreach ( $part as $offset => $row ) {

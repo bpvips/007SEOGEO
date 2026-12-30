@@ -4,6 +4,20 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.21.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.21.1) · 2026-12-30
+
+- **单次输出 Token**　单页和批量 SEO 共用文字设置，图片说明可独立选择。跟随模型时省略 max_tokens，自定义时按请求传入正整数。
+- **升级与费用**　新配置默认跟随模型。旧配置保留原来的 2,000 和 256。每日次数、连接测试、分段大小和写入前确认不变。
+- **发送前后**　先核对输出方式，变更后重新预览。模型达到长度限制时说明原因，不采用残缺结果，不自动重试。
+- **合并本地 1.21.0**　优化总览的历史 H1 与标题分组、网站检查可见行以及已保存公开报告和内链分块的加载。保留原有检查语义。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.21.1/007SEOGEO-1.21.1.zip.sha256) · [设置教程](docs/ai.zh-CN.md#output-tokens) · [升级说明](docs/updates.md)
+
+**English** · Select provider defaults or custom per-request token limits independently for SEO text and image Alt suggestions. Existing configurations retain their previous limits. Includes the local 1.21.0 performance improvements.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.20.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.20.1) · 2026-12-29
 
 - **批量 AI**　全选和取消后，实际选择、已选数量和预览按钮保持同步。取消变更会保留原选择与建议。

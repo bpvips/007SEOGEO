@@ -85,8 +85,8 @@
 #llq-ai-form .llq-ai-group-links h4 svg { background:#f0edff; color:#6751b4; }
 #llq-ai-form .llq-ai-switches { min-width:0; }
 @media (min-width:1250px) {
-	#llq-ai-form:has([value="custom"]:checked) .llq-ai-toggle { min-height:52px; }
-	#llq-ai-form:has([value="custom"]:checked) .llq-ai-group { padding-block:14px; }
+	#llq-ai-form:has(input[name="provider"][value="custom"]:checked) .llq-ai-toggle { min-height:52px; }
+	#llq-ai-form:has(input[name="provider"][value="custom"]:checked) .llq-ai-group { padding-block:14px; }
 }
 #llq-ai-form .llq-ai-toggle {
 	display:grid; grid-template-columns:74px minmax(0,1fr) auto; gap:4px 10px; align-items:center;
@@ -130,6 +130,28 @@
 #llq-ai-form [data-exhausted="yes"] progress::-webkit-progress-value { background:#d58024; }
 #llq-ai-form .llq-ai-limit { margin-top:14px; font-size:14px; font-weight:550; }
 #llq-ai-form .llq-ai-limit input { width:77px; min-height:34px; font-weight:500; margin-right:4px; }
+#llq-ai-form .llq-ai-token-limits {
+	margin-top:16px; border-top:1px solid var(--llq-divider); padding-top:14px;
+	container:llq-tokens / inline-size;
+}
+#llq-ai-form .llq-ai-token-row {
+	display:grid; grid-template-columns:minmax(0,1fr); align-items:center;
+	gap:6px 8px; margin-top:10px; font-size:13px; font-weight:500;
+}
+#llq-ai-form .llq-ai-token-row :is(select,input) {
+	box-sizing:border-box; width:100%; min-width:0; min-height:36px; margin:0; font-size:14px;
+}
+#llq-ai-form .llq-ai-token-row [aria-invalid="true"] { border-color:#a02b24; }
+#llq-ai-form [data-ai-token-error] { color:#a02b24; margin-top:8px; }
+@container llq-tokens (min-width:237px) {
+	#llq-ai-form .llq-ai-token-row { grid-template-columns:minmax(0,1fr) 108px; }
+	#llq-ai-form .llq-ai-token-row:has(input:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); }
+	#llq-ai-form .llq-ai-token-row:has(input:not([hidden])) label { grid-column:1/-1; }
+}
+@container llq-tokens (min-width:348px) {
+	#llq-ai-form .llq-ai-token-row:has(input:not([hidden])) { grid-template-columns:minmax(0,1fr) 108px 122px; }
+	#llq-ai-form .llq-ai-token-row:has(input:not([hidden])) label { grid-column:auto; }
+}
 #llq-ai-form .llq-ai-actions {
 	border:1px solid var(--llq-rule); border-radius:12px; margin-top:16px; padding:13px var(--ai-gap); background:#fff;
 	gap:12px; flex-wrap:wrap; box-shadow:var(--llq-shadow);

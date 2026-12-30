@@ -1,6 +1,6 @@
 # 007SEOGEO 功能全览
 
-**凌凌漆 SEO + GEO · 1.20.1**　[适用场景与优势](why.md) · [图解教程](tutorial.zh-CN.md) · [使用指南](guide.zh-CN.md) · [AI 单页与批量操作](ai.zh-CN.md) · [运行记录与排障](operations.zh-CN.md)
+**凌凌漆 SEO + GEO · 1.21.1**　[适用场景与优势](why.md) · [图解教程](tutorial.zh-CN.md) · [使用指南](guide.zh-CN.md) · [AI 单页与批量操作](ai.zh-CN.md) · [运行记录与排障](operations.zh-CN.md)
 
 搜索标题已保存，为什么公开网页仍显示旧标题？某个商品没有正文入链，访客真的找不到它吗？文章写了结论，读者能找到适用条件和出处吗？这三类问题分别需要检查**输出分工、实际访问路径和正文证据**。本页按问题列出入口和判断依据。
 
