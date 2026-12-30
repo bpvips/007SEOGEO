@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/seo-suites.php';
+
 function output_fields(): array {
 	return array( 'title', 'description', 'canonical', 'robots', 'keywords', 'dateUpdate', 'schema' );
 }
@@ -79,10 +81,7 @@ function render_editor_routing( int $id, bool $builder ): void {
 }
 
 function output_seo_providers(): array {
-	$providers = array();
-	if ( defined( 'WPSEO_VERSION' ) || function_exists( 'YoastSEO' ) ) { $providers[] = 'Yoast SEO'; }
-	if ( defined( 'RANK_MATH_VERSION' ) ) { $providers[] = 'Rank Math'; }
-	return $providers;
+	return array_values( seo_conflict_sources() );
 }
 
 function output_seo_provider(): string {

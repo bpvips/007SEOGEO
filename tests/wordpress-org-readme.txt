@@ -66,6 +66,10 @@ The metadata and excerpt logic in includes/frontend.php and includes/excerpt.php
 
 == Changelog ==
 
+= 1.22.0 =
+* Pause overlapping SEO output while another recognized SEO suite is active. Keep review and migration available. No automatic deactivation.
+* Preview and migrate selected per-page fields from Yoast SEO, Rank Math, SEOPress or The SEO Framework without deleting the source. Recheck pages and sitemaps after switching.
+
 = 1.21.1 =
 * Choose the provider default (omit max_tokens) or a per-request output limit separately for SEO text and image suggestions. Existing connections keep the former limits. No automatic retries or partial suggestions.
 * Includes the dashboard and report performance improvements from 1.21.0.

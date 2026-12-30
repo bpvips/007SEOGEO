@@ -209,7 +209,7 @@ function render_social_settings(): void {
 	foreach ( social_formats() as $key => $name ) {
 		echo '<p><label>' . esc_html( $name ) . ' <select name="' . esc_attr( $key ) . '"><option value="review">本站按页复检后确认</option><option value="external" ' . selected( ! empty( $settings['external'][$key] ), true, false ) . '>交给其他组件</option></select></label></p>';
 	}
-	echo '<p>更改分工后原授权失效。已检测到 Yoast 或 Rank Math 时，本插件暂停分享输出。</p>';
+	echo '<p>更改分工后原授权失效。检测到其他已启用的主 SEO 插件时，凌凌漆暂停分享输出。</p>';
 	if ( output_seo_provider() ) { echo '<p><strong>当前已暂停 · ' . esc_html( output_seo_provider() ) . '</strong></p>'; }
 	echo '<p>保存分工不会自动开启标签。请逐页核对标签与分享图，再确认补齐缺失组。 <a href="' . esc_url( inspection_url() . '#llq-share-batch' ) . '">批量检查分享标签</a></p>';
 	social_picker( 'image', (int) ( $settings['image'] ?? 0 ), '全站默认分享图片' );

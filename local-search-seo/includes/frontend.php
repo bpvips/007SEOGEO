@@ -44,6 +44,9 @@ function setup_frontend_request() {
 		return;
 	}
 
+	// Keep private and password-protected content safeguards above. Leave public metadata to the active suite.
+	if ( output_seo_provider() ) { return; }
+
 	if ( ! empty( social_profile( $id )['noimageindex'] ) && owns_output( 'robots', $id ) ) {
 		add_filter( 'wp_robots', __NAMESPACE__ . '\\social_robots', 99 );
 	}

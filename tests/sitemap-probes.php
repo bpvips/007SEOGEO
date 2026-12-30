@@ -109,6 +109,7 @@ $tests['shared_vendor_url_one_verified_entry'] = $primary === $sources['yoast'][
 $tests['empty_and_inconclusive_are_distinct'] = LocalSearchSEO\sitemap_result_label(['status'=>'可用','entries'=>0]) === '地图为空'
     && LocalSearchSEO\sitemap_result_label(['status'=>'未确认']) === '暂时无法验证';
 // The settings screen also builds hidden tabs. Merely rendering it must not scan any subtype.
+require ($argv[1] ?? __DIR__ . '/../local-search-seo') . '/includes/output.php';
 require ($argv[1] ?? __DIR__ . '/../local-search-seo') . '/includes/sitemap.php';
 function wp_sitemaps_get_server() { return $GLOBALS['server']; }
 function get_current_user_id() { return 7; }

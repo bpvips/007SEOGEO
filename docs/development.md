@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.21.1。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 1.22.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.21.1. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.22.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.21.1.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.21.1.zip
+python tests/build-release.py 007SEOGEO-1.22.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.1.22.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,16 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-1220"></a>
+
+## 1.22.0 测试与范围 · Validation and limits
+
+- [输出冲突](../tests/output1220-probes.php)、[管理提示与多站点分工](../tests/switch1220-probes.php)、[迁移](../tests/migration1220-probes.php)已并入 python tests/verify.py。固定样本覆盖站点启用、网络启用、权限、暂停、来源变化及跳过条件。多站点采用钩子和选项夹具。
+- 隔离 WordPress 7.1.4、PHP 8.3.30、MySQL 8.0.35 使用实际 Yoast SEO 26.1、Rank Math 1.0.283、All in One SEO 5.0.7、SEOPress 10.5.2、The SEO Framework 5.2.3 和 Slim SEO 4.11.7。对照同一个页面启停凌凌漆时的匿名标签，另测 Yoast 与 Rank Math 一起启用。其他组件之间的重复无法由本插件消除。
+- 对四类可直接读取的来源核对支持字段、旧插件停用后读取、再次采样、撤回与后续人工变更。覆盖安装另测 WordPress 6.8.3、7.1.4 和 7.2。未验证所有主题、不同版本、语言扩展或第三方插件自定义表。
+
+These tests check conflict prevention and migration in specific configurations. They do not establish support for running multiple SEO suites together.
 
 <a id="checks-1211"></a>
 

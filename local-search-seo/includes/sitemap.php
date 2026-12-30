@@ -3,6 +3,12 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+// Preserve saved rules during a switch without applying them to another suite's sitemap.
+function sitemap_active_exclusions(): array {
+	$rules = (array) get_option( 'llq_map_exclusions', array() );
+	return $rules && output_seo_provider() ? array() : $rules;
+}
+
 // Unresolvable exclusions are exact path rules. Never fetch them or guess a term from its slug.
 function map_literal_allowed( string $url ): bool {
 	if ( strlen( $url ) > 2048 || ! inspection_scope( $url ) || ! coverage_safe_url( $url ) ) { return false; }
@@ -15,7 +21,7 @@ function map_literal_allowed( string $url ): bool {
 function map_literal_filter( $entries, $subtype, $page ) {
 	static $reading = false;
 	if ( $reading || ! $subtype ) { return $entries; }
-	$urls = get_option( 'llq_map_exclusions', array() )['urls'] ?? array();
+	$urls = sitemap_active_exclusions()['urls'] ?? array();
 	if ( ! $urls ) { return $entries; }
 	$group = 'wp_sitemaps_posts_pre_url_list' === current_filter() ? 'posts' : 'taxonomies';
 	$provider = wp_sitemaps_get_server()->registry->get_provider( $group );
@@ -44,7 +50,7 @@ function map_literal_filter( $entries, $subtype, $page ) {
 function map_literal_pages( $total, $subtype ) {
 	static $counting = false;
 	if ( $counting || null !== $total || ! $subtype ) { return $total; }
-	$rules = get_option( 'llq_map_exclusions', array() )['urls'] ?? array();
+	$rules = sitemap_active_exclusions()['urls'] ?? array();
 	if ( ! $rules ) { return $total; }
 	$posts = 'wp_sitemaps_posts_pre_max_num_pages' === current_filter();
 	$group = $posts ? 'posts' : 'taxonomies';
@@ -88,13 +94,13 @@ function register_sitemap(): void {
 	add_filter( 'wp_sitemaps_posts_pre_url_list', __NAMESPACE__ . '\map_literal_filter', PHP_INT_MAX, 3 );
 	add_filter( 'wp_sitemaps_taxonomies_pre_url_list', __NAMESPACE__ . '\map_literal_filter', PHP_INT_MAX, 3 );
 	add_filter( 'wp_sitemaps_post_types', static function ( $types ) {
-		return array_diff_key( $types, array_flip( get_option( 'llq_map_exclusions', array() )['types'] ?? array() ) );
+		return array_diff_key( $types, array_flip( sitemap_active_exclusions()['types'] ?? array() ) );
 	} );
 	add_filter( 'wp_sitemaps_taxonomies', static function ( $taxonomies ) {
-		return array_diff_key( $taxonomies, array_flip( get_option( 'llq_map_exclusions', array() )['taxonomies'] ?? array() ) );
+		return array_diff_key( $taxonomies, array_flip( sitemap_active_exclusions()['taxonomies'] ?? array() ) );
 	} );
 	add_filter( 'wp_sitemaps_taxonomies_query_args', static function ( $args, $taxonomy ) {
-		$rules = get_option( 'llq_map_exclusions', array() );
+		$rules = sitemap_active_exclusions();
 		$ids = $rules['terms'][$taxonomy] ?? array();
 		if ( in_array( $taxonomy, $rules['taxonomies'] ?? array(), true ) ) { $args['include'] = array( 0 ); return $args; }
 		if ( ! $ids ) { return $args; }
@@ -177,8 +183,9 @@ function sitemap_query_args( array $args, string $post_type ): array {
 	// The image provider tests local noindex and canonical on each candidate and again before serving.
 	$image_scope = ! empty( $args['_local_search_seo_image_scope'] );
 	unset( $args['_local_search_seo_image_scope'] );
+	// Core includes published posts protected by passwords. Keep this privacy guard even while switching.
 	$args['has_password'] = false;
-	$rules = get_option( 'llq_map_exclusions', array() );
+	$rules = sitemap_active_exclusions();
 	if ( in_array( $post_type, $rules['types'] ?? array(), true ) ) {
 		$args['post__in'] = array( 0 );
 		return $args;

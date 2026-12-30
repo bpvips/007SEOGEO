@@ -44,8 +44,8 @@ function schema_dates( int $id ): array {
 }
 
 function schema_sitemap_date( array $entry, $post ): array {
-	// A missing core sitemap timestamp is independent of JSON-LD ownership.
-	if ( isset( $entry['lastmod'] ) || ! route_public_post( (int) $post->ID ) ) { return $entry; }
+	// An active suite pauses our sitemap changes. Manual JSON-LD delegation alone does not.
+	if ( isset( $entry['lastmod'] ) || output_seo_provider() || ! route_public_post( (int) $post->ID ) ) { return $entry; }
 	$dates = schema_dates( (int) $post->ID );
 	if ( $dates ) { $entry['lastmod'] = $dates['dateModified'] ?? $dates['datePublished']; }
 	return $entry;

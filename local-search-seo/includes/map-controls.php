@@ -53,6 +53,7 @@ function map_exclusion_object( string $line ): array {
  * Never resolve thousands of permalinks when looking at a cached report.
  */
 function map_exclusion_label( string $url, ?array $context = null ): string {
+	if ( output_seo_provider() ) { return ''; }
 	$rules = get_option( 'llq_map_exclusions', array() );
 	if ( ! $url || ! is_array( $rules ) || ! array_filter( $rules ) ) { return ''; }
 	foreach ( $rules['urls'] ?? array() as $literal ) {
@@ -162,7 +163,9 @@ function render_map_exclusions(): void {
 	foreach ( $rules['terms'] ?? array() as $ids ) {
 		foreach ( $ids as $id ) { $lines[] = 'term:' . $id; }
 	}
-	if ( query_has_marker( 'map_saved' ) ) { echo '<p>核心地图设置已保存，请刷新缓存后重新检测。</p>'; }
+	if ( output_seo_provider() ) {
+		echo '<p class="description">凌凌漆的核心地图排除规则已暂停，保留已保存的设置。请在当前地图组件核对范围。切换后重新检测地图。</p>';
+	} elseif ( query_has_marker( 'map_saved' ) ) { echo '<p>核心地图设置已保存，请刷新缓存后重新检测。</p>'; }
 	?>
 	<details class="llq-audit-rules"><summary>WordPress 核心地图排除设置</summary>
 	<p>仅影响核心文章与分类地图，不改变页面收录指令。第三方地图及独立图片地图由各自组件管理。</p>

@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/seo-suites.php';
+
 require_once __DIR__ . '/coverage-evidence.php';
 
 require_once __DIR__ . '/audit-public.php';
@@ -20,7 +22,7 @@ function public_description_advice( array $descriptions, string $owner ): string
 	if ( ! brief_description( $value ) ) { return ''; }
 	$advice = sprintf( '本次读取的描述只有 %d 个非空白字符。可补充用途、适用对象或关键规格，已说清可保留。', description_length( $value ) );
 	if ( 'external' === $owner ) { $advice .= ' 请在原组件的描述、摘要或模板中调整，保留当前分工。'; }
-	elseif ( in_array( $owner, array( 'Yoast SEO', 'Rank Math' ), true ) ) { $advice .= ' 请先核对 ' . $owner . ' 的描述设置。'; }
+	elseif ( in_array( $owner, seo_suite_names(), true ) ) { $advice .= ' 请先核对 ' . $owner . ' 的描述设置。'; }
 	elseif ( 'local' !== $owner ) { $advice .= ' 请先核实描述来源。'; }
 	return $advice;
 }

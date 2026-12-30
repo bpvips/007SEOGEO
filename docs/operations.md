@@ -2,9 +2,11 @@
 
 [Home](../README.md) · [中文](operations.zh-CN.md) · [User guide](guide.md) · [Changelog](../CHANGELOG.md)
 
-These instructions cover 1.21.1. The changelog describes product releases. The records below help you investigate a specific site or edit.
+These instructions cover 1.22.0. The changelog describes product releases. The records below help you investigate a specific site or edit.
 
 ## After a UI update
+
+If SEO output is paused, check [the migration guide](guide.md#switch-seo). Keep the old data until the public response and sitemap have been verified.
 
 - Run a fresh public URL check to collect the new evidence. Filters are contextual. A missing property warning requires enough comparable samples and never implies that you should copy a value from another item.
 

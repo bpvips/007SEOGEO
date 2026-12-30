@@ -1,4 +1,4 @@
-# 1.21.1 · 单页 SEO、批量优化与图片说明
+# 1.22.0 · 单页 SEO、批量优化与图片说明
 
 [项目首页](../README.md) · [完整手册](guide.zh-CN.md) · [更新与回退](updates.md) · [English guide](guide.md#ai-review)
 

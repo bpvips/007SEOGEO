@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/seo-suites.php';
+
 require_once __DIR__ . '/canonical-evidence.php';
 
 function inspection_field_labels(): array {
@@ -152,7 +154,7 @@ function inspection_valid_date( string $value ): bool {
 
 /** Routing is a preference. It cannot identify the author of an observed tag. */
 function inspection_delegated( $owner ): bool {
-	return in_array( $owner, array( 'external', 'Yoast SEO', 'Rank Math' ), true );
+	return 'external' === $owner || in_array( $owner, seo_suite_names(), true );
 }
 
 function inspection_field_conclusion( string $field, string $expected, array $observed, array $item, array $issues ): array {

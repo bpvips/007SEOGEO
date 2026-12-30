@@ -188,16 +188,12 @@ function render_bulk_page(): void {
 		if ( ! $rows ) { workspace_empty( $id ? '找不到该批次' : '预览已失效', $id ? '返回批次历史查看仍可用的记录。' : '重新选择页面并生成预览。' ); }
 		else {
 			if ( ! empty( $rows[0]['vendor'] ) ) {
-				echo '<p>' . esc_html( ( 'yoast' === $rows[0]['vendor'] ? 'Yoast SEO' : 'Rank Math' ) . ' → 凌凌漆 · 只写入下列字段。其他组件负责时，公开输出仍以原组件为准。' ) . '</p>';
-				if ( in_array( 'noindex', array_column( $rows, 'field' ), true ) ) { echo '<p><strong>含禁止索引设置，可能影响收录。</strong></p>'; }
-				foreach ( array_chunk( array_unique( array_column( $rows, 'post' ) ), 3 ) as $ids ) {
-					echo '<p><a href="' . esc_url( inspection_url( array( 'ids' => implode( ',', $ids ) ) ) ) . '" target="_blank" rel="noopener">公开复检 #' . esc_html( implode( '、', $ids ) ) . '</a></p>';
-				}
+				render_migration_summary( $rows, ! $id );
 			}
 			if ( 'image_alt' === ( $rows[0]['field'] ?? '' ) ) {
 				echo '<p>图片说明按页写入或撤回。跳过已改动、被锁定或无权限的页面。操作后请在<a href="' . esc_url( audit_screen_url() ) . '">网站检查</a>复查。</p>';
 			}
-			if ( ! $id && ! empty( $rows[0]['source_url'] ) && array_intersect( array( 'canonical', 'noindex' ), array_column( $rows, 'field' ) ) ) { echo '<p><strong>包含收录设置或规范网址，可能影响页面索引。请逐项核对。</strong></p>'; }
+			if ( ! $id && empty( $rows[0]['vendor'] ) && ! empty( $rows[0]['source_url'] ) && array_intersect( array( 'canonical', 'noindex' ), array_column( $rows, 'field' ) ) ) { echo '<p><strong>包含收录设置或规范网址，可能影响页面索引。请逐项核对。</strong></p>'; }
 			if ( isset( $rows[0]['ai_source'] ) ) {
 				echo '<p class="description">AI 批量优化 · 仅处理选中的搜索字段。已保存的原文、输出分工或字段有变化时跳过对应修改。</p>';
 			}

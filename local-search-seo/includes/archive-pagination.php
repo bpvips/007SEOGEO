@@ -64,8 +64,7 @@ function archive_listing_access( array $target ): array {
 		return array( 'allowed' => false, 'title' => false, 'handoff' => false, 'reason' => $reason );
 	};
 	if ( empty( $target['key'] ) || ! get_option( 'blog_public' ) ) { return $deny( '请先确认公开归档及网站可见性。' ); }
-	if ( output_seo_provider() || defined( 'AIOSEO_VERSION' ) || defined( 'SEOPRESS_VERSION' )
-		|| defined( 'THE_SEO_FRAMEWORK_VERSION' ) ) { return $deny( '已检测到其他 SEO 插件，请在原组件核对分页输出。' ); }
+	if ( output_seo_provider() ) { return $deny( '已检测到其他 SEO 插件，请在原组件核对分页输出。' ); }
 	$settings = (array) get_option( 'llq_output_settings' );
 	$route = output_responsibility( 'canonical', 0, $settings );
 	if ( 'local' !== $route['after_manual'] ) { return $deny( '存在历史让权或其他组件分工，无法确认分页规范网址负责人。' ); }

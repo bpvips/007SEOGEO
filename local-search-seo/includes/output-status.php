@@ -7,6 +7,9 @@ function output_status_text( string $field, int $id, array $settings ): string {
 	$detail = output_responsibility( $field, $id, $settings );
 	$label = 'local' === $detail['owner'] ? '由本站插件负责' : ( 'external' === $detail['owner'] ? '由其他组件负责' : '由 ' . $detail['owner'] . ' 负责' );
 	if ( 'unknown' === $detail['owner'] ) { $label = '负责方未确认'; }
+	if ( $detail['provider'] && ! $detail['manual'] && ! $detail['automatic'] && 'unknown' !== $detail['owner'] ) {
+		$label = '本站暂停，实际来源待复检';
+	}
 	$reasons = array();
 	if ( $detail['manual'] ) { $reasons[] = '全站手工让权'; }
 	if ( $detail['automatic'] ) { $reasons[] = '本页自动识别'; }
@@ -51,11 +54,6 @@ function render_output_guidance( array $settings, bool $overview = false ): void
 	if ( $org || ( ! $overview && 'auto' === $profile['type'] && empty( $settings['organization'] ) ) ) {
 		echo '<p>未填机构名称，不会声明机构发布者。个人站可跳过。<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-organization' ) ) . '">核对机构资料</a></p>';
 	}
-}
-
-function render_multiple_seo_notice(): void {
-	if ( ! output_multiple_seo_providers() ) { return; }
-	echo '<p class="notice notice-warning inline">同时检测到 Yoast SEO 和 Rank Math。负责方未确认，请复检公开标签和站点地图，核对是否重复。</p>';
 }
 
 function output_observed_text( string $field, ?array $item ): string {

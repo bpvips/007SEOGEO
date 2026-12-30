@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.21.1**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **1.22.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -12,6 +12,21 @@ This guide covers **1.21.1**. The WordPress admin menu is **凌凌漆 SEO + GEO*
 | AI 页面分析 · AI page analysis | [Compare selected pages](#ai-pages), check claims and [verify saved choices](#ai-history) |
 | GEO 优化 · GEO | [Review facts, citations and questions](#geo-and-published-qa) for one page |
 | 系统设置 · Settings | [Resolve output conflicts](#homepage-and-output-ownership), [configure structured data](#internal-links-images-and-structured-data), [review sitemaps](#sharing-and-verification), [check paginated listings](#paginated-archives) or [enable selected AI features](#ai-review) |
+
+<a id="switch-seo"></a>
+
+## Switching SEO plugins
+
+Keep one primary SEO suite active for normal operation. When 007SEOGEO detects an active Yoast SEO, Rank Math, All in One SEO, SEOPress, The SEO Framework or Slim SEO, it pauses overlapping metadata, schema, social tags and sitemap changes. Existing protection for password-protected pages remains in place. No other plugin is disabled automatically. A warning identifies an active suite, not the source of a particular tag.
+
+1. Back up your database, files and settings. Check representative pages and sitemap URLs first. Keep the old data. If you already deactivated the old plugin, you can inspect remaining metadata without reactivating it.
+2. In **SEO 优化 → 批量修改 → 旧插件迁移**, choose the source. Yoast, Rank Math, SEOPress and The SEO Framework support eligible per-page titles, descriptions, on-site canonical URLs and standalone noindex. Verify shared Genesis keys manually. Templates, archive settings, redirects, social tags and schema require separate review.
+3. For All in One SEO, Slim SEO or other sources, use the local CSV template under **导入与导出** or edit manually. Verify IDs and URLs. Do not upload another plugin's native export.
+4. Preview 1–20 editable public entries per batch. Titles and descriptions are selected by default. Opt into canonical or noindex only after reviewing their effect. Confirm within 30 minutes. Check skipped fields. If the source or plugin environment changes, make a fresh preview.
+5. Check the batch history before manually deactivating the former plugin in WordPress. Network activation affects other sites and requires a network administrator. Clear page caches. Check output routing, representative pages and sitemaps again. Manual delegation to themes or page builders stays in place.
+6. Undo the batch if needed. Subsequent manual edits are protected. To revert the switch, reactivate the old suite, verify its output, and deactivate the unused one.
+
+[Step-by-step screenshots in Chinese](guide.zh-CN.md#switch-seo)
 
 ## First run
 
@@ -267,7 +282,7 @@ Open **SEO 优化 → 批量修改 → 搜索信息** or select eligible rows in
 | Task | Workflow |
 | --- | --- |
 | Fill blank fields | Select 1–20 public items in **批量修改**. Use the fill-only mode and review the before/after values. |
-| Migrate SEO metadata | **旧插件迁移** reads supported Yoast or Rank Math titles, descriptions, canonicals and index directives. Existing values, unsupported variables and complex directives can be skipped. The old plugin remains active. |
+| Migrate SEO metadata | See [switching SEO plugins](#switch-seo). Review eligible fields before applying a batch. The existing plugin and its metadata are left intact. |
 | Edit in a spreadsheet | **导入与导出** exports same-site UTF-8 CSV. Keep `id` and `url` first and remove unused columns. A file supports 500 data rows and 4 MiB. Select batches of 20. In overwrite mode, blank values can clear fields. |
 | Transfer redirects | Use the site's JSON format, up to 20 records per batch. Route import adds new rules. Keep a separate full backup. |
 | Recover editor changes | An administrator can open **SEO 修改历史与恢复**, compare current and previous values, select fields, preview and confirm. |

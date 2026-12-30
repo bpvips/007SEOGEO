@@ -271,7 +271,8 @@ function sitemap_inspection_submit(): void {
 		'time'     => time(),
 		'sources'  => $sources,
 		'pages'    => map_probe_pages( $inventory ),
-		'scope'    => get_option( 'llq_map_exclusions', array() ),
+		'scope'    => sitemap_active_exclusions(),
+		'suites'   => output_seo_providers(),
 		'cross'    => sitemap_cross_occurrences( $inventory ),
 		'children' => sitemap_links()['children'],
 		'image_map' => image_map_digest( $inventory, $sources ),
@@ -404,7 +405,8 @@ function render_sitemap_inspection(): void {
 	if ( $previous ) {
 		$config = array_filter( $previous, 'is_string', ARRAY_FILTER_USE_KEY );
 		foreach ( $config as $key => $entry ) { unset( $config[$key]['result'] ); }
-		$stale = $config !== $sources || ( $report['scope'] ?? array() ) !== get_option( 'llq_map_exclusions', array() );
+		$stale = $config !== $sources || ( $report['scope'] ?? array() ) !== sitemap_active_exclusions()
+			|| ( $report['suites'] ?? array() ) !== output_seo_providers();
 		if ( ! $stale ) { $sources = $previous; }
 	}
 	list( $primary, $groups ) = sitemap_overview( $sources );

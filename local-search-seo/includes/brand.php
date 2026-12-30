@@ -33,4 +33,5 @@ function render_brand_bar( string $module ): void {
 		</div>
 	</div>
 	<?php
+	render_seo_switch( $module );
 }

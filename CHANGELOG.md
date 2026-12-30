@@ -4,6 +4,19 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [1.22.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0) · 2026-12-30
+
+- **冲突保护**　识别启用中的 Yoast SEO、Rank Math、All in One SEO、SEOPress、The SEO Framework 和 Slim SEO。凌凌漆暂停重叠标签和地图调整，保留检查、迁移及密码页保护。不会自动停用或删除第三方插件。
+- **旧站切换**　对 Yoast SEO、Rank Math、SEOPress 和 The SEO Framework 中符合条件的单页字段分批预览、确认、核对和撤回。其余来源通过本站 CSV 模板或单页手工核对。
+- **保留旧值**　写入时重新检查来源、页面地址和分工。保留已有手填值、原插件数据和后续人工修改。停用旧插件后请重新检查公开响应及站点地图。
+
+[安装包](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip) · [SHA-256](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip.sha256) · [切换教程](docs/guide.zh-CN.md#switch-seo) · [升级说明](docs/updates.md)
+
+**English** · Pause overlapping output when another recognized suite is active. Review a supported source, confirm selected per-page metadata and verify public output after manually switching plugins. Existing source records remain untouched.
+
+Requires WordPress: 6.8
+Requires PHP: 7.4
+
 ## [1.21.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.21.1) · 2026-12-30
 
 - **单次输出 Token**　单页和批量 SEO 共用文字设置，图片说明可独立选择。跟随模型时省略 max_tokens，自定义时按请求传入正整数。

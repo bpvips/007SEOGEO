@@ -82,11 +82,13 @@ function related_link_keys( string $html, string $base ): array {
 /** Respect explicit restrictions from active providers, not stale migration fields. */
 function related_blocked( int $id, string $url ): bool {
 	if ( SEO\has_local_noindex( $id ) || SEO\has_local_alternate_canonical( $id, $url ) ) { return true; }
-	foreach ( SEO\output_seo_providers() as $provider ) {
-		$keys = SEO\migration_keys( 'Yoast SEO' === $provider ? 'yoast' : 'rank' );
+	foreach ( array_keys( SEO\seo_conflict_sources() ) as $vendor ) {
+		// Only these two historical formats are supported by the related-page check.
+		if ( ! in_array( $vendor, array( 'yoast', 'rank' ), true ) ) { continue; }
+		$keys = SEO\migration_keys( $vendor );
 		$index = get_post_meta( $id, $keys['noindex'], true );
 		$canonical = get_post_meta( $id, $keys['canonical'], true );
-		if ( 'Yoast SEO' === $provider ? '1' === $index : in_array( 'noindex', (array) $index, true ) ) { return true; }
+		if ( 'yoast' === $vendor ? '1' === $index : in_array( 'noindex', (array) $index, true ) ) { return true; }
 		if ( is_string( $canonical ) && '' !== trim( $canonical ) && ! SEO\same_url( $canonical, $url ) ) { return true; }
 	}
 	return false;

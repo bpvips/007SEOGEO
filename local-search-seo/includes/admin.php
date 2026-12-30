@@ -30,7 +30,13 @@ require_once __DIR__ . '/editor-links.php';
 require_once __DIR__ . '/recommendations.php';
 require_once __DIR__ . '/mapping-check.php';
 
+require_once __DIR__ . '/seo-switch.php';
+
 function register_admin() {
+	add_action( 'admin_notices', __NAMESPACE__ . '\seo_plugins_notice' );
+	add_action( 'network_admin_notices', __NAMESPACE__ . '\seo_plugins_notice' );
+	add_action( 'activated_plugin', __NAMESPACE__ . '\seo_suite_changed', 10, 2 );
+	add_action( 'deactivated_plugin', __NAMESPACE__ . '\seo_suite_changed', 10, 2 );
 	add_action( 'wp_ajax_llq_ai_seo', __NAMESPACE__ . '\AI\seo_ajax' );
 	add_action( 'wp_ajax_llq_ai_connection', __NAMESPACE__ . '\AI\ajax' );
 	add_action( 'wp_ajax_llq_archive_check', __NAMESPACE__ . '\archive_check_ajax' );
@@ -66,6 +72,7 @@ function register_admin() {
 
 function plugin_shortcuts( $links ) {
 	if ( current_user_can( 'manage_options' ) ) {
+		$links['llq_migration'] = '<a href="' . esc_url( seo_switch_url( seo_conflict_sources() ) ) . '">旧插件迁移</a>';
 		array_unshift( $links, '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo' ) ) . '">优化总览</a>', '<a href="' . esc_url( audit_screen_url() ) . '">网站检查</a>' );
 	}
 	return $links;

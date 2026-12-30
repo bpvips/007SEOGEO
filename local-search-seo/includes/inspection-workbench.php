@@ -67,7 +67,6 @@ function render_inspection(): void {
 				<a class="llq-icon-link" href="#llq-inspect-history"><?php echo wp_kses( ui_icon( 'clock' ), ui_icon_elements() ); ?>复检记录</a>
 			</div>
 		</div>
-		<?php render_multiple_seo_notice(); ?>
 		<?php render_inspection_form(); ?>
 		<div class="llq-inspection-sharing">
 			<?php render_share_group( $items ); render_share_batch( $items ); ?>
@@ -352,7 +351,7 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 						$manual = $item['preview_manual'][$field] ?? null;
 						$origin = is_bool( $manual ) ? ( $manual ? '已手填' : '未手填' ) . ' · ' : '';
 						$route = 'local' === $owner ? '本站负责' : '分工未确认';
-						if ( inspection_delegated( $owner ) ) { $route = 'external' === $owner ? '分工为其他组件' : '分工为 ' . $owner; }
+						if ( inspection_delegated( $owner ) ) { $route = 'external' === $owner ? '分工为其他组件' : '凌凌漆暂停 · 已启用 ' . $owner; }
 						echo '<p class="description">' . esc_html( $origin . $route ) . '</p>';
 					}
 					?>

@@ -2,7 +2,7 @@
 Requires at least: 6.8
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 1.21.1
+Stable tag: 1.22.0
 License: GPL v3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -47,6 +47,11 @@ Site checks store local findings and link information in the site database. Admi
 停用保留数据。删除插件也默认保留数据。在「系统设置 → 卸载与数据保留」可以明确确认下次删除插件时清理本站的插件资料与维护记录。已发布的正文保留。多站点使用每站独立策略，历史无法归属站点的 GEO 草稿保留。
 
 == Changelog ==
+
+= 1.22.0 =
+* 检测到其他主 SEO 插件启用时，凌凌漆暂停重叠标签及地图调整。检测和数据迁移仍可用，不自动停用插件。
+* 从 Yoast SEO、Rank Math、SEOPress、The SEO Framework 的单页字段预览迁移。保护已有手填值、来源和后续编辑，支持批次撤回。
+* 换用凌凌漆时，先备份并核对旧数据，再手动停用旧插件。保留原有分工，切换后重新核对公开页面和地图。
 
 = 1.21.1 =
 * 文字分析和图片说明支持跟随模型或自定义单次输出 Token。发送前显示当前方式。请求达到长度限制时，提示核对设置，不采用残缺建议。
@@ -214,7 +219,7 @@ v1.0.0 增加四模块导航、统一报告总览、独立 GEO 品牌档案与�
 固定提交：2eb2e8e962ea6f4b025dc29e1f164940cd4ff945
 源代码：https://github.com/elightup/slim-seo/tree/2eb2e8e962ea6f4b025dc29e1f164940cd4ff945/src/MetaTags
 上游版权：Copyright (C) 2010–2025 Tran Ngoc Tuan Anh.
-本地版本 1.21.1。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
+本地版本 1.22.0。本插件为独立衍生作品。许可证全文见 LICENSE.txt。
 
 includes/frontend.php 改编自 Context、Title、Description、CanonicalUrl。保留首页与单页分流、摘要输出和规范网址分页等处理，改用本站字段和 WordPress 的原生标题及 robots 输出。
 includes/excerpt.php 改编自 Helper 的文本清理与截取逻辑，直接处理已保存内容。移除了上游模板渲染和短代码执行。

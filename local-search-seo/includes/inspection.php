@@ -562,7 +562,6 @@ function render_output_settings(): void {
 	$report = output_recent_report();
 	$samples = array_filter( $report, __NAMESPACE__ . '\\inspection_report_has_content' );
 	echo '<h2>输出分工</h2>';
-	render_multiple_seo_notice();
 	render_output_guidance( $s );
 	echo '<form id="llq-output-settings" data-llq-output-settings method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '">';
 	settings_fields( 'llq_output' );
@@ -576,7 +575,7 @@ function render_output_settings(): void {
 		$provider = output_seo_provider();
 		$help = 'schema' === $field ? '启用本站结构化数据' : '输出百度更新时间';
 		echo '<p><label><input type="checkbox" data-llq-output-switch="' . esc_attr( $field ) . '" data-llq-provider="' . esc_attr( $provider ) . '" name="llq_output_settings[' . esc_attr( $key ) . ']" value="1" ' . checked( $enabled, true, false ) . '> ' . esc_html( $help . '（' . $label . '）' ) . '</label> <strong class="description" data-llq-output-conflict="' . esc_attr( $field ) . '" role="status"' . ( $enabled && ( $manual || $provider ) ? '' : ' hidden' ) . '>本站插件不会输出此字段。</strong></p>';
-		$owner_label = output_multiple_seo_providers() ? '负责方未确认' : ( $provider ? '由 ' . $provider . ' 负责' : '本站负责' );
+		$owner_label = output_multiple_seo_providers() ? '负责方未确认' : ( $provider ? '已暂停 · ' . $provider . ' 已启用，实际来源待复检' : '本站负责' );
 		echo '<p data-llq-owner-line="' . esc_attr( $field ) . '">' . esc_html( ( $enabled ? '已启用' : '已关闭' ) . ' · ' . ( $manual ? '已指定其他组件' : $owner_label ) ) . '</p>';
 		if ( ! $provider ) {
 			echo '<button type="button" class="button" hidden data-llq-assign="' . esc_attr( $field ) . '">准备交回本站（保存后生效）</button>';

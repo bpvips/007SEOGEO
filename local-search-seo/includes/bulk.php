@@ -217,12 +217,7 @@ function bulk_execute( string $id, bool $undo ) {
 			if ( ! $undo && isset( $row['ai_source'] ) && ! AI\batch_source_current( $post, $row, $sqlite ) ) { continue; }
 			if ( ! $undo && ! empty( $row['vendor'] ) ) {
 				if ( is_layout_type( $content['post_type'] ) || ( in_array( $field, array( 'title', 'description' ), true ) && '' !== text_override( $post, $field ) ) ) { continue; }
-				$originals = ( $sqlite
-					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 在同一事务中复核原插件字段的签名，避免迁移覆盖新编辑。
-					? $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s", $post, $row['origin'] ) )
-					: $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE", $post, $row['origin'] ) ) );
-				if ( $wpdb->last_error ) { throw new \RuntimeException(); }
-				if ( count( $originals ) !== 1 || ! hash_equals( $row['signature'], hash( 'sha256', (string) $originals[0] ) ) ) { continue; }
+				if ( ! migration_source_current( $post, $row, $sqlite ) ) { continue; }
 			}
 			$stored = ( $sqlite
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- 需读取实际行号和重复行，按原值执行条件写入。
