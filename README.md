@@ -3,16 +3,26 @@
   <h1>007SEOGEO · 凌凌漆 SEO + GEO</h1>
   <p><strong>在 WordPress 里检查网站、优化页面，核对访客真正收到的搜索信息。</strong></p>
   <p>WordPress 6.8+　 ·　 PHP 7.4+　 ·　 GPL v3　 ·　 简体中文后台</p>
-  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip"><strong>下载 1.22.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
+  <p><a href="https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip"><strong>下载 2.0.0 安装包</strong></a>　 ·　 <a href="docs/tutorial.zh-CN.md"><strong>图文教程</strong></a>　 ·　 <a href="docs/features.zh-CN.md">全部功能</a>　 ·　 <a href="docs/ai.zh-CN.md">AI 使用指南</a>　 ·　 <a href="CHANGELOG.md">更新日志</a>　 ·　 <a href="README.en.md">English</a></p>
 </div>
 
-![凌凌漆 SEO + GEO 后台总览，显示检查进度、站内待办、最近公开复检与 GEO 待核对页面](docs/images/1.12.2/overview.png)
+![首次使用时可以直接检查已发布页面，也可以先查看可选设置](docs/images/2.0.0/first.png)
 
-*WordPress 隔离测试站实机截图。图中页面、复检样本和数字用于演示，地球动画不表示实时流量。*
+*WordPress 7.2 隔离站实机截图。示例内容来自测试站，地球动画仅为界面效果。*
 
 **你已经改了标题，访客为什么还看到旧的？** 打开「SEO 优化 → 公开页面复检」，输入本站网址。把保存的预览、负责输出的组件和匿名请求收到的 HTML 放在一起看，就能判断下一步该查编辑器、主题、其他 SEO 插件还是缓存。
 
 007SEOGEO 适合用 WordPress 运营企业官网、外贸独立站、内容站和商品目录的站长、编辑、开发者及代运营团队。站内分析和问答整理无需 AI 账号或外部 API 密钥。
+
+## 2.0 从一篇已有内容开始
+
+1. **打开一篇文章或商品。** 查看搜索预览下方的标题、描述来源。满意时保留自动跟随，需要特别措辞时只改一个字段。
+2. **在 GEO 优化中点「检查内容」。** 先看现有回答、参数与出处。点「定位原文」回到对应段落，无需先登记问答或接入模型。
+3. **检查访客能看到什么。** 在「公开页面复检」填本站链接，或选内容编号。首页填 `0`，每次最多 3 页。值相同也要看是谁负责输出。
+
+[跟着实机截图操作](docs/start-2.0.zh-CN.md) · [升级和回退](docs/updates.md) · [测试范围和局限](docs/development.md#checks-200)
+
+> 正在试用同版本的 2.0.0、r1、r2 或 r3？请备份后上传正式 ZIP，选择覆盖当前版本。WordPress 不会为相同版本号重复提示升级。
 
 ## 已经装了其他 SEO 插件？
 
@@ -84,7 +94,7 @@
 | 想在编辑文章时预览 Google 和百度结果 | [单篇优化与编辑器](docs/tutorial.zh-CN.md#edit) |
 | 网站检查完成，公开输出却未验证 | [区分三种检查](docs/tutorial.zh-CN.md#audit) |
 | 站点地图打不开、分页重复、旧链接失效 | [地图与网址维护](docs/tutorial.zh-CN.md#sitemap) |
-| 想让产品参数、品牌事实和答案更易核对 | [GEO 问答从草稿到公开正文](docs/tutorial.zh-CN.md#geo) |
+| 想让产品参数、品牌事实和答案更易核对 | [从已有内容定位事实与答案](docs/start-2.0.zh-CN.md#geo) |
 | 旧站升级、迁移、排查记录 | [升级与回退](docs/updates.md) · [运行记录与排障](docs/operations.zh-CN.md) |
 
 ## 四个工作区
@@ -93,7 +103,7 @@
 | --- | --- |
 | **优化总览** | 查看进度、优先任务、复检样本和可见性。点击具体问题进入对应页面。 |
 | **SEO 优化** | 网站检查、匿名复检、搜索预览、重复标题与描述、标题层级、内链、图片、结构化数据、分享标签、批量修改、导入导出、跳转及 404。 |
-| **GEO 优化** | 按页面用途核对正文、型号、参数、适用条件和公开出处。每页可整理最多三组问答，先预览，再决定是否写入。 |
+| **GEO 优化** | 从已有正文、列表、表格和支持的构造器读取线索，定位问题与原文，比较保存内容和匿名页面。需要时才编辑问答。 |
 | **系统设置** | 首页与可见性、按字段分配输出、网站主体和机构资料、模板、站点地图、AI 接入、清理策略。 |
 
 在 WordPress 原生编辑器及兼容的构造器中，也可以处理单篇内容。支持情况取决于内容类型、字段来源、编辑权限和构造器版本。详见[功能与兼容范围](docs/features.zh-CN.md)。
@@ -126,7 +136,7 @@
 
 ## 安装与首次检查
 
-1. 备份站点文件和数据库。下载 [007SEOGEO-1.22.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
+1. 备份站点文件和数据库。下载 [007SEOGEO-2.0.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip) 与 [SHA-256 校验文件](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip.sha256)。GitHub 的 **Source code** 和 **Code → Download ZIP** 包含整个仓库，上传插件时请选择发行附件。
 2. 在 WordPress 选择「插件 → 安装插件 → 上传插件」，上传并启用。已有安装时选择替换，保留目录名 `local-search-seo`。
 3. 进入「凌凌漆 SEO + GEO → SEO 优化 → 公开页面复检」，选「内容编号」并填 `0` 检查首页。也可以填写一条本站公开网址。
 4. 在「网站检查」查看其他页面。第一次修改只选一页，保存后重查原网址，核对标题、描述和实际标签数量。
@@ -135,10 +145,10 @@
 
 ## 版本与更新
 
-**1.22.0** 检测到已启用的主 SEO 插件后暂停重叠输出。新增 SEOPress 和 The SEO Framework 单页字段迁移，保留来源、手填值和按批撤回。[切换教程](docs/guide.zh-CN.md#switch-seo)
+**2.0.0** 把自动搜索预览和原文核对放在日常编辑步骤中。保留已有手填值、第三方输出保护和批量撤回。[2.0 上手](docs/start-2.0.zh-CN.md) · [切换教程](docs/guide.zh-CN.md#switch-seo)
 
 - GitHub 渠道从 1.9.8.1 起可在「插件 → 已安装插件」点击「检查更新」。更早版本建议先手动上传一次。插件沿用 WordPress 自动更新策略。
-- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
+- [本次发行说明](https://github.com/bpvips/007SEOGEO/releases/tag/v2.0.0) · [历史版本与迁移提示](docs/history.zh-CN.md) · [所有安装包](https://github.com/bpvips/007SEOGEO/releases) · [版本日志](CHANGELOG.md)
 
 ## 数据与隐私
 
@@ -155,7 +165,7 @@
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.22.0.zip
+python tests/build-release.py 007SEOGEO-2.0.0.zip
 ```
 
 [开发者指南](docs/development.md) · [CI 检查](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) · [贡献与反馈](CONTRIBUTING.md) · [提交问题](https://github.com/bpvips/007SEOGEO/issues)

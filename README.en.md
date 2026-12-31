@@ -2,7 +2,7 @@
 
 **Local SEO checks and evidence-based content editing for WordPress.** 007SEOGEO compares your saved settings with the HTML and response headers a visitor receives. It also lets editors prepare questions, answers, and supporting sources for a page.
 
-[中文首页](README.md) · [Illustrated walkthrough in Chinese](docs/tutorial.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
+[中文首页](README.md) · [Illustrated walkthrough in Chinese](docs/tutorial.zh-CN.md) · [Documentation](docs/README.md) · [Download the WordPress plugin](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip) · [Release notes](https://github.com/bpvips/007SEOGEO/releases) · [GPL v3](LICENSE)
 
 The WordPress admin interface is primarily in Simplified Chinese. Its menu is **凌凌漆 SEO + GEO**. The plugin directory and text domain remain `local-search-seo` so existing installations can upgrade in place.
 
@@ -25,7 +25,7 @@ You changed a page title, but visitors still see the old one. Before editing aga
 ## Install
 
 1. Back up your site files and database. Test the upgrade on a staging site first.
-2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-1.22.0.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
+2. From [Releases](https://github.com/bpvips/007SEOGEO/releases), download **007SEOGEO-2.0.0.zip** under Assets. GitHub's automatically generated source archives contain the whole repository.
 3. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, select the installable ZIP, and activate it. To install from a checkout, copy only the [local-search-seo](local-search-seo) directory into `wp-content/plugins/`.
 4. In **系统设置 → 公开输出**, check which component owns each SEO field. If another plugin or your theme already emits a tag, review the public output before changing its owner.
 
@@ -41,11 +41,17 @@ Open **SEO 优化 → 公开页面复检**. Enter `0` for the homepage or select
 | Site checks | Review duplicate titles, headings, image descriptions, internal links, redirects, 404 records and sitemap output. |
 | Structured data | Set conditional templates, check article and product details, and compare missing fields with published content. |
 | Editing and recovery | Preview changes, review recent SEO field history, import or export UTF-8 CSV, and undo eligible batches. |
-| GEO | Prepare a draft with up to three questions per page, review the evidence, and explicitly confirm insertion into published content. |
+| GEO | Locate existing answers, units, contradictory statements and source references in saved or public text. Drafting up to three Q&A pairs remains optional. |
 
 The plugin does not measure rankings or guarantee indexing, AI citations or recommendations.
 
-## What changed in 1.22.0
+## What changed in 2.0.0
+
+Open a post to see the default title and description with their sources. Customize individual fields only when needed. In **GEO 优化**, check an existing page and use **定位原文** to find the relevant passage. A local match does not prove fact accuracy, indexing or an AI citation.
+
+[Illustrated 2.0 walkthrough in Chinese](docs/start-2.0.zh-CN.md) · [Test coverage](docs/development.md#checks-200)
+
+**Upgrading from a test build?** WordPress offers higher versions only. Back up first, upload the official ZIP from this release and replace the existing plugin without uninstalling. GitHub builds running 1.22.0 can check for an update from the Plugins screen.
 
 Use one primary SEO plugin. When a recognized suite is active, 007SEOGEO pauses its overlapping metadata and sitemap adjustments. You can still audit and migrate. Preview and verify batches before manually deactivating the former plugin. [Migration guide](docs/guide.md#switch-seo)
 
@@ -68,7 +74,7 @@ Run these commands from the repository root with PHP, Python 3 and Node.js on yo
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.22.0.zip
+python tests/build-release.py 007SEOGEO-2.0.0.zip
 ```
 
 [GitHub Actions](https://github.com/bpvips/007SEOGEO/actions/workflows/plugin-checks.yml) runs the syntax and offline checks on PHP 7.4 and 8.3. The build script creates a new archive and checks every packaged file against the source. Use a fresh output path. See [Contributing](CONTRIBUTING.md) for testing and review guidelines.

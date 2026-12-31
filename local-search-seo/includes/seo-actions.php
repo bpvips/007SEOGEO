@@ -86,7 +86,7 @@ function save_coverage_summary( array $state, array $ids ): void {
 // Use only the current administrator's completed window, never a previous scan's totals.
 function overview_coverage(): array {
 	$state = coverage_state();
-	if ( ! $state || ! is_array( $state['queue'] ) ) { return array( 'label' => '暂无有效报告' ); }
+	if ( ! $state || ! is_array( $state['queue'] ) ) { return array( 'label' => coverage_empty_label() ); }
 	$total = count( $state['queue'] );
 	if ( ! $total ) { return array( 'label' => '本段暂无网址' ); }
 	if ( $state['cursor'] !== $total ) {

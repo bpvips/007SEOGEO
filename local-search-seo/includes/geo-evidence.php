@@ -10,7 +10,14 @@ function geo_fact_in_prose( string $text, string $name, string $value ): bool {
 	if ( preg_match( '~(?:并非|不是|不在|不含|不支持|不提供|不接受|不适用|不面向|不包括|不覆盖|未覆盖|未开通|未提供|没有|否认|未曾|\b(?:not|never|without|excluding|except)\b)[^，。！？,;；!?]{0,24}' . $needle . '~iu', $text ) ) {
 		return false;
 	}
-	if ( ! preg_match( '/\p{N}/u', $value ) ) { return true; }
+	if ( ! preg_match( '/\p{N}/u', $value ) ) {
+		// A customer location or case study does not establish service coverage.
+		if ( preg_match( '/^(?:服务地区|服务区域|上门地区|服务范围|适用对象|服务对象)$/u', $name ) ) {
+			$label = preg_match( '/对象$/u', $name ) ? '(?:适用对象|服务对象|面向|适用于)' : '(?:服务地区|服务区域|上门地区|服务范围|服务覆盖|提供上门服务的地区|本服务覆盖)';
+			return (bool) preg_match( '~' . $label . '\s*(?:为|包括|是|[:：])?\s*' . $needle . '(?=$|[\s市省区，。；、,;])~u', $text );
+		}
+		return true;
+	}
 
 	// A prose measurement needs its label in the same claim. Tables are matched by field separately.
 	$names = array( preg_quote( $name, '~' ) );

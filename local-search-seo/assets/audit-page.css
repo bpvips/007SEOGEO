@@ -79,6 +79,14 @@
 .llq-audit-group-note { color: var(--llq-muted); }
 .llq-site-audit .llq-audit-report { overflow: visible; }
 .llq-site-audit .llq-audit-grid { table-layout: auto; }
+.llq-site-audit .llq-audit-grid :is(.llq-audit-row-title,.llq-audit-url,.llq-audit-issue-cell > *) {
+	overflow-wrap: anywhere; white-space: normal;
+}
+.llq-site-audit .llq-audit-grid .llq-audit-row-title { max-width: 100%; }
+@media (min-width: 783px) {
+	.llq-site-audit .llq-audit-grid .llq-audit-type { min-width: 5.5em; }
+	.llq-site-audit .llq-audit-grid .llq-audit-type span { white-space: nowrap; }
+}
 .llq-site-audit .llq-audit-grid thead :is(th,td) { white-space: nowrap; }
 .llq-site-audit .llq-audit-grid tbody th { width: 28%; }
 .llq-site-audit .llq-audit-grid tbody td[data-label="检查结果"] { white-space: nowrap; }
@@ -220,7 +228,7 @@
 .llq-coverage .llq-coverage-filters,
 .llq-coverage-row > div:last-child { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
 .llq-site-audit .llq-coverage-link {
-	display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; padding: 6px;
+	display: grid; grid-template-columns: repeat(auto-fit,minmax(min(130px,100%),1fr)); gap: 4px; padding: 6px;
 	border: 1px solid var(--llq-rule); border-radius: var(--llq-panel-radius); background: var(--llq-paper);
 }
 .llq-site-audit .llq-coverage-link a {
@@ -314,6 +322,7 @@
 	.llq-site-audit .llq-audit-table-footer form { gap: 8px; }
 	.llq-site-audit .llq-audit-page-nav { width: 100%; }
 	.llq-site-audit .llq-coverage-link { grid-template-columns: repeat(2,minmax(0,1fr)); }
+	.llq-site-audit .llq-coverage-link > a:nth-child(odd):last-child { grid-column: 1/-1; }
 	.llq-site-audit .llq-coverage-link a { font-size: 13px; min-height: 40px; gap: 5px; flex-wrap: wrap; }
 	.llq-workspace.llq-site-audit .llq-audit-notes { gap: 3px 12px; }
 }

@@ -111,6 +111,8 @@
 			applying = true;
 			try {
 				target.value = value;
+				const section = target.closest('[data-seo-overrides], [data-seo-topic]');
+				if (section) section.open = true;
 				for (const type of ['input', 'change']) target.dispatchEvent(new Event(type, {bubbles: true}));
 				expected.set(key, target.value);
 			} finally { applying = false; }
@@ -335,6 +337,24 @@
 			output.append(group);
 		}
 
+		function summary(rows) {
+			const group = element('div', '', 'llq-ai-group');
+			group.append(element('h4', '原文摘要'));
+			if (!rows.length) group.append(element('p', '当前片段没有适合独立摘录的原句。'));
+			rows.forEach((quote, i) => {
+				const item = element('div', '', 'llq-ai-finding');
+				const text = element('blockquote', quote);
+				text.tabIndex = -1;
+				const notice = element('span', '', 'llq-ai-note');
+				notice.setAttribute('role','status');
+				const actions = element('div', '', 'llq-ai-actions-row');
+				actions.append(sourceButton(quote, i + 1), copyButton(text, notice, i + 1, '原文要点'), notice);
+				item.append(text, actions);
+				group.append(item);
+			});
+			output.append(group);
+		}
+
 		function rewrites(rows) {
 			const group = element('div', '', 'llq-ai-group');
 			group.append(element('h4', '正文改写'));
@@ -390,6 +410,7 @@
 				else if (key === 'diagnosis') diagnosis(item);
 				else if (key === 'explain') explanations(item);
 				else if (key === 'rewrite') rewrites(item);
+				else if (key === 'summary') summary(item);
 				else if (key === 'intent' && intents[item.type]) suggestions(key, [item.type], item.reason);
 				else if (Array.isArray(item)) suggestions(key, item);
 			}

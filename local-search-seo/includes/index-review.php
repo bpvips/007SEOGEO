@@ -140,7 +140,7 @@ function collect_index_review( array &$items ): void {
 		$rows = array();
 		foreach ( array_unique( array_merge( array( $url ), $item['chain'] ?? array() ) ) as $hop ) {
 			$rules = array();
-			foreach ( array( 'Googlebot', 'Baiduspider', 'Bingbot', 'Slurp' ) as $agent ) {
+			foreach ( array( 'Googlebot', 'Baiduspider', 'Bingbot', 'Slurp', 'OAI-SearchBot', 'GPTBot', 'Google-Extended' ) as $agent ) {
 				$rules[$agent] = ! same_url( $root, home_url( '/robots.txt' ) ) ? '域根规则超出本站目录，未确认'
 					: crawl_sample_rule( $robots, $hop, $agent );
 			}
@@ -165,6 +165,7 @@ function index_review_notes( array $item, array $rows ): array {
 	$notes = array();
 	foreach ( $rows as $row ) {
 		foreach ( $row['rules'] as $agent => $rule ) {
+			if ( in_array( $agent, array( 'GPTBot', 'Google-Extended' ), true ) ) { continue; }
 			if ( 0 === strpos( $rule, '限制抓取' ) ) {
 				$notes[$agent] = $agent . ' 可能无法抓取。请先核对 robots.txt，爬虫可能看不到页面的索引指令。';
 			}
@@ -231,7 +232,10 @@ function render_index_review( array $item ): void {
 	foreach ( $data['rows'] as $i => $row ) {
 		echo '<h4>' . esc_html( ( $item['hops'][$i]['status'] ?? '未响应' ) . ' · ' . $row['hop'] ) . '</h4>';
 		echo '<p class="description">' . esc_html( $data['robots'] ) . '</p>';
-		foreach ( $row['rules'] as $agent => $rule ) { echo '<p><strong>' . esc_html( $agent ) . '</strong> · ' . esc_html( $rule ) . '</p>'; }
+		foreach ( $row['rules'] as $agent => $rule ) {
+			$usage = geo_access_labels()[$agent] ?? '';
+			echo '<p><strong>' . esc_html( $agent . ( $usage ? ' · ' . $usage : '' ) ) . '</strong> · ' . esc_html( $rule ) . '</p>';
+		}
 		foreach ( $row['maps'] as $line ) { echo '<p>' . esc_html( $line ) . '</p>'; }
 	}
 	echo '<h4>最终响应 · ' . esc_html( ! empty( $item['needs_recheck'] ) ? '设置已变更，需复检' : $item['status'] ) . '</h4>';

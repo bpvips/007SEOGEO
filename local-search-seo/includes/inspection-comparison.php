@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/core/url-identity.php';
+
 require_once __DIR__ . '/seo-suites.php';
 
 require_once __DIR__ . '/canonical-evidence.php';
@@ -112,12 +114,12 @@ function inspection_normalize_text( string $value ): string {
 
 /** Compare the resolved addresses without altering the observed URL, its path case or trailing slash. */
 function inspection_canonical_key( string $url, string $base ): string {
-	$url = trim( $url );
+	$url = request_target_key( trim( $url ) );
 	if ( '' === $url || preg_match( '/[\x00-\x20\x7f\\\\]/', $url ) ) { return ''; }
 	$parts = wp_parse_url( $url );
 	if ( ! is_array( $parts ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) { return ''; }
 	if ( ! isset( $parts['scheme'] ) ) {
-		$parent = wp_parse_url( $base );
+		$parent = wp_parse_url( request_target_key( $base ) );
 		if ( empty( $parent['host'] ) || empty( $parent['scheme'] ) ) { return ''; }
 		$parts['scheme'] = $parent['scheme'];
 		if ( ! isset( $parts['host'] ) ) {

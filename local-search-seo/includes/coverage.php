@@ -240,6 +240,13 @@ function coverage_cache_key(): string {
 	return 'llq_inspection_coverage_' . get_current_user_id();
 }
 
+/** Keep only an expiry time beyond the report window, never its URLs or totals. */
+function coverage_empty_label( string $initial = '暂无有效报告' ): string {
+	$until = get_transient( coverage_cache_key() . '_until' );
+	if ( ! is_numeric( $until ) || $until <= 0 ) { return $initial; }
+	return $until <= time() ? '上次报告已过期（有效期 1 小时），请重新检查' : '上次报告已不可用，请重新检查';
+}
+
 function coverage_state(): array {
 	$state = get_transient( coverage_cache_key() );
 	return is_array( $state ) && isset( $state['run'], $state['queue'], $state['cursor'], $state['expires'] )
@@ -343,6 +350,9 @@ function coverage_step( string $command, string $run, int $cursor ) {
 	if ( $state['cursor'] === count( $state['queue'] ) ) { $state['finished_at'] = time(); }
 	if ( ! set_transient( coverage_cache_key(), $state, max( 1, $state['expires'] - time() ) ) ) {
 		return new \WP_Error( 'storage', '无法保存进度，请重新打开检查。' );
+	}
+	if ( 'start' === $command || 'advance' === $command ) {
+		set_transient( coverage_cache_key() . '_until', $state['expires'], 7 * DAY_IN_SECONDS );
 	}
 	return array( 'run' => $state['run'], 'cursor' => $state['cursor'], 'total' => count( $state['queue'] ) );
 }

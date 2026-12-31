@@ -47,8 +47,9 @@
 		const text = document.getElementById('content');
 		if (blockMode && (!source || Number(source.getCurrentPostId()) !== id)) return null;
 		const get = (key, selector) => source ? source.getEditedPostAttribute(key) : document.querySelector(selector)?.value;
-		const body = source ? source.getEditedPostContent() :
-			(editor && !editor.isHidden() ? editor.getContent() : text?.value);
+		// While TinyMCE is mounting its empty iframe, the WordPress source still holds the saved post.
+		const visualReady = editor && editor.initialized !== false && !editor.isHidden();
+		const body = source ? source.getEditedPostContent() : (visualReady ? editor.getContent() : text?.value);
 		return {
 			name: get('title', '#title') || '', body: body || '', excerpt: get('excerpt', '#excerpt') || '',
 			title: field('title').value, description: field('description').value,
@@ -233,6 +234,7 @@
 		last = fields;
 		const request = active = new AbortController();
 		const deadline = setTimeout(() => request.abort(), 15000);
+		form.dispatchEvent(new CustomEvent('llq:preview-pending'));
 		showState('正在核对当前输入…', 'neutral');
 		try {
 			const body = new URLSearchParams(Object.assign({action:'llq_editor_check', id, nonce:panel.dataset.nonce}, fields));
@@ -268,6 +270,9 @@
 	document.addEventListener('input', function (e) {
 		if (e.target.closest('#llq-editor-seo, #llq-builder-fields, #title, #excerpt, #content, .editor-post-text-editor')) schedule();
 	});
+	if (!blockMode && !adapter) {
+		window.addEventListener('load', schedule, {once:true});
+	}
 	form.addEventListener('change', function (e) { if (e.target.closest('#llq-editor-seo')) schedule(); });
 	panel.querySelector('[data-check-refresh]').addEventListener('click', () => run(true));
 	if (blockMode) {
@@ -286,7 +291,9 @@
 		});
 	} else if (!adapter && window.jQuery) {
 		const bind = editor => {
-			if (editor?.id === 'content') editor.on('input change Undo Redo SetContent', schedule);
+			if (editor?.id !== 'content') return;
+			editor.on('input change Undo Redo SetContent init show hide', schedule);
+			schedule();
 		};
 		bind(visual());
 		window.jQuery(document).on('tinymce-editor-init.llqDraft', (e, editor) => bind(editor));
@@ -314,7 +321,7 @@
 				active = null;
 				last = null;
 			}
-		}, {rootMargin:'160px'}).observe(panel);
+		}, {rootMargin:'160px'}).observe(form);
 	} else {
 		visible = true;
 		schedule();

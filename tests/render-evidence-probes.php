@@ -34,6 +34,28 @@ $url   = home_url( $path );
 $c     = L\render_challenge( $url );
 $proof = evidence_html( $c['ask'], $path );
 evidence_expect( '<!--llq-observe:' . $c['answer'] . '-->' === trim( $proof ), 'anonymous bound receipt' );
+// WordPress stores lowercase encoded slugs. Its HTTP client transmits uppercase escapes.
+$escaped = rawurlencode( '行业案例' );
+$sent    = '/site/' . $escaped . '/';
+$stored  = strtolower( $sent );
+$local   = L\render_challenge( home_url( $stored ) );
+evidence_expect( '<!--llq-observe:' . $local['answer'] . '-->' === trim( evidence_html( $local['ask'], $sent ) ), 'percent-encoded request survives transport' );
+evidence_expect( L\inspection_context_matches_url( home_url( $sent ), home_url( $stored ), 1, false ), 'typed URL matches the same object' );
+evidence_expect( L\inspection_canonical_key( home_url( $sent ), '' ) === L\inspection_canonical_key( home_url( $stored ), '' ), 'canonical equality across escape casing' );
+evidence_expect( L\same_url( home_url( '/site/行业案例/' ), home_url( $stored ) ), 'visible and encoded local slug' );
+evidence_expect( L\seo_title_url_key( home_url( $stored ) ) === L\seo_title_url_key( home_url( $sent ) ), 'one title history key for equivalent slugs' );
+evidence_expect( L\direct_sample_url( array( home_url( $sent ) ), home_url( $stored ) ), 'one direct encoded URL' );
+evidence_expect( ! L\direct_sample_url( array( home_url( '/elsewhere/' ), home_url( $sent ) ), home_url( $stored ) ), 'redirect is not a direct sample' );
+evidence_expect( ! L\direct_sample_url( array( home_url( rtrim( $sent, '/' ) ) ), home_url( $stored ) ), 'a slash difference remains distinct for direct observations' );
+$qs = L\render_challenge( home_url( $stored . '?topic=' . strtolower( $escaped ) . '&paged=2' ) );
+evidence_expect( '' !== evidence_html( $qs['ask'], $sent . '?topic=' . $escaped . '&paged=2' ), 'encoded query transport' );
+foreach ( array( $sent . '?paged=2', '/Site/' . $escaped . '/', $sent . '2/', rtrim( $sent, '/' ) ) as $different ) {
+	evidence_expect( '' === evidence_html( $local['ask'], $different ), 'preserve request target ' . $different );
+}
+foreach ( array( array( '/A', '/a' ), array( '/a%2fb', '/a/b' ), array( '/a%3fb', '/a?b' ), array( '/p?x=A', '/p?x=a' ), array( '/p?a=1&b=2', '/p?b=2&a=1' ) ) as $pair ) {
+	evidence_expect( ! L\same_url( home_url( $pair[0] ), home_url( $pair[1] ) ), 'keep distinct ' . $pair[0] );
+}
+evidence_expect( ! L\inspection_scope( home_url( '/%2e%2e/a/' ) ) && ! L\inspection_scope( home_url( '/%252f/' ) ), 'scope still rejects traversal and double encoding' );
 evidence_expect( ! L\render_challenge( 'https://unrelated.invalid/site/' ), 'external refused' );
 evidence_expect( ! L\render_challenge( home_url( '/wp-admin/' ) ), 'admin target refused' );
 $admin = false;

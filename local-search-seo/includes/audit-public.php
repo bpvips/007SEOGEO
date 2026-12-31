@@ -201,7 +201,7 @@ function remember_public_audit( array $report ): void {
 		$url = $id ? get_permalink( $id ) : home_url( '/' );
 		if ( ! $url || ! same_url( $url, $item['requested_url'] ?? '' ) ) { continue; }
 		unset( $records[$id] );
-		if ( ! public_audit_flags( $item ) || ( $item['chain'] ?? array() ) !== array( $url ) ) { continue; }
+		if ( ! public_audit_flags( $item ) || ! direct_sample_url( $item['chain'] ?? null, $url ) ) { continue; }
 		$row = array_intersect_key( $item, array_flip( array( 'id', 'time', 'status', 'chain', 'context', 'observed_html', 'input_signature', 'note' ) ) );
 		$row['content_checks'] = array_slice( array_values( array_filter( $item['content_checks'] ?? array(), static function ( $check ) {
 			return in_array( $check['status'] ?? '', array( '待处理', '待核对' ), true );

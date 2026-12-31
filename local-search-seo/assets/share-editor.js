@@ -24,12 +24,17 @@
 			showImage(panel.querySelector('.llq-social-example img'), picked ? local(picked[1]) : '');
 			panel.querySelector('[data-source]').textContent = picked ? '图片来源 · ' + picked[0] :
 				(panel.dataset.format === 'og' ? '没有可用图片，暂不生成 Open Graph。' : '未选图，将使用文字摘要。');
+			let manual = 0;
 			panel.querySelectorAll('[data-copy]').forEach(input => {
 				const field = input.dataset.copy;
-				const seo = document.getElementById('local-seo-' + field);
-				const text = clean(input.value) || clean(seo && seo.value) || input.placeholder;
-				panel.querySelector('[data-preview="' + field + '"]').textContent = text;
+				const inherited = field === 'title' ? root.dataset.inheritTitle : root.dataset.inheritDescription;
+				const own = clean(input.value);
+				if (own) ++manual;
+				input.placeholder = inherited || (field === 'title' ? '跟随搜索标题' : '跟随页面描述');
+				panel.querySelector('[data-preview="' + field + '"]').textContent = own || inherited || '';
 			});
+			panel.querySelector('[data-auto-social]').textContent = ['跟随搜索预览 · 可自定义','已自定义 1 项','已自定义分享文字'][manual];
+			panel.querySelector('[data-follow-search]').hidden = !manual;
 		});
 	}
 	document.querySelectorAll('.llq-social[data-social]').forEach(root => {
@@ -41,9 +46,32 @@
 		tabs.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.show)));
 		switchTab('og');
 		root.addEventListener('input', () => render(root));
-		['title', 'description'].forEach(key => {
-			const seo = document.getElementById('local-seo-' + key);
-			if (seo) seo.addEventListener('input', () => render(root));
+		const form = root.closest('.llq-editor-fields');
+		form?.addEventListener('llq:search-display', e => {
+			root.dataset.inheritTitle = e.detail.title;
+			root.dataset.inheritDescription = e.detail.description;
+			render(root);
+		});
+		root.querySelectorAll('[data-format]').forEach(panel => {
+			const inputs = Array.from(panel.querySelectorAll('[data-copy]'));
+			const undo = panel.querySelector('[data-undo-follow]');
+			let prior;
+			for (const input of inputs) input.addEventListener('input', () => { prior = null; undo.hidden = true; });
+			panel.querySelector('[data-follow-search]').addEventListener('click', () => {
+				prior = inputs.map(input=>input.value);
+				inputs.forEach(input=>{ input.value=''; input.dispatchEvent(new Event('change',{bubbles:true})); });
+				render(root);
+				undo.hidden = false;
+				undo.focus();
+			});
+			undo.addEventListener('click', () => {
+				if (!prior) return;
+				inputs.forEach((input,i)=>{ input.value=prior[i]; input.dispatchEvent(new Event('change',{bubbles:true})); });
+				prior = null;
+				undo.hidden = true;
+				render(root);
+				inputs[0].focus();
+			});
 		});
 		render(root);
 	});

@@ -71,3 +71,47 @@
 		});
 	});
 })();
+
+(() => {
+	'use strict';
+	const presets = document.querySelector('#llq-templates [data-seo-patterns]');
+	if (!presets) return;
+	const form = presets.closest('form');
+	const fields = ['title','description'].map(name=>form.elements.namedItem(name));
+	if (fields.some(el=>!el || el.readOnly)) return;
+	const undo = presets.querySelector('[data-restore-pattern]');
+	const status = form.querySelector('[data-pattern-status]');
+	const choices = Array.from(presets.querySelectorAll('[data-pattern]'));
+	const values = () => fields.map(el=>el.value);
+	let previous;
+	function sync() {
+		const current = JSON.stringify(values());
+		for (const button of choices) button.setAttribute('aria-pressed', String(JSON.stringify(JSON.parse(button.dataset.pattern)) === current));
+		undo.hidden = !previous;
+	}
+	function set(pair, message) {
+		fields.forEach((field, i)=>{ field.value = pair[i]; });
+		status.textContent = message;
+		sync();
+	}
+	for (const button of choices) {
+		button.addEventListener('click',()=>{
+			if (button.getAttribute('aria-pressed') === 'true') return;
+			previous = values();
+			set(JSON.parse(button.dataset.pattern), '已选择“' + button.textContent + '”。预览并确认后才会生效。');
+		});
+	}
+	undo.addEventListener('click',()=>{
+		const before = previous;
+		previous = null;
+		set(before, '已撤销本次选择。');
+		choices.find(button=>button.getAttribute('aria-pressed')==='true')?.focus();
+	});
+	for (const field of fields) field.addEventListener('input',()=>{
+		status.textContent = '';
+		previous = null;
+		sync();
+	});
+	presets.hidden = false;
+	sync();
+})();

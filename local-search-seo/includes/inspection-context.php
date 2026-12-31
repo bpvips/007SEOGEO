@@ -96,6 +96,8 @@ function inspection_context_for_url( string $url ): array {
 		return inspection_context( 'unknown', '目录分页 · 未确认主列表' ) + array( 'paged' => $paging[2] );
 	}
 	$rules = (array) get_option( 'rewrite_rules', array() );
+	// Core stores escaped post names in lowercase. Keep the original URL in the HTTP trace.
+	$url = request_target_key( $url );
 	$vars = inspection_url_query( $url, $rules );
 	$paged = (int) ( $vars['paged'] ?? 1 );
 	if ( isset( $vars['s'] ) ) { return inspection_context( 'search', '搜索结果页' ); }

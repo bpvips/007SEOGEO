@@ -97,7 +97,7 @@ function render_social_editor( int $id ): void {
 	$policy = ! empty( $profile['noimageindex'] ) ? 'noimageindex' : ( ! empty( $profile['omit'] ) ? 'omit' : 'include' );
 	if ( $id && get_transient( $notice ) ) { workspace_message( (string) get_transient( $notice ), 'error' ); }
 	?>
-	<div class="llq-social" data-social data-feature="<?php echo esc_url( $feature ); ?>" data-global="<?php echo esc_url( $global ); ?>">
+	<div class="llq-social" data-social data-inherit-title="<?php echo esc_attr( $defaults['title'] ); ?>" data-inherit-description="<?php echo esc_attr( $defaults['description'] ); ?>" data-feature="<?php echo esc_url( $feature ); ?>" data-global="<?php echo esc_url( $global ); ?>">
 		<?php if ( $id ) : ?>
 			<input type="hidden" name="llq_social[_stamp]" value="<?php echo esc_attr( social_stamp( $id, 'editor', $profile ) ); ?>">
 			<input type="hidden" name="llq_social[_editor]" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
@@ -122,8 +122,13 @@ function render_social_editor( int $id ): void {
 			<div class="llq-social-layout" data-format="<?php echo esc_attr( $key ); ?>">
 				<div>
 					<small><?php echo esc_html( $label . ' · ' . $status ); ?></small>
-					<label>分享标题<input type="text" class="widefat" data-copy="title" name="<?php echo esc_attr( $name ); ?>[title]" maxlength="180" placeholder="<?php echo esc_attr( $defaults['title'] ?: '沿用搜索标题' ); ?>" value="<?php echo esc_attr( $row['title'] ?? '' ); ?>"></label>
-					<label>分享描述<textarea class="widefat" rows="3" data-copy="description" name="<?php echo esc_attr( $name ); ?>[description]" maxlength="500" placeholder="<?php echo esc_attr( $defaults['description'] ?: '沿用页面描述' ); ?>"><?php echo esc_textarea( $row['description'] ?? '' ); ?></textarea></label>
+					<details class="llq-social-copy" <?php echo ! empty( $row['title'] ) || ! empty( $row['description'] ) ? 'open' : ''; ?>>
+						<summary><span data-auto-social>分享文字</span></summary>
+						<label>分享标题<input type="text" class="widefat" data-copy="title" name="<?php echo esc_attr( $name ); ?>[title]" maxlength="180" placeholder="<?php echo esc_attr( $defaults['title'] ?: '沿用搜索标题' ); ?>" value="<?php echo esc_attr( $row['title'] ?? '' ); ?>"></label>
+						<label>分享描述<textarea class="widefat" rows="3" data-copy="description" name="<?php echo esc_attr( $name ); ?>[description]" maxlength="500" placeholder="<?php echo esc_attr( $defaults['description'] ?: '沿用页面描述' ); ?>"><?php echo esc_textarea( $row['description'] ?? '' ); ?></textarea></label>
+						<button type="button" class="button-link" data-follow-search hidden>恢复跟随搜索预览</button>
+						<button type="button" class="button-link" data-undo-follow hidden>撤销</button>
+					</details>
 					<?php social_picker( $name . '[image]', (int) ( $row['image'] ?? 0 ), '本格式专用图片' ); ?>
 				</div>
 				<div>
@@ -137,7 +142,7 @@ function render_social_editor( int $id ): void {
 				</div>
 			</div>
 		<?php endforeach; ?>
-		<p>留空时沿用本站搜索预览。保存仅更新已授权的格式。首次开启请复检，在「分享卡片」确认缺失组。</p>
+		<p>未自定义的文字沿用搜索预览。首次开启请先复检并确认分工。</p>
 		<?php if ( current_user_can( 'manage_options' ) && ( ! $id || route_public_post( $id ) ) ) : ?>
 			<a href="<?php echo esc_url( inspection_url( array( 'ids' => $id ) ) ); ?>" target="_blank" rel="noopener">复检已保存页面与输出分工 ↗</a>
 		<?php endif; ?>

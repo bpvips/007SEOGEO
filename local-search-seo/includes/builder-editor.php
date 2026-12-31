@@ -65,21 +65,24 @@ function builder_editor_panel(): void {
 		<aside id="llq-builder-fields" class="llq-editor-fields" hidden aria-label="凌凌漆 SEO">
 			<header><strong>凌凌漆 SEO</strong><button type="button" data-close aria-label="关闭 SEO 面板">关闭</button></header>
 			<p class="llq-builder-info">当前画布 · <?php echo esc_html( $post->post_title ?: '未命名内容' ); ?></p>
-			<?php render_editor_routing( $id, true ); ?>
-			<?php render_editor_check( $post ); AI\render_setup_hint( $post ); AI\render_tools( $post, 'builder' ); ?>
+			<?php render_post_search( $post, true ); ?>
 			<?php $native = get_edit_post_link( $id, 'raw' ); if ( $native ) : ?>
 				<a target="_blank" rel="noopener" href="<?php echo esc_url( add_query_arg( 'llq_panel', 'social', $native ) ); ?>">分享与图片（原生编辑器）↗</a>
 			<?php endif; ?>
-			<label>搜索标题<input type="text" id="local-seo-title" placeholder="留空使用默认标题" value="<?php echo esc_attr( $values['title'] ); ?>"></label>
-			<label>页面描述<textarea rows="3" id="local-seo-description" placeholder="留空使用自动摘要"><?php echo esc_textarea( $values['description'] ); ?></textarea></label>
+			<details class="llq-builder-advanced" data-seo-topic><summary>关键词与读者意图（选填）</summary>
 			<label>目标词（选填）<input type="text" id="local-seo-focus" value="<?php echo esc_attr( $values['focus'] ); ?>"></label>
-			<?php topic_inputs( $id ); editor_link_controls( $id ); ?>
+			<?php topic_inputs( $id ); ?>
+			</details>
+			<?php editor_link_controls( $id ); ?>
 			<details class="llq-builder-advanced"><summary>规范网址与索引</summary>
 				<label>规范网址<input type="url" id="local-seo-canonical" value="<?php echo esc_attr( $values['canonical'] ); ?>" placeholder="本站完整网址，留空跟随默认"></label>
 				<label>索引设置<select id="local-seo-noindex"><option value="">跟随默认</option><option value="1" <?php selected( $values['noindex'], '1' ); ?>>建议不索引</option></select></label>
 				<label><input type="checkbox" name="local_search_seo[priority]" <?php checked( $values['priority'], '1' ); ?>> 标记为重点页</label>
 			</details>
 			<footer>
+				<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+				<a href="<?php echo esc_url( geo_url( $id ) ); ?>" target="_blank" rel="noopener">检查已保存的 GEO 内容 ↗</a>
+				<?php endif; ?>
 				<p>画布内容请在构造器中单独保存。</p>
 				<div role="status" data-save-state></div>
 				<button type="button" data-save disabled>保存 SEO 设置</button>

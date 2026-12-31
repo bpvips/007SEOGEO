@@ -3,13 +3,13 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/core/url-identity.php';
+
 require_once __DIR__ . '/pagination.php';
 
 /** Browser input may show Unicode or uppercase escape sequences. Preserve encoded separators and path case. */
 function archive_listing_path_key( string $value ): string {
-	return preg_replace_callback( '/%[a-f0-9]{2}|[\x80-\xff]/i', static function ( $part ) {
-		return strtolower( '%' === $part[0][0] ? $part[0] : rawurlencode( $part[0] ) );
-	}, $value );
+	return request_target_key( $value );
 }
 
 /** Rebuild the address from the current site. Never use a submitted URL as a route. */

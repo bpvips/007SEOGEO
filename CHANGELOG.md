@@ -4,6 +4,15 @@
 
 按站长能感知的行为变化记录。站内编辑和检查历史见[运行记录](docs/operations.zh-CN.md)。This file tracks product changes. For changes on an individual website, see [site records](docs/operations.md).
 
+## [2.0.0](https://github.com/bpvips/007SEOGEO/releases/tag/v2.0.0) · 自动 SEO 与站内 GEO 核验
+
+- 搜索预览标明来源。可直接使用标题、摘要、正文、分类说明和可核对的商品属性，手填字段仍优先。交由其他组件输出时可以保存备用模板。
+- GEO 直接读取已有内容，定位问答、参数、比较依据、截止日和前后矛盾。已有问答草稿、发布与撤回入口保留。管理员可用匿名页面对照保存内容。
+- 修正中文网址编码、静态首页重复采样、分类说明误报空白、长型号表格溢出、预览返回丢失选择，以及空折叠问题借用下一段的情况。长文章分段读取，保留局部检查提示。
+- [安装包](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip) · [使用图解](docs/start-2.0.zh-CN.md) · [升级与回退](docs/updates.md)。同版本的试用包需要手动覆盖安装。
+
+**English.** Automatic field previews, source labels, direct GEO passage review, safer batch navigation, and fixes for encoded URLs and small screens. Existing overrides and ownership choices remain intact. AI and adding Q&A are optional.
+
 ## [1.22.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0) · 2026-12-30
 
 - **冲突保护**　识别启用中的 Yoast SEO、Rank Math、All in One SEO、SEOPress、The SEO Framework 和 Slim SEO。凌凌漆暂停重叠标签和地图调整，保留检查、迁移及密码页保护。不会自动停用或删除第三方插件。

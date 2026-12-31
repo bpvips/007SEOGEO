@@ -52,6 +52,9 @@ function setup_frontend_request() {
 	}
 	$listing = current_listing( $id );
 	if ( owns_output( 'title', $id ) ) {
+		if ( defined( 'ELEMENTOR_PATH' ) && is_singular() ) {
+			add_filter( 'template_include', __NAMESPACE__ . '\guard_canvas_title', PHP_INT_MAX );
+		}
 		add_filter( 'document_title_parts', static function ( $parts ) use ( $id, $listing ) {
 			if ( empty( $parts['page'] ) && listing_suffix( $listing ) ) { $parts['page'] = listing_suffix( $listing ); }
 			return customize_title_parts( $id, $parts );
@@ -81,6 +84,26 @@ function setup_frontend_request() {
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 兼容已有页头和分享标签监听器。
 		do_action( 'llq_seo_public_metadata', $id );
 	} );
+}
+
+/**
+ * Both supported Canvas templates print wp_get_document_title() before wp_head when
+ * the theme lacks title-tag support. Core's block-template hook would print it again.
+ * Never remove a title unless this exact template already requested one.
+ */
+function guard_canvas_title( $template ) {
+	if ( ! is_string( $template ) || ! defined( 'ELEMENTOR_PATH' )
+		|| wp_normalize_path( $template ) !== wp_normalize_path( ELEMENTOR_PATH . 'modules/page-templates/templates/canvas.php' )
+		|| current_theme_supports( 'title-tag' ) || 1 !== has_action( 'wp_head', '_block_template_render_title_tag' ) ) {
+		return $template;
+	}
+	$before = did_filter( 'document_title' );
+	add_action( 'wp_head', static function () use ( $before ) {
+		if ( did_filter( 'document_title' ) > $before && ! current_theme_supports( 'title-tag' ) ) {
+			remove_action( 'wp_head', '_block_template_render_title_tag', 1 );
+		}
+	}, 0 );
+	return $template;
 }
 
 function request_noindex( $robots ) {
@@ -114,9 +137,14 @@ function text_override( $id, $key ) {
  * 手填标题覆盖站点名称和副标题，分页时仍保留页码。
  * 留空时沿用 WordPress 标题，并检查站名是否重复。
  */
-function customize_title_parts( $id, $parts, bool $ignore_post_override = false, array $draft = array() ) {
+function customize_title_parts( $id, $parts, bool $ignore_post_override = false, array $draft = array(), ?string &$source = null ) {
 	$override = $ignore_post_override ? ( is_homepage_id( $id ) ? home_options()['title'] : '' ) : text_override( $id, 'title' );
-	if ( '' === $override ) { $override = seo_post_template( $id, 'title', $draft ); }
+	if ( '' !== $override ) {
+		$source = $ignore_post_override || ! $id || ( is_homepage_id( $id ) && '' === meta_value( $id, 'title' ) ) ? '首页设置' : '自定义';
+	} else {
+		$override = seo_post_template( $id, 'title', $draft );
+		if ( '' !== $override ) { $source = '类型模板'; }
+	}
 	if ( '' !== $override ) {
 		$parts['title'] = $override;
 		unset( $parts['site'], $parts['tagline'] );
@@ -126,14 +154,16 @@ function customize_title_parts( $id, $parts, bool $ignore_post_override = false,
 	$brand = html_entity_decode( $parts['site'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	$title = html_entity_decode( $parts['title'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	// 若标题已以站名结尾，就无需再追加站名。
+	$source = is_homepage_id( $id ) ? '站点资料' : ( '' !== $brand ? '页面标题 + 站点名称' : '页面标题' );
 	if ( '' !== $brand && preg_match( '/(?:^|[\s\-–—|·:：])' . preg_quote( $brand, '/' ) . '\s*$/iu', $title ) ) {
 		unset( $parts['site'] );
+		$source = '页面标题';
 	}
 	return $parts;
 }
 
 /** 返回标题的纯文本，默认预览第 1 页。 */
-function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_title = null, array $draft = array(), string $page_label = '' ) {
+function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_title = null, array $draft = array(), string $page_label = '', ?string &$source = null ) {
 	$id   = (int) $id;
 	$name = get_bloginfo( 'name', 'display' );
 	if ( is_homepage_id( $id ) ) {
@@ -142,37 +172,20 @@ function resolve_title( $id, bool $ignore_post_override = false, ?string $draft_
 		$parts = array( 'title' => $draft_title ?? get_post_field( 'post_title', $id, 'raw' ), 'site' => $name );
 	}
 	if ( '' !== $page_label ) { $parts['page'] = $page_label; }
-	$parts = customize_title_parts( $id, $parts, $ignore_post_override, $draft );
-	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 复用 WordPress 核心标题分隔符过滤器。
-	$sep   = apply_filters( 'document_title_separator', '-' );
-	$title = implode( " $sep ", array_filter( $parts, 'strlen' ) );
-	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- 使预览与核心 wp_get_document_title 的最终过滤器一致。
-	return html_entity_decode( apply_filters( 'document_title', $title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	return seo_title_from_parts( customize_title_parts( $id, $parts, $ignore_post_override, $draft, $source ) );
 }
 
-function resolve_description( $id ) {
+function resolve_description( $id, ?string &$source = null ) {
+	$source = '受保护';
 	$id   = (int) $id;
 	$post = $id ? get_post( $id ) : null;
 	if ( $id && ( ! $post || '' !== $post->post_password ) ) {
 		return '';
 	}
-	$manual = text_override( $id, 'description' );
-	if ( '' !== $manual ) {
-		return $manual;
-	}
-	$template = seo_post_template( $id, 'description' );
-	if ( '' !== $template ) { return $template; }
-	if ( $post ) {
-		$excerpt = excerpt_text( $post->post_excerpt );
-		if ( '' !== $excerpt ) {
-			return $excerpt;
-		}
-		$excerpt = excerpt_text( $post->post_content );
-		if ( '' !== $excerpt ) {
-			return $excerpt;
-		}
-	}
-	return is_homepage_id( $id ) ? excerpt_text( get_option( 'blogdescription', '' ) ) : '';
+	$manual = $id ? meta_value( $id, 'description' ) : '';
+	if ( '' !== $manual ) { $source = '自定义'; return $manual; }
+	list( $description, $source ) = seo_description_choice( $id, $post );
+	return $description;
 }
 
 /**

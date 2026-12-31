@@ -63,6 +63,11 @@ function enqueue_tools(): void {
 /** No nested form or named inputs: an ordinary post save must never include the AI excerpt. */
 function render_tools( \WP_Post $post, string $mode ): void {
 	$features = active_features();
+	$geo = 'geo' === $mode;
+	if ( $geo ) {
+		$features = array_intersect_key( $features, array_flip( array( 'diagnosis', 'rewrite', 'summary' ) ) );
+		$mode = 'audit'; // Review/copy only. Never write to a builder document.
+	}
 	if ( ! $features || ! can_analyze( $post ) || ! in_array( $mode, array( 'editor', 'builder', 'audit' ), true ) ) { return; }
 	$delegated = array();
 	foreach ( array( 'title', 'description' ) as $field ) {
@@ -83,7 +88,7 @@ function render_tools( \WP_Post $post, string $mode ): void {
 		data-intents="<?php echo esc_attr( wp_json_encode( \LocalSearchSEO\topic_intents() ) ); ?>">
 		<button type="button" class="llq-ai-launch" data-ai-open aria-expanded="false" aria-controls="<?php echo esc_attr( $id ); ?>">
 			<?php echo wp_kses( \LocalSearchSEO\ui_icon( 'focus' ), \LocalSearchSEO\ui_icon_elements() ); ?>
-			<strong><?php esc_html_e( 'AI 页面分析', 'local-search-seo' ); ?></strong>
+			<strong><?php if ( $geo ) { esc_html_e( 'AI 内容优化', 'local-search-seo' ); } else { esc_html_e( 'AI 页面分析', 'local-search-seo' ); } ?></strong>
 			<span data-ai-caption>预览发送内容</span>
 			<?php echo wp_kses( \LocalSearchSEO\ui_icon( 'chevron' ), \LocalSearchSEO\ui_icon_elements() ); ?>
 		</button>
@@ -184,7 +189,7 @@ function render_tools( \WP_Post $post, string $mode ): void {
 			<div data-ai-undo hidden></div>
 			<div data-ai-results role="region" aria-label="分析建议" tabindex="-1" hidden></div>
 			<?php if ( $edit ) : ?>
-				<a class="llq-ai-edit" href="<?php echo esc_url( add_query_arg( 'llq_panel', 'seo', $edit ) ); ?>" target="_blank" rel="noopener">编辑原页面 ↗</a>
+				<a class="llq-ai-edit" href="<?php echo esc_url( add_query_arg( 'llq_panel', $geo ? 'geo' : 'seo', $edit ) ); ?>" target="_blank" rel="noopener">编辑原页面 ↗</a>
 			<?php endif; ?>
 		</div>
 	</section>

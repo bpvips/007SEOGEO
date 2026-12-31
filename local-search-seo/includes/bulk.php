@@ -119,7 +119,42 @@ function bulk_preview( array $raw_ids, array $input ) {
 	if ( ! $changes ) { return new \WP_Error( 'empty', '所选字段没有变化。' ); }
 	$token = wp_generate_uuid4();
 	if ( ! set_transient( bulk_preview_key( $token ), $changes, 30 * MINUTE_IN_SECONDS ) ) { return maintenance_error(); }
+	// The edit form must never be part of a change row, transaction or applied history.
+	set_transient( bulk_preview_key( 'form_' . $token ), bulk_form_state( $ids, $input ), 30 * MINUTE_IN_SECONDS );
 	return $token;
+}
+
+/** Only retain fields belonging to this form. No action, nonce, arbitrary URL or AI inputs. */
+function bulk_form_state( array $ids, array $input ): array {
+	$filter = is_array( $input['bulk_filter'] ?? null ) ? $input['bulk_filter'] : array();
+	$filter = array_filter( $filter, 'is_string' );
+	$scope = $filter['ids'] ?? '';
+	$state = array(
+		'selected'  => $ids,
+		's'         => sanitize_text_field( mb_substr( $filter['s'] ?? '', 0, 4096 ) ),
+		'list_page' => max( 1, absint( $filter['list_page'] ?? 1 ) ),
+		'sort'      => in_array( $filter['sort'] ?? '', array( 'modified', 'title' ), true ) ? $filter['sort'] : '',
+		'missing'   => in_array( $filter['missing'] ?? '', array( 'title', 'description', 'any', 'td', 'keywords', 'all' ), true ) ? $filter['missing'] : '',
+		'ids'       => preg_match( '/^[1-9][0-9]{0,18}(?:,[1-9][0-9]{0,18}){0,19}$/D', $scope ) ? $scope : '',
+		'legacy'    => '1' === ( $filter['legacy'] ?? '' ),
+		'fields'    => array(),
+	);
+	foreach ( tdk_labels() as $key => $label ) {
+		$mode = $input[$key . '_mode'] ?? 'keep';
+		if ( ! in_array( $mode, array( 'fill', 'set', 'clear' ), true ) ) { continue; }
+		if ( 'keywords' === $key ) { $state['legacy'] = true; }
+		$value = 'clear' !== $mode && is_string( $input[$key] ?? null ) ? $input[$key] : '';
+		$state['fields'][$key] = array( 'mode' => $mode, 'template' => seo_plain_text( $value ) );
+	}
+	return $state;
+}
+
+function bulk_resume_form( string $token ): array {
+	if ( ! wp_is_uuid( $token, 4 ) || ! current_user_can( 'manage_options' ) ) { return array(); }
+	$state = get_transient( bulk_preview_key( 'form_' . $token ) );
+	if ( ! is_array( $state ) || ! is_array( $state['selected'] ?? null ) || ! $state['selected'] || count( $state['selected'] ) > 20
+		|| ! get_transient( bulk_preview_key( $token ) ) ) { return array(); }
+	return $state;
 }
 
 function bulk_preview_key( string $token ): string {
@@ -273,6 +308,9 @@ function bulk_execute( string $id, bool $undo ) {
 		return maintenance_error();
 	}
 	foreach ( array_keys( $touched ) as $post ) { clean_post_cache( $post ); }
-	if ( ! $undo ) { delete_transient( bulk_preview_key( $id ) ); }
+	if ( ! $undo ) {
+		delete_transient( bulk_preview_key( $id ) );
+		delete_transient( bulk_preview_key( 'form_' . $id ) );
+	}
 	return true;
 }

@@ -10,7 +10,7 @@ function geo_light_samples(): array {
 	foreach ( output_recent_report() as $item ) {
 		if ( empty( $item['standard'] ) || empty( $item['id'] ) || ! inspection_report_has_content( $item )
 			|| ! empty( $item['needs_recheck'] ) || empty( $item['input_signature'] )
-			|| ( $item['time'] ?? 0 ) <= time() - HOUR_IN_SECONDS || '已验证' !== ( $item['status'] ?? '' )
+			|| ( $item['time'] ?? 0 ) > time() || ( $item['time'] ?? 0 ) <= time() - HOUR_IN_SECONDS || '已验证' !== ( $item['status'] ?? '' )
 			|| empty( $item['observed_html'] ) || ! route_public_post( $item['id'] ) ) { continue; }
 		$url = get_permalink( $item['id'] );
 		$chain = inspection_report_strings( $item['chain'] ?? null );
@@ -20,19 +20,18 @@ function geo_light_samples(): array {
 }
 
 /** 事实和问答使用 GEO 核验原有证据。成功解析、标题数量和可选项均不算通过。 */
-function geo_light_result( \WP_Post $post, array $samples ): array {
+function geo_light_result( \WP_Post $post, array $samples, ?array $saved = null ): array {
 	if ( 'private' === $post->post_status || '' !== $post->post_password ) {
 		return array( 'neutral', '受保护', array( '此内容不参与公开内容核验。' ) );
 	}
 	if ( 'publish' !== $post->post_status ) {
 		return array( 'neutral', '未发布', array( '发布前可先在 GEO 面板核对草稿。' ) );
 	}
-	$settings = (array) get_option( 'llq_output_settings' );
-	$context = geo_context( $post->ID, geo_brand_profile( $settings ), is_homepage_id( $post->ID ) );
 	$sample = $samples[$post->ID] ?? array();
-	$params = array();
-	$saved = geo_page_report( $post->post_content, $settings, $context, false, $params );
-	$checks = array( '已保存正文' => $saved['findings'] );
+	$saved = $saved ?? geo_saved_report( $post );
+	$context = $saved['context'];
+	$params = $saved['parameters'];
+	$checks = array( $saved['source'] => geo_page_items( $saved ) );
 	if ( $sample ) {
 		$checks['公开页面 ' . wp_date( 'm-d H:i', $sample['time'] )] = (array) ( $sample['geo_findings'] ?? array() );
 	}
@@ -41,6 +40,7 @@ function geo_light_result( \WP_Post $post, array $samples ): array {
 	foreach ( $checks as $origin => $findings ) {
 		foreach ( $findings as $finding ) {
 			$status = $finding['status'] ?? '';
+			if ( '通过' === $status && in_array( $finding['rule'] ?? '', array( 'reader:link', 'reader:lead' ), true ) ) { continue; }
 			if ( ! isset( $issues[$status] ) || ! is_string( $finding['label'] ?? null ) || ! is_string( $finding['evidence'] ?? null ) ) { continue; }
 			$text = $origin . ' · ' . $finding['label'] . '：' . $finding['evidence'];
 			$issues[$status][] = wp_html_excerpt( $text, 220, '…' );
@@ -61,6 +61,9 @@ function geo_light_result( \WP_Post $post, array $samples ): array {
 			$issues['通过'][] = sprintf( '已保存正文 · 型号 %s，已定位 %d 组带单位和条件的参数。', $context['model'], count( $params ) );
 		}
 	}
+	if ( $sample && ! empty( $sample['geo'][0] ) && preg_match( '/^(UNKNOWN|WARNING) · (.+)$/u', $sample['geo'][0], $problem ) ) {
+		$issues['未验证'][] = '公开页面 · ' . $problem[2];
+	}
 	$pending = array_merge( $issues['待处理'], $issues['待核对'], $issues['未验证'] );
 	if ( $pending ) {
 		$urgent = ! empty( $issues['待处理'] );
@@ -68,7 +71,10 @@ function geo_light_result( \WP_Post $post, array $samples ): array {
 		return array( $tone, $urgent ? '待处理' : ( $issues['待核对'] ? '待核对' : '未验证' ), array_slice( $pending, 0, 3 ), 0, $hint );
 	}
 	if ( $issues['通过'] ) {
-		return array( 'good', '可定位', array_slice( $issues['通过'], 0, 3 ), 0, '仅表示能在标出的内容中找到证据，事实准确性仍需人工确认。' );
+		return array( 'good', '已定位', array_slice( $issues['通过'], 0, 3 ), 0, '仅表示能在标出的内容中找到证据，事实准确性仍需人工确认。' );
+	}
+	if ( ! empty( $saved['reader']['directory'] ) ) {
+		return array( 'neutral', '链接目录', array( sprintf( '正文以导航为主，已找到 %d 个链接。此页无需补写问答，可通过公开复检抽查内链。', $saved['reader']['directory'] ) ) );
 	}
 	$first = $saved['observations'][0] ?? '';
 	if ( preg_match( '/^(UNKNOWN|WARNING) · (.+)$/u', $first, $parts ) ) {
@@ -84,11 +90,11 @@ function geo_light_result( \WP_Post $post, array $samples ): array {
 	}
 	$prompts = array(
 		'product' => '核对商品型号和具体参数。规格由商城生成时，请复检公开页面。',
-		'article' => '可在编辑器的 GEO 面板登记文章中的关键事实和原始资料，再核对正文。',
+		'article' => '正文证据不足。若内容由模板生成，请复检公开页面。',
 		'service' => '可核对服务地区、适用对象和业务范围。',
-		'brand' => '先核对机构资料，再检查品牌名称和正文是否一致。',
+		'brand' => '可在公开页面查看品牌名称和正文。',
 	);
-	return array( 'neutral', '证据不足', array( $prompts[$context['kind']] ?? '尚无可对照的事实或问答。可按页面用途登记资料，无需强行添加问答。' ) );
+	return array( 'neutral', '未验证', array( $prompts[$context['kind']] ?? '未提取到适用的正文片段，可查看公开页面。' ) );
 }
 
 /** 按当前可见行分批只读计算，不保存评分，不发起公开请求。 */

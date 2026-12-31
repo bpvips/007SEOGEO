@@ -107,9 +107,11 @@ function audit_state(): array {
 	$state['run']    = $state['run_id'];
 	$state['status'] = $state['run'] ? 'running' : ( $state['snapshot'] ? 'complete' : 'idle' );
 	$first = (int) get_option( 'llq_outline_first_run', 0 );
+	$first_auto = (int) get_option( 'llq_seo_default_first_run', 0 );
 	$state['old_outline'] = $state['snapshot'] && ( ! $first || $state['snapshot'] < $first );
-	$state['stale'] = $state['old_outline'] || ( $state['snapshot'] && $state['snapshot_rev'] !== $state['settings_rev'] );
-	$state['run_stale'] = $state['run'] && ( ! $first || $state['run'] < $first || $state['scan_rev'] !== $state['settings_rev'] );
+	$state['old_defaults'] = $state['snapshot'] && ( ! $first_auto || $state['snapshot'] < $first_auto );
+	$state['stale'] = $state['old_outline'] || $state['old_defaults'] || ( $state['snapshot'] && $state['snapshot_rev'] !== $state['settings_rev'] );
+	$state['run_stale'] = $state['run'] && ( ! $first || ! $first_auto || $state['run'] < $first_auto || $state['run'] < $first || $state['scan_rev'] !== $state['settings_rev'] );
 	return $state;
 }
 
@@ -126,11 +128,15 @@ function audit_settings_changed() {
 function audit_output_settings_changed( $old, $new ): void {
 	// 已知 SEO 插件存在时，变更手工让权也不会启用本站的索引规则。
 	if ( output_seo_provider() ) { return; }
-	foreach ( array( 'robots', 'canonical' ) as $field ) {
-		if ( output_is_manually_delegated( $field, (array) $old ) !== output_is_manually_delegated( $field, (array) $new ) ) {
-			audit_settings_changed();
-			return;
+	foreach ( array( 'robots', 'canonical', 'title', 'description' ) as $field ) {
+		if ( output_is_manually_delegated( $field, (array) $old ) === output_is_manually_delegated( $field, (array) $new ) ) { continue; }
+		if ( in_array( $field, array( 'title', 'description' ), true ) ) {
+			// A saved fallback only becomes an audit input when its field returns to this plugin.
+			$templates = (array) get_option( 'llq_seo_templates', array() );
+			if ( ! array_filter( array_column( $templates, $field ) ) ) { continue; }
 		}
+		audit_settings_changed();
+		return;
 	}
 }
 
@@ -268,6 +274,8 @@ function audit_start() {
 		$run     = $state['snapshot'] + 1;
 		// Record the first scan started with the expanded outline rules. Never rescan on activation.
 		if ( ! get_option( 'llq_outline_first_run' ) ) { update_option( 'llq_outline_first_run', $run, false ); }
+		// Only a user-started scan can establish a snapshot with the new description defaults.
+		if ( ! get_option( 'llq_seo_default_first_run' ) ) { update_option( 'llq_seo_default_first_run', $run, false ); }
 		if ( ! audit_delete_run( $run ) ) { return false; }
 		$dynamic = 'posts' === get_option( 'show_on_front' );
 		if ( $dynamic ) {

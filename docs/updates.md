@@ -2,28 +2,30 @@
 
 [中文首页](../README.zh-CN.md) · [English home](../README.md) · [版本日志 / Changelog](../CHANGELOG.md)
 
-适用版本 1.22.0 · Self-hosted WordPress release
+适用版本 2.0.0 · Self-hosted WordPress release
 
 | 文件 / File | 用途 / Use |
 | --- | --- |
-| [007SEOGEO-1.22.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip) | 可安装的插件包 · Installable WordPress plugin |
-| [007SEOGEO-1.22.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v1.22.0/007SEOGEO-1.22.0.zip.sha256) | 校验文件 · Checksum file |
-| [v1.22.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0) | 发行说明与源码 · Release notes and source |
+| [007SEOGEO-2.0.0.zip](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip) | 可安装的插件包 · Installable WordPress plugin |
+| [007SEOGEO-2.0.0.zip.sha256](https://github.com/bpvips/007SEOGEO/releases/download/v2.0.0/007SEOGEO-2.0.0.zip.sha256) | 校验文件 · Checksum file |
+| [v2.0.0](https://github.com/bpvips/007SEOGEO/releases/tag/v2.0.0) | 发行说明与源码 · Release notes and source |
 
 ## 中文 · 先做一次可回退的升级
 
-### 1.22.0 升级提示
+### 2.0.0 升级提示
 
-从 1.21.1 可以直接升级，无需单独安装本地性能版。备份数据库与插件目录，更新后刷新后台。原有 AI 服务、功能选择与每日上限保持不变。旧站的文字及图片单次上限分别沿用 2,000、256。若想解除限制，打开[单次输出 Token](ai.zh-CN.md#output-tokens)，改成跟随模型再保存。
+从 1.22.0 可以直接升级。先备份数据库与插件目录。更新后核对首页、文章或商品，再复检访客页面。自动值不会批量写入文章。手填内容、分工和可选 AI 设置继续沿用。
+
+**2.0.0 内测版**　包括 r1、r2、r3 和早期同号包。WordPress 只提示更高版本，需手动上传顶部的正式版 ZIP 并选择覆盖。刷新后台后，正式包的资源标记为 `2.0.0-release`。
 
 | 当前情况 | 建议操作 |
 | --- | --- |
-| GitHub 版 1.9.8.1 至 1.21.1 | 直接检查更新或上传本页 ZIP。升级后核对开关、每日上限和编辑器入口 |
+| GitHub 版 1.9.8.1 至 1.22.0 | 直接检查更新或上传本页 ZIP。升级后核对开关、每日上限和编辑器入口 |
 | 本地接入测试版 1.13.0 | 保留原连接，新增单项默认关闭。请逐一确认是否开放。无需去 GitHub 寻找 1.13.0 安装包 |
 | 1.9.8 或更早 | 先核对摘要并手动替换一次 |
 | 目录渠道 | 两个渠道共用目录名。覆盖会切换更新来源。要保留 WordPress 自有更新渠道，请勿用 GitHub 版覆盖 |
 
-回退前先暂停重点页监测。若要还原 SEO 信息或图片说明，先在当前版本按批撤回。备份后上传 [1.21.1 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.21.1) 覆盖，无需卸载。换回旧代码不会还原已保存的字段。
+回退前先暂停重点页监测。若要还原 SEO 信息或图片说明，先在当前版本按批撤回。备份后上传 [1.22.0 发布包](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0) 覆盖，无需卸载。换回旧代码不会还原已保存的字段。
 
 从更早版本跨级升级时，请重新抽查归档分页和图片子地图，检查 WordPress 计划任务能否运行。图片子地图首次生成时可能暂时返回 503。若需回到 1.12.0，先移除不再需要的归档分页规则，停用当前版以取消图片刷新任务，再覆盖旧包并启用。详见[版本沿革](history.zh-CN.md)。
 
@@ -69,7 +71,7 @@
 
 ## English · Upgrade checklist
 
-**Version 1.22.0.** Upgrade directly from [1.21.1](https://github.com/bpvips/007SEOGEO/releases/tag/v1.21.1). Review [output protection and switching](guide.md#switch-seo) before updating if another SEO suite is active. Check the public response and sitemap afterwards. To roll back, undo unwanted imports, back up and reinstall the earlier ZIP without uninstalling.
+**Version 2.0.0.** Upgrade directly from [1.22.0](https://github.com/bpvips/007SEOGEO/releases/tag/v1.22.0). If you installed a previous 2.0.0 test ZIP, back up, upload the release asset manually and replace the existing plugin. Refresh the admin screen and check for the asset identifier `2.0.0-release`. Retest a representative page. To roll back, undo unwanted imports, back up and reinstall the earlier ZIP without uninstalling.
 
 **Before updating.** Verify WordPress 6.8+, PHP 7.4+, the required extensions and public connectivity. Keep the current plugin files and a full database backup. CSV and JSON exports cover only selected records. Keep your own old ZIP, particularly for versions predating the first GitHub release.
 
@@ -96,7 +98,7 @@ When reverting to 1.9.6.1, allow compressed trend caches to expire if the old ve
 **Windows PowerShell**
 
 ```powershell
-$zip = '007SEOGEO-1.22.0.zip'
+$zip = '007SEOGEO-2.0.0.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Checksum mismatch' }
@@ -106,19 +108,19 @@ Write-Output 'Checksum OK'
 **Linux**
 
 ```sh
-sha256sum -c 007SEOGEO-1.22.0.zip.sha256
+sha256sum -c 007SEOGEO-2.0.0.zip.sha256
 ```
 
 **macOS**
 
 ```sh
-shasum -a 256 -c 007SEOGEO-1.22.0.zip.sha256
+shasum -a 256 -c 007SEOGEO-2.0.0.zip.sha256
 ```
 
 Published ZIP SHA-256
 
 ```text
-6f2910be5fb345e66b1b3458c5af173639fe7f81a3a192064b8a152e0cc19157
+49847b0302c66862dd2aef80fb9c01bf5cef5e6d347d1234aca8b53058733640
 ```
 
 校验对象是上方发行附件，GitHub 自动生成的仓库源码包有不同的文件结构和摘要。This digest applies to the published plugin asset. GitHub's repository source archives have different contents and checksums.

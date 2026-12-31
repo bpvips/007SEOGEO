@@ -39,15 +39,16 @@ function render_term_search( \WP_Term $term ): void {
 	?>
 	<tr class="form-field"><th scope="row"><?php esc_html_e( '分类与标签 SEO', 'local-search-seo' ); ?></th><td>
 		<?php wp_nonce_field( 'llq_term_' . $term->term_id, '_llq_term_nonce', false ); ?>
-		<p><label><?php esc_html_e( '搜索标题', 'local-search-seo' ); ?><?php routing_badge( ! isset( $delegated['title'] ) ); ?><input name="llq_term[title]" value="<?php echo esc_attr( $values['title'] ?? '' ); ?>"></label></p>
-		<p><label><?php esc_html_e( '页面描述', 'local-search-seo' ); ?><?php routing_badge( ! isset( $delegated['description'] ) ); ?><textarea rows="3" name="llq_term[description]"><?php echo esc_textarea( $values['description'] ?? '' ); ?></textarea></label></p>
+		<?php render_search_preview( 0, 'term', $term ); ?>
+		<?php render_search_overrides( 0, 'term', $values, $term ); ?>
+		<details class="llq-term-controls" <?php echo ! empty( $values['noindex'] ) || ! empty( $values['canonical'] ) || query_has_marker( 'llq_term_invalid' ) ? 'open' : ''; ?>><summary>规范网址与索引（高级）</summary>
 		<p><label>规范网址（可选）<?php routing_badge( ! isset( $delegated['canonical'] ) ); ?><input type="url" name="llq_term[canonical]" value="<?php echo esc_attr( $values['canonical'] ?? '' ); ?>"></label></p>
 		<p class="description">内容重复时填本站首选网址，仅用于归档首页。本站输出指向其他页面时，核心地图将排除此归档。</p>
 		<?php if ( query_has_marker( 'llq_term_invalid' ) ) : ?><p role="alert">规范网址无效，已保留此前的值。请填写本站完整网址。</p><?php endif; ?>
 		<label><input type="checkbox" name="llq_term[noindex]" value="1" <?php checked( ! empty( $values['noindex'] ) ); ?>> <?php esc_html_e( '建议不收录此归档及分页', 'local-search-seo' ); routing_badge( ! isset( $delegated['robots'] ) ); ?></label>
-		<p class="description"><?php esc_html_e( '标题、描述仅用于归档首页。留空沿用原有输出。', 'local-search-seo' ); ?></p>
+		</details>
+		<p class="description">预览仅用于归档首页。自动描述取自上方的分类或标签说明。</p>
 		<?php
-		render_search_preview( 0, 'term', $term );
 		$key = 'llq_preview_term_' . get_current_user_id() . '_' . $term->term_id;
 		$changed = get_transient( $key );
 		if ( $changed ) { delete_transient( $key ); }
@@ -93,6 +94,11 @@ function save_term_search( int $id ): void {
 		'description' => seo_plain_text( $data['description'] ),
 		'noindex' => '1' === ( $data['noindex'] ?? '' ) ? '1' : '',
 	), 'strlen' );
+	$initial = filter_var( wp_unslash( $_POST['llq_seo_initial'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
+	foreach ( seo_unchanged_overrides( $data, (array) $initial ) as $field ) {
+		if ( isset( $previous[$field] ) ) { $values[$field] = $previous[$field]; }
+		else { unset( $values[$field] ); }
+	}
 	if ( $values ) { update_term_meta( $id, '_llq_term_search', wp_slash( $values ) ); }
 	else { delete_term_meta( $id, '_llq_term_search' ); }
 	$changed = array();
@@ -124,14 +130,18 @@ function term_filtered_owner( string $field, string $taxonomy ) {
 	return apply_filters( 'llq_seo_term_owner', 'local', $field, $taxonomy );
 }
 
-function term_inspection_preview( array $context ): array {
+function term_inspection_preview( array $context, ?array &$sources = null ): array {
+	$sources = array();
 	if ( empty( $context['taxonomy'] ) || empty( $context['object_id'] ) || ! optional_module( 'taxonomies' ) ) { return array(); }
 	$values = (array) get_term_meta( $context['object_id'], '_llq_term_search', true );
 	$preview = empty( $values['noindex'] ) ? array() : array( 'robots' => 'noindex' );
 	if ( ( $context['paged'] ?? 1 ) <= 1 ) {
-		if ( get_option( 'llq_seo_templates' ) ) {
-			$term = get_term( $context['object_id'], $context['taxonomy'] );
-			if ( $term instanceof \WP_Term ) { $values = seo_term_defaults( $term, $values ); }
+		$term = get_term( $context['object_id'], $context['taxonomy'] );
+		if ( $term instanceof \WP_Term ) {
+			$current = term_preview_overrides( term_preview_defaults( $term ), $values );
+			$sources = $current['sources'];
+			$values['title'] = $current['title'];
+			$values['description'] = $current['description'];
 		}
 		foreach ( array( 'title', 'description', 'canonical' ) as $field ) {
 			$value = $values[$field] ?? '';

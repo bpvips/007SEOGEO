@@ -95,6 +95,7 @@ function lifecycle_uninstall_site(): void {
 	delete_option( 'llq_ai_inflight' );
 	delete_option( 'llq_map_exclusions' );
 	delete_option( 'llq_outline_first_run' );
+	delete_option( 'llq_seo_default_first_run' );
 	delete_option( 'llq_audit_probe_lock' );
 	delete_option( 'llq_share_batch_lock' );
 	delete_option( 'llq_batch_verify_lock' );

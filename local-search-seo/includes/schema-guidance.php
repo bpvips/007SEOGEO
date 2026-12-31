@@ -55,7 +55,7 @@ function render_start_guide( array $items, bool $first ): void {
 	$org_url = $site . '#llq-organization';
 	$subject_url = $site . '#llq-profile';
 	if ( ! $person && ! $skip && ! $name ) {
-		$publisher = 'organization' === $profile['type'] ? '组织名称待填写' : '选择机构或个人';
+		$publisher = 'organization' === $profile['type'] ? '组织名称待填写' : '可选，按实际情况选择机构或个人';
 	}
 	$crumbs = empty( $settings['schema_breadcrumbs'] ) ? '未开启，按需启用' : '已勾选，待复检内页';
 	if ( ! empty( $settings['schema_breadcrumbs'] ) && ( empty( $settings['schema'] ) || $owner || $delegated ) ) {
@@ -77,7 +77,7 @@ function render_start_guide( array $items, bool $first ): void {
 	if ( is_string( $last ) && wp_is_uuid( $last, 4 ) && get_transient( quick_setup_key( $last ) ) ) {
 		echo '<a href="' . esc_url( quick_setup_url( 'review', $last ) ) . '">最近的配置与撤回</a>';
 	}
-	if ( ! $person && ! $skip && ! $name ) {
+	if ( 'organization' === $profile['type'] && ! $name ) {
 		echo '<p><a href="' . esc_url( $org_url ) . '">填写公开机构名称</a></p>';
 	}
 	echo '</details>';

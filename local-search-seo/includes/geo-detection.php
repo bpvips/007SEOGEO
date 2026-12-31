@@ -4,6 +4,7 @@ namespace LocalSearchSEO;
 defined( 'ABSPATH' ) || exit;
 
 require_once __DIR__ . '/geo-evidence.php';
+require_once __DIR__ . '/geo-reader.php';
 
 /** Only fall back to a uniquely identifiable content area, never the entire public body. */
 function geo_public_body( \DOMXPath $xpath ): ?\DOMNode {
@@ -36,6 +37,7 @@ function geo_page_report( string $html, array $settings, array $context, bool $p
 	// Keep a snapshot before removing scripts from the visible body, including graphs inside main.
 	$scripts = $public ? $xpath->query( jsonld_xpath() ) : null;
 	remove_noncontent_nodes( $xpath, $main );
+	geo_prune_navigation( $xpath, $main );
 	// DOM textContent joins adjacent cells, turning a model and its parameter into one word.
 	foreach ( $xpath->query( './/td | .//th | .//p | .//h1 | .//h2 | .//h3 | .//dt | .//dd | .//li', $main ) as $node ) {
 		$node->parentNode->insertBefore( $dom->createTextNode( ' ' ), $node );
@@ -90,7 +92,7 @@ function geo_page_report( string $html, array $settings, array $context, bool $p
 		if ( $model_conflict ) {
 			$findings[] = geo_finding( '待核对', '商品型号有分歧', '表格型号：' . implode( '、', array_slice( $models, 0, 5 ) ) . '。当前登记：' . $model . '。请核对是否混入其他型号。' );
 		} elseif ( '' === $model && empty( $record['store'] ) ) {
-			$findings[] = geo_finding( '待核对', '产品型号未确认', '在编辑器结构化资料中登记公开型号，或在「主体与模块」映射型号字段。动态规格表请复检公开页面。' );
+			$result[] = 'INFO · 未找到唯一型号，跳过按型号比对。';
 		} elseif ( $models ) {
 			$result[] = 'INFO · 规格表型号：' . $model . '。';
 		}
@@ -171,7 +173,7 @@ function geo_page_report( string $html, array $settings, array $context, bool $p
 		foreach ( array( 'alias', 'website' ) as $key ) {
 			$row = $context['profile'][$key] ?? array();
 			$value = $row['value'] ?? '';
-			if ( ! $value ) { continue; }
+			if ( ! $value || ( 'website' === $key && 'WordPress 站点地址' === ( $row['origin'] ?? '' ) ) ) { continue; }
 			$found = geo_body_has( $body, $value );
 			if ( 'website' === $key && ! $found ) {
 				foreach ( $xpath->query( './/a[@href]', $main ) as $anchor ) {
@@ -190,7 +192,18 @@ function geo_page_report( string $html, array $settings, array $context, bool $p
 			$findings[] = geo_finding( $state, $row['label'], $row['evidence'] );
 		}
 	}
-	return array( 'observations' => array_values( array_unique( $result ) ), 'findings' => $findings,
+	if ( $public && null !== $parameters && empty( $context['identity'] ) && ! $model_conflict && empty( $context['home'] ) ) {
+		geo_table_comparison( $xpath, $main, $parameters );
+	}
+	$reader = geo_read_page( $xpath, $main, $context, $public );
+	if ( $reader['directory'] ) {
+		$result[] = 'INFO · 以导航链接为主，跳过问答和段落检查。';
+	}
+	if ( $public && ! empty( $context['saved_lead'] ) ) {
+		$missing = geo_missing_passage( $context['saved_lead'], $body );
+		if ( $missing ) { $reader['issues'][] = $missing; }
+	}
+	return array( 'observations' => array_values( array_unique( $result ) ), 'findings' => $findings, 'reader' => $reader,
 		'product_fields' => 'product' === $context['kind'] ? array_slice( array_keys( $values ), 0, 4 ) : array(),
 		'model_check' => '' !== $model ? array( 'model:' . hash( 'sha256', $model ) => array( $model_visible && ! $model_conflict ? '通过' : '待核对', 'GEO · 产品型号' ) ) : array(),
 	);
@@ -298,6 +311,7 @@ function geo_context( int $id, array $profile, bool $home = false, string $chose
 	}
 	return array(
 		'kind' => 'product' === $kind && ! $product ? 'general' : $kind,
+		'page_title' => $id ? (string) get_post_field( 'post_title', $id, 'raw' ) : '', 'home' => $home,
 		'url' => $id ? (string) get_permalink( $id ) : home_url( '/' ),
 		'identity' => $id ? meta_value( $id, 'entity_key' ) : '',
 		'model' => $record['model'] ?? '', 'record' => $record,
@@ -361,9 +375,9 @@ function geo_compare_pages( array &$report, array $pages ): void {
 						$other_id, $prior['location'], $prior['value'], $id, $fact['location'], $fact['value'] );
 				}
 				foreach ( array( $other, $index ) as $target ) {
-					if ( count( $report[$target]['geo_findings'] ) < 16 ) {
-						$report[$target]['geo_findings'][] = geo_finding( $status, $label, $evidence );
-					}
+					$items = $report[$target]['geo_findings'];
+					$items[] = geo_finding( $status, $label, $evidence );
+					$report[$target]['geo_findings'] = array_slice( geo_prioritize( $items ), 0, max( 16, count( $items ) - 1 ) );
 				}
 			}
 			$seen[$key][$index] = $fact;
@@ -394,6 +408,7 @@ function render_geo_observations( array $observations ): void {
 
 function geo_next_step( array $item ): string {
 	if ( in_array( $item['status'], array( '通过', '已观测' ), true ) ) { return ''; }
+	if ( ! empty( $item['advice'] ) && is_string( $item['advice'] ) ) { return $item['advice']; }
 	if ( 'brand' === $item['action'] ) { return '只填写有公开依据的资料。'; }
 	if ( 'questions' === $item['action'] ) { return '对照答案和原文，保留人工修改。确认后重新发布并复检。'; }
 	if ( in_array( $item['label'], array( '同一对象的公开资料不同', '不同页面的同型号参数不一致' ), true ) ) {

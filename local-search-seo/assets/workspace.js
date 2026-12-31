@@ -216,6 +216,30 @@
 		activate(links.find(function (link) { return link.hash === window.location.hash; }) || links[0], false);
 	});
 
+	document.querySelectorAll('.llq-insert-variable').forEach(group => {
+		const field = group.parentElement.querySelector('input');
+		if (!field || field.readOnly) return;
+		const message = group.querySelector('[role="status"]');
+		for (const button of group.querySelectorAll('button')) {
+			button.addEventListener('click', () => {
+				if (field.hidden || field.readOnly || field.disabled) return;
+				const start = field.selectionStart ?? field.value.length;
+				const end = field.selectionEnd ?? start;
+				const left = field.value.slice(0, start), right = field.value.slice(end);
+				const token = (left.endsWith('}') ? ' | ' : '') + button.dataset.insertSeo + (right.startsWith('{') ? ' | ' : '');
+				if (field.maxLength > 0 && left.length + token.length + right.length > field.maxLength) {
+					message.textContent = '模板已达长度上限。';
+					return;
+				}
+				field.setRangeText(token, start, end, 'end');
+				message.textContent = '';
+				field.dispatchEvent(new Event('input', {bubbles:true}));
+				field.focus();
+			});
+		}
+		group.hidden = false;
+	});
+
 	document.querySelectorAll('[data-llq-bulk-fields]').forEach(function (fields) {
 		const form = fields.closest('form');
 		const control = form.querySelector('[data-llq-bulk-all]');
@@ -236,6 +260,8 @@
 				const input = mode.closest('div').querySelector('input');
 				input.hidden = !['fill', 'set'].includes(mode.value);
 				input.required = !input.hidden;
+				const group = input.parentElement.querySelector('.llq-insert-variable');
+				if (group) group.hidden = input.hidden;
 			});
 			const unchanged = modes.every(mode => mode.value === 'keep');
 			preview.disabled = !selected || unchanged;
@@ -250,6 +276,42 @@
 		}
 		form.addEventListener('change', update);
 		update();
+	});
+
+	// Keep one local shortcut next to the selected row on tall lists. It never submits a form.
+	document.querySelectorAll('.llq-workspace .llq-audit-report, .llq-workspace .llq-g-index, .llq-workspace [data-llq-bulk-fields]').forEach(panel => {
+		const geo = panel.matches('.llq-g-index');
+		const editing = panel.matches('[data-llq-bulk-fields]');
+		const area = editing ? panel.closest('form') : panel;
+		const selector = geo ? '[data-geo-select]' : 'input[name="ids[]"]';
+		const destination = editing ? panel : area.querySelector(geo ? '[data-geo-compare]' : '#llq-audit-selection');
+		if (!destination || !area.querySelector(selector)) return;
+		const jump = document.createElement('button');
+		jump.type = 'button';
+		jump.className = 'button-link llq-selection-jump';
+		const update = event => {
+			const picked = area.querySelectorAll(selector + ':checked');
+			const count = geo ? destination.querySelector('[name=ids]').value.split(',').filter(Boolean).length : picked.length;
+			const row = event?.target?.matches(selector + ':checked') ? event.target : [...picked].find(item => item.getClientRects().length);
+			const cell = geo ? row?.closest('.llq-g-name')?.querySelector('div') : row?.closest('tr')?.querySelector('th[scope=row], td:nth-child(2)');
+			const bounds = destination.getBoundingClientRect();
+			if (!count || !cell || (bounds.top > 48 && bounds.bottom < window.innerHeight)) { jump.remove(); return; }
+			jump.textContent = '已选 ' + count + ' · ' + (geo ? '去复检' : editing ? '设置修改方式' : '查看批量操作') + ' ↓';
+			if (cell !== jump.parentNode) cell.append(jump);
+		};
+		jump.addEventListener('click', () => {
+			const first = destination.querySelector('select:not(:disabled), button[type="submit"]:not(:disabled)') || destination;
+			if (first === destination) destination.tabIndex = -1;
+			first.focus({preventScroll:true});
+			destination.scrollIntoView({block:'center'});
+		});
+		area.addEventListener('change', e => {
+			if (e.target.matches(selector + ', #llq-audit-select-all, [data-llq-bulk-all], [data-geo-filter] input')) requestAnimationFrame(() => update(e));
+		});
+		if (geo) area.addEventListener('click', e => {
+			if (e.target.closest('[data-geo-reset], [data-geo-picked] button')) requestAnimationFrame(() => update());
+		});
+		requestAnimationFrame(() => update());
 	});
 
 	document.querySelectorAll('.llq-workspace table.widefat').forEach(function (table) {

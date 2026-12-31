@@ -141,7 +141,7 @@ function inspection_title_sample( int $id ): ?array {
 	$samples = inspection_items( array( get_transient( 'llq_title_sample_' . get_current_user_id() . '_' . $id ) ) );
 	if ( $samples ) { return reset( $samples ); }
 	foreach ( output_recent_report() as $item ) {
-		if ( $id === $item['id'] && ( $item['chain'] ?? null ) === array( get_permalink( $id ) ) ) { return $item; }
+		if ( $id === $item['id'] && direct_sample_url( $item['chain'] ?? null, get_permalink( $id ) ) ) { return $item; }
 	}
 	return null;
 }

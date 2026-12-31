@@ -165,6 +165,7 @@
 				shell.dataset.signature = result.data.signature;
 				const now = values();
 				baseline = result.data.values;
+				form.dispatchEvent(new CustomEvent('llq:seo-saved'));
 				for (const key of keys) if (now[key]===next[key]) field(key).value = baseline[key];
 				status.textContent = JSON.stringify(values())===JSON.stringify(baseline)?'SEO 设置已保存。'+reminder:'已保存，仍有新的修改。';
 				schedule();

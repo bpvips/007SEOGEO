@@ -67,7 +67,7 @@ function render_overview_banner( array $state, $issues, array $items, bool $read
 	if ( $first ) {
 		$mode = 'start';
 		$status = '首次使用';
-		$note = '检查首页和已发布内容，可暂停，不改正文。';
+		$note = '先检查首页和已发布内容。无需接入 AI，可暂停，不改正文。';
 	} elseif ( $state['run'] ) {
 		$mode = 'start';
 		$status = '进度已保存';

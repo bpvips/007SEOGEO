@@ -54,6 +54,7 @@ function register_admin() {
 	add_action( 'admin_post_llq_share_verify', __NAMESPACE__ . '\share_verify_submit' );
 	add_action( 'admin_post_llq_share_cards', __NAMESPACE__ . '\share_cards_submit' );
 	add_action( 'admin_post_llq_template', __NAMESPACE__ . '\seo_template_submit' );
+	add_action( 'wp_ajax_llq_term_preview', __NAMESPACE__ . '\term_preview_ajax' );
 	add_action( 'wp_ajax_llq_editor_check', __NAMESPACE__ . '\editor_check_ajax' );
 	add_action( 'admin_init', __NAMESPACE__ . '\register_item_status', 20 );
 	add_action( 'admin_post_llq_quick_setup', __NAMESPACE__ . '\quick_setup_submit' );
@@ -123,7 +124,7 @@ function add_settings_page() {
 		return isset( $seo_tools[$plugin_page] ) ? 'local-search-seo-audit' : $selected;
 	} );
 	add_action( 'load-' . $audit, __NAMESPACE__ . '\audit_apply_pending' );
-	add_action( 'admin_enqueue_scripts', static function ( $hook ) use ( $overview, $audit, $inspect, $settings, $workspace_hooks, $bulk ) {
+	add_action( 'admin_enqueue_scripts', static function ( $hook ) use ( $overview, $audit, $inspect, $settings, $workspace_hooks, $bulk, $geo ) {
 		// Keep only the native menu icon legible on dark and custom admin colour schemes.
 		wp_add_inline_style( 'common', '#adminmenu #toplevel_page_local-search-seo .wp-menu-image img{width:23px;height:19px;padding-top:7px;opacity:1}#adminmenu #toplevel_page_local-search-seo.wp-has-current-submenu .wp-menu-image img{filter:brightness(0) invert(1)}' );
 		$assets = plugins_url( 'assets/', dirname( __DIR__ ) . '/local-search-seo.php' );
@@ -145,6 +146,12 @@ function add_settings_page() {
 				wp_enqueue_style( 'local-search-seo-overview', $assets . 'overview.css', array( 'local-search-seo-brand' ), $ui );
 				wp_enqueue_script( 'local-search-seo-orbit', $assets . 'orbit.js', array( 'local-search-seo-motion' ), $ui, true );
 			}
+		}
+		if ( $editor || $geo === $hook ) {
+			wp_enqueue_style( 'llq-geo-studio', $assets . 'geo-studio.css', array( 'local-search-seo-workspace' ), $ui );
+			if ( $editor ) { wp_enqueue_script( 'llq-ai-locate', $assets . 'ai-locate.js', array(), $ui, true ); }
+			if ( $geo === $hook && query_value( 'post_id' ) ) { AI\enqueue_tools(); }
+			wp_enqueue_script( 'llq-geo-studio', $assets . 'geo-studio.js', array( 'local-search-seo-workspace' ), $ui, true );
 		}
 		if ( $editor && in_array( $screen->post_type, audit_content_types(), true ) ) {
 			AI\enqueue_tools();
@@ -169,7 +176,7 @@ function add_settings_page() {
 		if ( $audit === $hook ) {
 			if ( '' !== query_value( 'audit_item' ) ) { AI\enqueue_tools(); }
 			wp_enqueue_style( 'local-search-seo-audit', $assets . 'audit-page.css', array( 'local-search-seo-workspace' ), $ui );
-			wp_enqueue_script( 'local-search-seo-audit', $assets . 'audit.js', array(), PLUGIN_VERSION . '-site-check', true );
+			wp_enqueue_script( 'local-search-seo-audit', $assets . 'audit.js', array(), $ui, true );
 		}
 		if ( $bulk === $hook ) {
 			if ( 'images' === query_value( 'mode' ) ) { enqueue_image_suggestions(); }
@@ -299,10 +306,14 @@ function render_home_field( string $key, string $label, int $front, string $save
 	$owner = output_owner( $key, $front );
 	$edit = $fixed ? get_edit_post_link( $front, 'raw' ) : '';
 	?>
-	<div class="llq-home-field">
+	<div class="llq-home-field" data-seo-key="<?php echo esc_attr( $key ); ?>" <?php if ( $automatic ) : ?>data-inherited<?php endif; ?>>
 		<div class="llq-panel-heading">
 			<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label>
-			<?php if ( $fixed || $automatic ) { echo wp_kses_post( workspace_status( $source ) ); } ?>
+			<?php if ( $fixed ) { echo wp_kses_post( workspace_status( $source ) ); } ?>
+			<?php if ( ! $fixed ) : ?>
+				<button type="button" class="button-link" data-seo-reset hidden>恢复自动</button>
+				<button type="button" class="button-link" data-seo-undo hidden>撤销</button>
+			<?php endif; ?>
 			<?php if ( $fixed && $edit ) : ?><a href="<?php echo esc_url( $edit ); ?>">编辑固定首页</a><?php endif; ?>
 		</div>
 		<?php render_home_input( $key, $id, $value, $fixed ); ?>
@@ -316,7 +327,7 @@ function render_home_field( string $key, string $label, int $front, string $save
 			</details>
 		<?php elseif ( $automatic ) : ?>
 			<input type="hidden" name="local_search_seo_home[auto_<?php echo esc_attr( $key ); ?>]" value="<?php echo esc_attr( home_preview_hash( $value ) ); ?>">
-			<?php if ( '' !== $value ) : ?><p class="description"><?php echo 'title' === $key ? '取自站点名称和副标题' : '依次取首页摘要、正文或站点副标题'; ?></p><?php endif; ?>
+
 		<?php endif; ?>
 		<?php if ( 'local' !== $owner ) : ?>
 			<p class="llq-owner-note"><?php echo esc_html( 'unknown' === $owner ? '输出方未确认。' : ( 'external' === $owner ? '由其他组件输出。' : '此项由 ' . $owner . ' 负责。' ) ); ?>请复检首页。</p>
@@ -469,7 +480,9 @@ function render_editor_panel( $post ) {
 		workspace_message( $problem, 'error' );
 		delete_transient( $details_notice );
 	}
-	render_item_editor_status( $post );
+	$geo_report = geo_saved_report( $post );
+	$geo_samples = geo_light_samples();
+	render_item_editor_status( $post, $geo_report, $geo_samples );
 	?>
 	<nav class="llq-editor-tabs llq-tabs" aria-label="凌凌漆编辑器面板">
 		<a href="#llq-editor-seo" data-llq-tab="seo"><?php echo wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ); ?>SEO</a>
@@ -478,18 +491,9 @@ function render_editor_panel( $post ) {
 		<a href="#llq-editor-geo" data-llq-tab="geo"><?php echo wp_kses( ui_icon( 'geo' ), ui_icon_elements() ); ?>GEO</a>
 	</nav>
 	<section id="llq-editor-seo" data-llq-tab-panel="seo">
-	<?php render_editor_routing( $id, false ); ?>
-	<?php render_editor_check( $post ); AI\render_setup_hint( $post ); AI\render_tools( $post, 'editor' ); ?>
-	<p>
-		<label for="local-seo-title"><strong>搜索标题</strong></label>
-		<input class="widefat" type="text" id="local-seo-title" placeholder="留空使用默认标题" name="local_search_seo[title]" value="<?php echo esc_attr( meta_value( $id, 'title' ) ); ?>" />
-	</p>
-	<p>
-		<label for="local-seo-description"><strong>页面描述</strong></label>
-		<textarea class="widefat" rows="3" id="local-seo-description" placeholder="留空使用自动摘要" name="local_search_seo[description]"><?php echo esc_textarea( meta_value( $id, 'description' ) ); ?></textarea>
-	</p>
+	<?php render_post_search( $post ); ?>
 	<?php editor_link_controls( $id ); ?>
-	<details class="llq-editor-group"><summary>关键词与读者意图（选填）</summary>
+	<details class="llq-editor-group" data-seo-topic><summary>关键词与读者意图（选填）</summary>
 	<p>
 		<label for="local-seo-focus"><strong>目标词</strong></label>
 		<input class="widefat" type="text" id="local-seo-focus" name="local_search_seo[focus]" value="<?php echo esc_attr( meta_value( $id, 'focus' ) ); ?>" />
@@ -523,21 +527,28 @@ function render_editor_panel( $post ) {
 	<?php endif; ?>
 	<?php
 	render_robot_controls( (int) $id );
+	echo '<details class="llq-editor-group"><summary>已保存的设置与公开记录</summary>';
 	render_saved_preview( $id );
+	render_editor_output_preview( $id );
+	echo '</details>';
+	if ( current_user_can( 'manage_options' ) && route_public_post( $id ) ) {
+		echo '<p><a href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '" target="_blank" rel="noopener">复检公开页面 ↗</a></p>';
+	}
 	if ( current_user_can( 'manage_options' ) && bulk_eligible( $id ) ) {
 		echo '<p><a href="' . esc_url( maintenance_url( 'bulk', array( 'mode' => 'versions', 'post_id' => $id ) ) ) . '" target="_blank" rel="noopener">SEO 修改历史与恢复 ↗</a></p>';
 	}
 	if ( ! current_user_can( 'manage_options' ) && is_post_publicly_viewable( $post ) && '' === $post->post_password ) {
 		echo '<p><button type="button" class="button" hidden data-llq-page-test="' . esc_url( get_permalink( $post ) ) . '" data-priority="' . esc_attr( meta_value( $id, 'priority' ) ) . '">检测已发布页面</button> <span role="status"></span></p>';
 	}
-	render_editor_output_preview( $id );
 	echo '</section><section id="llq-editor-social" data-llq-tab-panel="social">';
 	render_social_editor( (int) $id );
 	echo '</section><section id="llq-editor-schema" data-llq-tab-panel="schema">';
 	render_editor_schema( (int) $id );
 	echo '</section><section id="llq-editor-geo" data-llq-tab-panel="geo">';
-	$record = (array) get_post_meta( $id, '_llq_geo_publication', true );
+	$record = get_post_meta( $id, '_llq_geo_publication', true );
+	$record = is_array( $record ) && ! empty( $record['parts'] ) ? $record : array();
 	$draft = get_user_meta( get_current_user_id(), geo_draft_key_prefix() . $id, true );
+	geo_studio_panel( $post, $geo_report, $geo_samples, true );
 	echo '<details class="llq-editor-group"><summary>' . esc_html__( '本页事实与出处（选填）', 'local-search-seo' ) . '</summary>';
 	echo '<p>' . esc_html__( '仅用于核对，清空整行可移除。', 'local-search-seo' ) . '</p>';
 	echo '<p><label>' . esc_html__( '跨页核对标识（选填）', 'local-search-seo' ) . '<input class="widefat" name="llq_entity_key" maxlength="96" value="' . esc_attr( meta_value( $id, 'entity_key' ) ) . '"></label></p>';
@@ -545,12 +556,15 @@ function render_editor_panel( $post ) {
 	echo '<input type="hidden" name="llq_facts_present" value="1">';
 	render_fact_inputs( 'llq_facts', clean_facts( get_post_meta( $id, meta_key( 'facts' ), true ) ) );
 	echo '</details>';
-	echo '<div class="llq-panel-heading"><h3>GEO 核验与问答</h3>';
-	echo wp_kses_post( workspace_status( $record ? ( geo_region_matches( $post->post_content, $record ) ? '已写入' : '待核对' ) : ( $draft ? '草稿' : '尚无问答' ) ) );
-	echo '</div><p>问答须预览并确认后才写入正文。</p><div class="llq-actions">';
-	echo '<a class="button button-primary" href="' . esc_url( geo_url( $id ) ) . '">核验与管理问答</a>';
-	if ( $draft ) { echo '<a class="button" href="' . esc_url( geo_url( $id ) . '#llq-geo-preview' ) . '">查看草稿预览</a>'; }
-	echo '</div>';
+	if ( $record || $draft ) {
+		echo '<div class="llq-actions">';
+		if ( $record ) {
+			echo wp_kses_post( workspace_status( geo_region_matches( $post->post_content, $record ) ? '已写入' : '待核对' ) );
+			echo '<a href="' . esc_url( geo_url( $id ) . '#llq-geo-published' ) . '">查看已写入的问答</a>';
+		}
+		if ( $draft ) { echo '<a href="' . esc_url( geo_url( $id ) . '#llq-geo-preview' ) . '">查看草稿预览</a>'; }
+		echo '</div>';
+	}
 	foreach ( array_slice( (array) ( $record['parts'] ?? array() ), 0, 3 ) as $part ) {
 		if ( ! is_array( $part ) || ! is_string( $part['prompt'] ?? null ) ) { continue; }
 		$source = schema_public_url( $part['source'] ?? '' );
@@ -605,6 +619,11 @@ function save_editor_panel( $post_id, $post ) {
 			return;
 		}
 		$values[ $key ] = $submitted[ $key ];
+	}
+	// Do not let an untouched, collapsed field overwrite a later edit from another tab or batch.
+	$initial = filter_var( wp_unslash( $_POST['llq_seo_initial'] ?? array() ), FILTER_VALIDATE_REGEXP, REQUEST_FIELDS );
+	foreach ( seo_unchanged_overrides( $values, (array) $initial ) as $unchanged ) {
+		unset( $values[$unchanged] );
 	}
 	// 旧版尚未关闭的编辑页不包含重点页字段，保存时保留原标记。
 	if ( isset( $submitted['priority'] ) && is_string( $submitted['priority'] ) ) {

@@ -57,6 +57,9 @@ function record_analysis( int $id, string $identity, int $part, array $reply ): 
 		'intent'      => isset( $output['intent']['type'] ) ? array( $output['intent']['type'] ) : array(),
 	);
 	$notes = array();
+	if ( isset( $output['summary'] ) ) {
+		$notes['summary'] = array( sprintf( '原文要点 %d 条', count( $output['summary'] ) ) );
+	}
 	foreach ( array( 'diagnosis' => 'issue', 'explain' => 'action', 'rewrite' => 'reason', 'links' => 'reason', 'overlap' => 'action' ) as $task => $key ) {
 		if ( isset( $output[ $task ] ) ) {
 			$notes[ $task ] = array_map( static function ( $text ) {

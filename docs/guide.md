@@ -2,7 +2,7 @@
 
 [Project home](../README.md) · [中文指南](guide.zh-CN.md) · [Screenshot walkthrough in Chinese](tutorial.zh-CN.md) · [Updates](updates.md) · [Troubleshooting](operations.md)
 
-This guide covers **1.22.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
+This guide covers **2.0.0**. The WordPress admin menu is **凌凌漆 SEO + GEO**. Labels in Chinese below match the controls in the plugin. Pick one published page that does not require a password. Start by checking who supplies each tag, what a visitor receives and how fresh the evidence is. Core SEO and GEO checks work without an AI account. [Optional AI analysis](#ai-review) is off by default.
 
 | Menu | Common tasks |
 | --- | --- |
@@ -301,11 +301,11 @@ A file with 43 data rows needs three batch previews. Batch 3 contains the final 
 
 ## GEO and published Q&A
 
-Choose a page in **GEO 优化** by title or **按编号打开**. Use **更改用途** if needed. Expand **正文检测记录** to inspect saved content, then **复检公开正文** to check the public response. Read the evidence first. If the page already answers a question clearly, you can leave the Q&A section empty.
+Open **GEO 优化 → 网站检查**. Search by title or open a content ID. Select **检查内容** to inspect saved text, then **定位原文** to find the passage. Editors do not have to register questions or configure an AI model. Administrators can select up to three pages and compare the public responses. When a public sample expires after an hour, inspect it again before considering the item resolved.
 
 For the course above, a useful question might be *What happens in cloudy weather?* Find the published policy, identify any exceptions and confirm the date range. Avoid inventing a cancellation rule.
 
-1. Open **编辑问答（选填）**. Enter up to three questions, verified answers, relevant conditions and public references where available.
+1. If needed, open the optional answer editor in **更多操作**. Enter up to three questions, verified answers, relevant conditions and public references where available.
 2. Choose **保存草稿并预览**. This saves a per-user draft. The public body remains unchanged.
 3. On an eligible published, non-password-protected page, a user with edit and publish capabilities can confirm the facts and choose **确认写入公开正文**. **This edits the live page body.**
 4. Inspect the anonymous response. Later updates replace only an intact plugin-managed region. If the source changed, review it and preview again.

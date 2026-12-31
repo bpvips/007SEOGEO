@@ -82,7 +82,7 @@ function product_evidence( string $html ): array {
 }
 
 function remove_noncontent_nodes( \DOMXPath $xpath, \DOMNode $main ): void {
-	$selector = './/script | .//style | .//template | .//nav | .//form | .//noscript | .//*[@hidden or @aria-hidden="true"]';
+	$selector = './/script | .//style | .//template | .//nav | .//form | .//noscript | .//*[@* and (@hidden or @aria-hidden="true")]';
 	foreach ( $xpath->query( $selector, $main ) as $node ) {
 		$node->parentNode->removeChild( $node );
 	}

@@ -20,7 +20,6 @@ function render_editor_check( \WP_Post $post ): void {
 		</div>
 		<div data-check-metrics></div>
 		<div data-check-output></div>
-		<?php render_search_preview( (int) $post->ID ); ?>
 		<details class="llq-draft-preview">
 			<summary>查看当前标题与描述</summary>
 			<div data-check-preview></div>
@@ -90,29 +89,15 @@ function editor_check_result( \WP_Post $saved, array $fields ): array {
 	$description = seo_plain_text( $fields['description'] );
 	$focus = seo_plain_text( $fields['focus'] );
 	$home = is_homepage_id( $id );
-	$title = '' !== $manual ? $manual : resolve_title( $id, true, $post->post_title, $fields );
+	$fields['name'] = $post->post_title;
+	$fields['focus'] = $focus;
+	$title_source = '自定义';
+	$title = '' !== $manual ? seo_title_from_parts( array( 'title' => $manual ) ) : resolve_title( $id, true, $post->post_title, $fields, '', $title_source );
 	$empty_title = '' === $manual && ! $home && '' === $post->post_title;
-	if ( $empty_title ) { $title = ''; }
+	if ( $empty_title ) { $title = ''; $title_source = '等待页面标题'; }
 	$source = '手填描述';
-	if ( '' === $description && $home ) {
-		$description = home_options()['description'];
-		$source = '首页设置';
-	}
 	if ( '' === $description ) {
-		$description = seo_post_template( $id, 'description', $fields );
-		$source = '类型模板';
-	}
-	if ( '' === $description ) {
-		$description = excerpt_text( $fields['excerpt'] );
-		$source = '文章摘要';
-	}
-	if ( '' === $description ) {
-		$description = excerpt_text( $post->post_content );
-		$source = '正文提取';
-	}
-	if ( '' === $description && $home ) {
-		$description = excerpt_text( (string) get_option( 'blogdescription', '' ) );
-		$source = '站点副标题';
+		list( $description, $source ) = seo_description_choice( $id, $post, $fields );
 	}
 	$owners = array();
 	$external = array();
@@ -156,7 +141,7 @@ function editor_check_result( \WP_Post $saved, array $fields ): array {
 		$add( $code, $rule[1], $rule[2], $target, 'empty_title' === $code, $points[$code] ?? array() );
 	}
 	if ( '' === $description && 'local' === $owners['description'] ) {
-		$add( 'missing', '尚无页面描述', '填写简短介绍，或在摘要和正文中补充页面要点。', 'description' );
+		$add( 'missing', '暂无可用描述', '添加正文或文章摘要后会自动提取，也可单独自定义。', 'description' );
 	}
 	$settings = (array) get_option( 'llq_output_settings' );
 	if ( 'local' === $owners['title'] && ! empty( $settings['baidu'] ) && optional_module( 'baidu' ) && mb_strlen( $title ) > 32 ) {
@@ -165,11 +150,11 @@ function editor_check_result( \WP_Post $saved, array $fields ): array {
 	if ( $external ) { $notes[] = implode( '、', $external ) . '，本站预览仅供参考。'; }
 	if ( '' === trim( $post->post_content ) ) { $notes[] = '没有可检查的正文，模板内容请在发布后复检。'; }
 	if ( '' !== $saved->post_password || 'private' === $saved->post_status ) { $notes[] = '已保存内容受保护，此处仅检查编辑文本。'; }
-	if ( '' === $description ) { $source = '描述'; }
+	$sources = array( 'title' => $title_source, 'description' => '手填描述' === $source ? '自定义' : $source );
 	$metrics = editor_content_review( $post, $focus, $title, $description, $owners, $add, array(
 		'focus' => $focus, 'related' => $fields['related'] ?? '', 'intent' => $fields['intent'] ?? '',
 	) );
-	return compact( 'title', 'description', 'source', 'issues', 'notes', 'metrics' );
+	return compact( 'title', 'description', 'source', 'sources', 'issues', 'notes', 'metrics' );
 }
 
 function editor_check_ajax(): void {

@@ -50,7 +50,7 @@ function public_repeat_sample( string $url, array $fetch, array $fields, string 
 	}
 	$keys = public_repeat_keys( $fields );
 	if ( ! $keys ) { return array(); }
-	$id = hash( 'sha256', $client . '|' . $url );
+	$id = hash( 'sha256', $client . '|' . request_target_key( $url ) );
 	$shard = hexdec( substr( $id, 0, 2 ) ) % 64;
 	$key = 'llq_inspection_repeat_' . get_current_blog_id() . '_' . $user . '_' . $shard;
 	$bucket = get_transient( $key );

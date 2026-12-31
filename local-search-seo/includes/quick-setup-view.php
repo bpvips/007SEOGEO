@@ -63,7 +63,7 @@ function render_quick_setup_fields( array $changes ): void {
 	}
 	$sample = starter_inspection_targets();
 	if ( $sample ) {
-		echo '<details class="llq-panel"><summary>当前公开输出 · ' . count( $sample ) . ' 页</summary>';
+		echo '<details class="llq-panel"><summary>建议复检的页面与输出分工 · ' . count( $sample ) . ' 页</summary>';
 		foreach ( $sample as $id => $title ) {
 			$object = $id ?: $front;
 			$other = array();

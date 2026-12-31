@@ -38,6 +38,8 @@
 	background: var(--llq-blue); border-radius: 2px;
 }
 .llq-inspection-form .description { margin: var(--llq-2) 0 0; }
+.llq-inspection .llq-inspection-form .llq-input-error { color: #ad281e; font-weight: 500; }
+.llq-inspection .llq-inspection-input input[aria-invalid="true"] { border-color: #b32d2e; }
 .llq-inspection-inputs { display: flex; align-items: center; flex-wrap: wrap; gap: var(--llq-3); }
 .llq-inspection-inputs .llq-inspection-input { flex: 1 1 170px; }
 .llq-inspection-input { display: flex; align-items: center; gap: var(--llq-2); min-width: 0; }

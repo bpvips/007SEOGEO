@@ -4,9 +4,11 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/core/url-identity.php';
+
 /** Bind the question and response separately to this blog, address and request. */
 function render_digest( string $target, string $ticket, string $purpose ): string {
-	return wp_hash( implode( '|', array( 'llq-render-v1', get_current_blog_id(), $purpose, $ticket, $target ) ) );
+	return wp_hash( implode( '|', array( 'llq-render-v1', get_current_blog_id(), $purpose, $ticket, request_target_key( $target ) ) ) );
 }
 
 function render_challenge( string $url ): array {

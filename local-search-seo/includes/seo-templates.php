@@ -69,7 +69,10 @@ function seo_post_template( int $id, string $field, array $draft = array(), ?arr
 		'{分类}' => '', '{摘要}' => '', '{型号}' => '', '{品牌}' => '', '{SKU}' => '',
 	);
 	if ( false !== strpos( $pattern, '{摘要}' ) ) {
-		$values['{摘要}'] = excerpt_text( $draft['excerpt'] ?? $post->post_excerpt ) ?: excerpt_text( $draft['body'] ?? $post->post_content );
+		$values['{摘要}'] = excerpt_text( $draft['excerpt'] ?? $post->post_excerpt );
+		if ( '' === $values['{摘要}'] ) {
+			$values['{摘要}'] = seo_body_excerpt( $draft['body'] ?? $post->post_content, $values['{页面标题}'] );
+		}
 	}
 	if ( false !== strpos( $pattern, '{分类}' ) ) {
 		foreach ( get_object_taxonomies( $post->post_type, 'objects' ) as $taxonomy ) {
@@ -96,13 +99,65 @@ function seo_post_template( int $id, string $field, array $draft = array(), ?arr
 	return $rendered === $values['{站点名称}'] ? '' : $rendered;
 }
 
-function seo_term_defaults( \WP_Term $term, array $values, ?array $proposal = null ): array {
+function seo_term_defaults( \WP_Term $term, array $values, ?array $proposal = null, ?array &$sources = null, bool $preview = false ): array {
+	$sources = array( 'title' => '分类名称 + 站点名称', 'description' => '暂无分类说明' );
 	$templates = $proposal ?? get_option( 'llq_seo_templates', array() );
 	$template = $templates['term:' . $term->taxonomy] ?? array();
 	foreach ( array( 'title', 'description' ) as $field ) {
 		if ( ( isset( $values[$field] ) && '' !== $values[$field] ) || empty( $template[$field] ) || ! term_owns_output( $field, $term->taxonomy ) ) { continue; }
-		$text = seo_template_expand( $template[$field], array( '{分类}' => $term->name, '{摘要}' => excerpt_text( $term->description ), '{站点名称}' => get_option( 'blogname' ) ) );
-		if ( '' !== $text && get_option( 'blogname' ) !== $text ) { $values[$field] = $text; }
+		$text = seo_template_expand( $template[$field], array( '{分类}' => $term->name, '{摘要}' => seo_body_excerpt( $term->description, $term->name ), '{站点名称}' => get_option( 'blogname' ) ) );
+		if ( '' !== $text && get_option( 'blogname' ) !== $text ) {
+			$values[$field] = $text;
+			$sources[$field] = '类型模板';
+		}
+	}
+	// A native description remains useful in the editor even if another component publishes it.
+	if ( '' === ( $values['description'] ?? '' ) && '' !== trim( (string) $term->description )
+		&& ( $preview || term_owns_output( 'description', $term->taxonomy ) ) ) {
+		$description = seo_body_excerpt( $term->description, $term->name );
+		if ( '' !== $description ) {
+			$values['description'] = $description;
+			$sources['description'] = '分类说明';
+		} elseif ( $preview ) {
+			$sources['description'] = '分类说明无可提取文字';
+		}
 	}
 	return $values;
+}
+
+/** The term editor and public comparison share a preview. Neither path writes an override. */
+function term_preview_defaults( \WP_Term $term ): array {
+	$sources = array();
+	$values = seo_term_defaults( $term, array(), null, $sources, true );
+	if ( 'post_tag' === $term->taxonomy ) {
+		$sources = array_map( static function ( $value ) { return str_replace( '分类', '标签', $value ); }, $sources );
+	}
+	return array(
+		'title' => $values['title'] ?? seo_title_from_parts( array( 'title' => $term->name, 'site' => get_bloginfo( 'name', 'display' ) ) ),
+		'description' => $values['description'] ?? '',
+		'sources' => $sources,
+	);
+}
+
+function term_preview_overrides( array $preview, array $saved ): array {
+	foreach ( array( 'title', 'description' ) as $field ) {
+		if ( is_string( $saved[$field] ?? null ) && '' !== trim( $saved[$field] ) ) {
+			$preview[$field] = $saved[$field];
+			$preview['sources'][$field] = '自定义';
+		}
+	}
+	return $preview;
+}
+
+/** Site/type ownership and a sample's ownership are different scopes. Never extrapolate from three rows. */
+function seo_template_delegated( string $key ): array {
+	list( $kind, $name ) = explode( ':', $key, 2 );
+	$settings = (array) get_option( 'llq_output_settings' );
+	$blocked = array();
+	foreach ( array( 'title' => '标题', 'description' => '描述' ) as $field => $label ) {
+		$external = 'term' === $kind ? ! term_owns_output( $field, $name )
+			: ( output_is_manually_delegated( $field, $settings ) || '' !== output_seo_provider() );
+		if ( $external ) { $blocked[$field] = $label; }
+	}
+	return $blocked;
 }

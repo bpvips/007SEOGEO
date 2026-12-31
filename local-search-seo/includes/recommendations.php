@@ -55,7 +55,7 @@ function render_focus_choices( int $id ): void {
 	if ( ! $post || ! in_array( $post->post_status, array( 'publish', 'draft', 'pending', 'future' ), true ) ) { return; }
 	$choices = focus_suggestions( $post );
 	if ( ! $choices ) { return; }
-	echo '<details class="llq-focus-choices"><summary>从已保存内容选目标词</summary>';
+	echo '<details class="llq-focus-choices"' . ( '' === meta_value( $id, 'focus' ) ? ' open' : '' ) . '><summary>从现有内容选择目标词</summary>';
 	foreach ( $choices as $choice ) {
 		echo '<button type="button" class="button button-small" data-focus-choice title="' . esc_attr( $choice['source'] ) . '">' . esc_html( $choice['text'] ) . '</button> ';
 	}

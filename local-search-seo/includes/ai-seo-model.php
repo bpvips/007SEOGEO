@@ -26,6 +26,7 @@ function seo_messages( array $features, array $sample ) {
 		'description' => 'description 是 1–3 个不同的搜索摘要组成的字符串数组。每条不超过 250 字，交代具体内容和适用范围。',
 		'keywords'    => 'keywords 是 1–8 个紧扣正文的目标短语组成的字符串数组。核心词在前，每项不超过 50 字，不带分隔符或指标。',
 		'intent'      => 'intent 为对象，type 只能用 learn（了解学习）、compare（比较选择）、act（购买咨询）、find（寻找品牌或地点）之一，reason 用不超过 160 字说明判断依据。',
+		'summary'     => 'summary 是 0–3 条原文要点组成的数组，每条为 body 中逐字摘取的一个完整句子，最多 200 字，保留标点、适用对象、条件、例外、否定词和数字。严禁截取半句或改写。优先选择可独立理解的结论。没有合适原句时返回空数组。',
 		'diagnosis'   => 'diagnosis 为最多 5 个对象的数组。每项仅含 issue（具体内容问题，100 字内）、quote（逐字复制 body 中连续的 1–120 字，不改标点、不加省略号）、suggestion（可执行的编辑建议，220 字内）。关注读者问题、逻辑和信息缺口。没有可靠原文依据时返回空数组。',
 		'explain'     => 'explain 为对象数组，逐一解释 checks 中本站已检出的项目。每个键恰好一次，不新增问题。每项只含 code（原样复制键名）、meaning（用通俗的话解释对读者的影响，100 字内）、action（编辑能做的一步核对，120 字内）。不建议修改索引、规范网址、跳转、脚本、插件或输出分工，不承诺排名或收录。',
 		'links'       => 'links 为 0–3 个对象的数组，按对读者的帮助排序。每项只有 ref（candidates 中 linked=false 的整数编号，不重复）、anchor（逐字取自 body 且只出现一次的 2–80 字锚文本）、reason（一句简短理由）。不得编造地址或文字。无合适锚点时返回空数组。',
@@ -169,6 +170,15 @@ function parse_suggestions( string $text, array $features, string $body, string 
 				return $invalid;
 			}
 			$result['intent'] = (array) $value;
+		} elseif ( 'summary' === $feature ) {
+			if ( ! is_array( $value ) || count( $value ) > 3 ) { return $invalid; }
+			$result['summary'] = array();
+			foreach ( $value as $quote ) {
+				if ( ! editorial_text( $quote, 200, $key ) ||
+					! preg_match( '~(?:^|[。！？!?]|[.]\s)\s*' . preg_quote( $quote, '~' ) . '(?=$|(?<=[。！？!?])|(?<=[.])\s)~u', $body ) ||
+					in_array( $quote, $result['summary'], true ) ) { return $invalid; }
+				$result['summary'][] = $quote;
+			}
 		} elseif ( 'diagnosis' === $feature ) {
 			if ( ! is_array( $value ) || count( $value ) > 5 ) { return $invalid; }
 			$result['diagnosis'] = array();

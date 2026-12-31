@@ -42,7 +42,7 @@ function seo_title_key( string $title ): string {
 }
 
 function seo_title_url_key( string $url ): string {
-	$p = wp_parse_url( $url );
+	$p = wp_parse_url( request_target_key( $url ) );
 	if ( empty( $p['host'] ) || empty( $p['scheme'] ) ) { return ''; }
 	list( $scheme, $host, $port ) = url_origin( $p );
 	return $scheme . '://' . $host . ':' . $port . rtrim( $p['path'] ?? '/', '/' ) . '?' . ( $p['query'] ?? '' );

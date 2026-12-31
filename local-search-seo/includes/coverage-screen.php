@@ -385,7 +385,7 @@ function render_coverage_screen(): void {
 				<button type="button" class="button" data-stop hidden>暂停检查</button>
 				<?php if ( $pending ) : ?><button type="submit" class="button" name="restart" value="1">重新开始</button><?php endif; ?>
 				<progress aria-label="公开网址检查进度" value="<?php echo esc_attr( $cursor ); ?>" max="<?php echo esc_attr( max( 1, $total ) ); ?>"></progress>
-				<span role="status"><?php echo esc_html( ! $state ? '尚未采样' : ( $pending ? '已暂停' : '本轮结束' ) . " · $cursor / $total 项" ); ?></span>
+				<span role="status"><?php echo esc_html( ! $state ? coverage_empty_label( '尚未采样' ) : ( $pending ? '已暂停' : '本轮结束' ) . " · $cursor / $total 项" ); ?></span>
 			</form>
 			<?php if ( $state ) : ?><small>本轮报告保留至 <?php echo esc_html( wp_date( 'm-d H:i', $state['expires'] ) ); ?>，重新开始会替换报告。</small><?php endif; ?>
 			<details class="llq-coverage-help"><summary>检查范围与报告时效</summary>

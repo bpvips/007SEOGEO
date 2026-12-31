@@ -23,12 +23,19 @@ function review_changes( array $before, array $now ): array {
 /** Only compare local inputs. No HTTP calls or parsing the page on admin reads. */
 function review_input_signature( array $item ): string {
 	// Samples parsed under older robots and evidence rules need a fresh check before reuse.
-	$data = array( '1.12.1', output_seo_providers(), site_profile(), home_options() );
+	$data = array( '2.0.0-seo-r2', output_seo_providers(), site_profile(), home_options() );
 	foreach ( array( 'blogname', 'blogdescription', 'blog_public', 'show_on_front', 'page_on_front', 'page_for_posts',
 		'permalink_structure', 'stylesheet', 'llq_schema_policies', 'llq_output_settings', 'llq_foreign_home', 'llq_geo_brand', 'llq_seo_templates', 'llq_listing_rules', 'llq_archive_listing_rules', 'llq_home_cards', 'llq_social', 'llq_social_home', 'site_icon', 'llq_index_policy' ) as $key ) {
 		$data[$key] = get_option( $key );
 	}
+	// Only the current type's active patterns affect this public observation.
 	$ctx = $item['context'] ?? array();
+	if ( is_array( $data['llq_seo_templates'] ) ) {
+		$key = ! empty( $ctx['taxonomy'] ) ? 'term:' . $ctx['taxonomy'] : ( ! empty( $item['id'] ) ? 'post:' . get_post_type( $item['id'] ) : '' );
+		$pattern = $data['llq_seo_templates'][$key] ?? array();
+		$active = $pattern && is_array( $pattern ) ? array_filter( array_diff_key( $pattern, seo_template_delegated( $key ) ) ) : array();
+		$data['llq_seo_templates'] = $active ? array( $key => $active ) : false;
+	}
 	if ( in_array( $ctx['kind'] ?? '', array( 'category', 'tag', 'taxonomy' ), true ) && ! empty( $ctx['object_id'] ) ) {
 		$term = get_term( $ctx['object_id'] );
 		$data['term'] = array( $term->name ?? '', $term->slug ?? '', $term->description ?? '', get_term_meta( $ctx['object_id'], '_llq_term_search', true ) );
@@ -41,6 +48,8 @@ function review_input_signature( array $item ): string {
 			if ( meta_value( $id, 'schema_group_id' ) ) { $data['variant_group'] = product_group_data( $id ); }
 		}
 		if ( $post ) {
+			$builder = get_post_meta( $id, '_elementor_data', true );
+			$data['builder'] = array( get_post_meta( $id, '_elementor_edit_mode', true ), is_string( $builder ) ? hash( 'sha256', $builder ) : '' );
 			$data['post'] = array( $post->post_title, $post->post_content, $post->post_excerpt, $post->post_author, $post->post_status,
 				$post->post_password, $post->post_modified_gmt, get_permalink( $id ) );
 		}

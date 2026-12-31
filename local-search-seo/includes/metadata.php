@@ -3,8 +3,11 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/core/url-identity.php';
+
 require_once __DIR__ . '/request.php';
 require_once __DIR__ . '/seo-templates.php';
+require_once __DIR__ . '/seo-defaults.php';
 
 require_once __DIR__ . '/content-topics.php';
 
@@ -46,8 +49,8 @@ function same_url( $left, $right ): bool {
 	$b = wp_parse_url( (string) $right );
 	return is_array( $a ) && is_array( $b ) && isset( $a['host'], $b['host'] )
 		&& url_origin( $a ) === url_origin( $b )
-		&& untrailingslashit( $a['path'] ?? '/' ) === untrailingslashit( $b['path'] ?? '/' )
-		&& ( $a['query'] ?? '' ) === ( $b['query'] ?? '' );
+		&& request_target_key( untrailingslashit( $a['path'] ?? '/' ) ) === request_target_key( untrailingslashit( $b['path'] ?? '/' ) )
+		&& request_target_key( $a['query'] ?? '' ) === request_target_key( $b['query'] ?? '' );
 }
 
 /** 在本地校验本站绝对网址，避免发起 DNS 查询或 HTTP 请求。 */

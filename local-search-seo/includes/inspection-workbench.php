@@ -158,16 +158,16 @@ function render_inspection_form(): void {
 				</div>
 				<div class="llq-inspection-inputs">
 					<div class="llq-inspection-input"><input type="url" dir="ltr" name="url" aria-label="本站网址" value="<?php echo esc_attr( $target ); ?>" placeholder="<?php echo esc_attr( home_url( '/' ) ); ?>"></div>
-					<div class="llq-inspection-input"><input name="ids" aria-label="内容编号" placeholder="首页填 0，最多三个编号，用逗号分隔" value="<?php echo esc_attr( $ids ); ?>"></div>
+					<div class="llq-inspection-input"><input name="ids" aria-label="内容编号" aria-describedby="llq-inspect-id-help" data-front-id="<?php echo 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0; ?>" data-id-max="<?php echo esc_attr( (string) PHP_INT_MAX ); ?>" placeholder="首页填 0，最多三个编号，用逗号分隔" value="<?php echo esc_attr( $ids ); ?>"></div>
 					<button class="button button-primary" type="submit"><?php echo wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ); ?>运行公开页面复检</button>
 				</div>
 			</div>
-			<p class="description" data-llq-product-compare>最多 3 页，仅对比已验证的标准页。</p>
+			<p class="description" id="llq-inspect-id-help" data-llq-product-compare role="status">首页填 0。一次最多 3 页，用逗号分隔。</p>
 			<div class="llq-inspection-options">
 				<label class="llq-check-links"><input type="checkbox" name="check_mobile" value="1">
 					<span><?php esc_html_e( '对比手机与桌面 HTML', 'local-search-seo' ); ?><small><?php esc_html_e( '每页最多加查 1 次，不执行脚本', 'local-search-seo' ); ?></small></span>
 				</label>
-				<label class="llq-check-links"><input type="checkbox" name="check_index" value="1">
+				<label class="llq-check-links"><input type="checkbox" name="check_index" value="1" <?php checked( '1', query_value( 'check_index' ) ); ?>>
 					<span><?php esc_html_e( '核对 robots.txt 和站点地图', 'local-search-seo' ); ?><small><?php esc_html_e( '整批最多加查 14 次', 'local-search-seo' ); ?></small></span>
 				</label>
 				<label class="llq-check-links"><input type="checkbox" name="check_links" value="1">
@@ -350,6 +350,8 @@ function render_inspection_comparison( array $item, array $comparison ): void {
 					if ( ! $optional && ( $owner || inspection_report_has_content( $item ) ) ) {
 						$manual = $item['preview_manual'][$field] ?? null;
 						$origin = is_bool( $manual ) ? ( $manual ? '已手填' : '未手填' ) . ' · ' : '';
+						$source = $item['preview_sources'][$field] ?? '';
+						if ( is_string( $source ) && '' !== $source ) { $origin = $source . ' · '; }
 						$route = 'local' === $owner ? '本站负责' : '分工未确认';
 						if ( inspection_delegated( $owner ) ) { $route = 'external' === $owner ? '分工为其他组件' : '凌凌漆暂停 · 已启用 ' . $owner; }
 						echo '<p class="description">' . esc_html( $origin . $route ) . '</p>';

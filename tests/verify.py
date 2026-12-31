@@ -89,6 +89,7 @@ def verify():
     subprocess.run(["php", str(ROOT / "tests" / "ai-batch120-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-tokens1211-probes.php")], check=True)
     subprocess.run(["php", str(ROOT / "tests" / "ai-explanations-probes.php")], check=True)
+    subprocess.run(["node", str(ROOT / "tests" / "inspection-input200.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "audit-sequence.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "bot-probes.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "memory121-probes.js")], check=True)
@@ -98,6 +99,9 @@ def verify():
     subprocess.run(["node", str(ROOT / "tests" / "archive-queue.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "batch-verification120.js")], check=True)
     subprocess.run(["node", str(ROOT / "tests" / "batch-selection1201.js")], check=True)
+    subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN), "--geo200"], check=True)
+    subprocess.run(["php", str(ROOT / "tests" / "seo200-defaults.php")], check=True)
+    subprocess.run(["php", str(ROOT / "tests" / "inspection-probes.php"), str(PLUGIN), "--operations200"], check=True)
     verify_channels()
     print(f"Verified local-search-seo {header['Version']}")
 

@@ -24,7 +24,7 @@ function audit_record_public( array $report ): void {
 		$id = (int) $item['id'];
 		$url = $id ? get_permalink( $id ) : home_url( '/' );
 		if ( ! $url || ! same_url( $url, $item['requested_url'] ?? '' ) || ( $item['time'] < max( $recent[$id][0] ?? 0, $pending[$id][0] ?? 0 ) ) ) { continue; }
-		$direct = ( $item['chain'] ?? array() ) === array( $url );
+		$direct = direct_sample_url( $item['chain'] ?? null, $url );
 		$parsed = $direct && ! empty( $item['observed_html'] );
 		$verified = $parsed && '已验证' === ( $item['status'] ?? '' );
 		if ( $verified && isset( $item['fields'] ) ) {
@@ -68,13 +68,17 @@ function audit_record_public( array $report ): void {
 function audit_merge_public( array &$rows ): void {
 	$pending = audit_pending_public();
 	$recent = (array) get_transient( 'llq_inspection_status_' . get_current_user_id() );
+	$cutoff = time() - HOUR_IN_SECONDS;
 	foreach ( $rows as $id => &$row ) {
 		if ( ! isset( $row['basic'] ) ) { continue; }
 		$sample = $row['sample'] ?? array();
 		$seen = $recent[$id] ?? array();
-		$fresh = ( $seen[0] ?? 0 ) > time() - HOUR_IN_SECONDS && ( $seen[0] ?? 0 ) >= ( $row['checked'] ?? 0 ) && empty( $sample['needs_recheck'] ) && '待重查' !== $row['basic'];
+		$fresh = ( $seen[0] ?? 0 ) > $cutoff && ( $seen[0] ?? 0 ) >= ( $row['checked'] ?? 0 ) && empty( $sample['needs_recheck'] ) && '待重查' !== $row['basic'];
 		$row['public_time'] = $seen[0] ?? $pending[$id][0] ?? 0;
 		$row['public_label'] = $fresh ? $seen[1] : ( $seen || $sample ? '待复检' : '未抽查' );
+		if ( ! empty( $seen[0] ) && $seen[0] <= $cutoff && empty( $sample['needs_recheck'] ) && '待重查' !== $row['basic'] ) {
+			$row['public_label'] = '样本已过期';
+		}
 		if ( $fresh && ! empty( $seen[2] ) && ! in_array( 'desc_brief', $row['issues'] ?? array(), true ) ) {
 			$row['quality'] = '公开描述较短';
 			$row['note'] = trim( ( $row['note'] ?? '' ) . ' ' . $seen[2] );
@@ -99,7 +103,21 @@ function audit_merge_public( array &$rows ): void {
 		if ( ! $current ) {
 			$note = $row['note'] ?? '';
 			if ( $sample && ( $sample['time'] ?? 0 ) === $time && ( 0 === strpos( $note, '公开实测' ) || 0 === strpos( $note, '公开观测' ) ) ) { $note = ''; }
-			$row['note'] = '上次发现' . $reason . '，尚无有效复检确认已解决。' . $note;
+			$why = '尚无新的有效样本，请复检公开页面。';
+			// A later failed read must not renew an older finding, or look like a timeout.
+			if ( $fresh && $seen[0] > $time && '已实测' !== $seen[1] ) {
+				$row['public_label'] = $seen[1];
+				$why = '最近一次' . $seen[1] . '，请重新复检。';
+			} elseif ( ! empty( $sample['needs_recheck'] ) || '待重查' === $row['basic'] ) {
+				$why = '内容或设置已变更，请更新检查结果后复检。';
+			} elseif ( $time > 0 && $time <= $cutoff ) {
+				$row['public_label'] = '样本已过期';
+				$row['public_expired'] = true;
+				$why = '公开样本已过期（有效期 1 小时），请复检确认。';
+			} elseif ( $time < ( $row['checked'] ?? 0 ) ) {
+				$why = '上次采样早于站内检查，请复检公开页面。';
+			}
+			$row['note'] = '上次发现 ' . $reason . '。' . $why . $note;
 		} elseif ( empty( $row['note'] ) ) {
 			$row['note'] = $reason . ' · ' . $seen[1] . '，请查看公开复检。';
 		}

@@ -171,6 +171,15 @@ function audit_handle_ajax() {
 	wp_send_json_success( $state );
 }
 
+/** Expiry stays in the unverified filter, without suggesting that the last request failed. */
+function audit_row_status_label( array $row ): string {
+	if ( 'unknown' === $row['status'] ) {
+		if ( ! empty( $row['public_expired'] ) ) { return '待复检'; }
+		if ( '未能读取' === ( $row['public_label'] ?? '' ) ) { return '读取失败'; }
+	}
+	return audit_status_labels()[$row['status']];
+}
+
 function audit_status_labels(): array {
 	return array( 'passed' => '站内通过', 'action' => '待处理', 'review' => '待核对', 'advice' => '编辑建议', 'unknown' => '未验证', 'excluded' => '规则不适用' );
 }
@@ -539,6 +548,14 @@ function render_audit_progress( array $state, array $rows, bool $error ): void {
 	$done = min( $total, $state['processed'] );
 	$percent = $total > 0 ? (int) floor( $done * 100 / $total ) : ( $state['snapshot'] && ! $state['run'] ? 100 : 0 );
 	$counts = array_count_values( array_column( $rows, 'status' ) );
+	$unknown_label = '未验证';
+	if ( ! empty( $counts['unknown'] ) ) {
+		foreach ( $rows as $row ) {
+			if ( 'unknown' !== $row['status'] ) { continue; }
+			if ( empty( $row['public_expired'] ) ) { $unknown_label = '未验证'; break; }
+			$unknown_label = '待复检';
+		}
+	}
 	$summary = $state['run'] && $state['snapshot'] ? '显示上次报告与近期抽样' : ( $state['snapshot'] ? '归档和分页另查' : '仅显示公开复检' );
 	?>
 	<section class="llq-stats llq-audit-overview" aria-label="检查进度与状态汇总">
@@ -559,7 +576,7 @@ function render_audit_progress( array $state, array $rows, bool $error ): void {
 			<span id="llq-audit-progress" class="llq-audit-meta<?php if ( ! $state['run'] && $state['snapshot'] ) { echo ' screen-reader-text'; } ?>" role="status" aria-live="polite"><?php echo esc_html( $state['run'] ? '进度已保存' : ( $state['snapshot'] ? '已完成' : '尚未开始检查' ) ); ?></span>
 			</div>
 		</div>
-		<?php foreach ( array( 'action' => '待处理', 'review' => '待核对', 'unknown' => '未验证' ) as $key => $label ) : ?>
+		<?php foreach ( array( 'action' => '待处理', 'review' => '待核对', 'unknown' => $unknown_label ) as $key => $label ) : ?>
 			<a class="llq-audit-count llq-count-<?php echo esc_attr( $key ); ?>" <?php if ( query_value( 'audit_status' ) === $key ) { echo 'aria-current="true"'; } ?> href="<?php echo esc_url( audit_screen_url( array( 'audit_status' => $key ) ) ); ?>" aria-label="<?php echo esc_attr( '只看' . $label . '的页面' . ( $error || ( ! $state['snapshot'] && ! $rows ) ? '' : ' · ' . number_format_i18n( $counts[$key] ?? 0 ) ) ); ?>">
 				<span class="llq-stat-glyph"><?php echo wp_kses( ui_icon( array( 'action' => 'alert', 'review' => 'audit', 'unknown' => 'unknown' )[$key] ), ui_icon_elements() ); ?></span>
 				<strong class="llq-stat-value"><?php echo esc_html( $error || ( ! $state['snapshot'] && ! $rows ) ? '—' : number_format_i18n( $counts[$key] ?? 0 ) ); ?></strong>
@@ -573,7 +590,10 @@ function render_audit_progress( array $state, array $rows, bool $error ): void {
 		</div>
 	</section>
 	<?php if ( $state['stale'] || ( $state['run'] && $state['run_stale'] ) ) : ?>
-		<div class="notice notice-warning inline"><p>设置或检查规则已变化。请完成当前批次后重新检查全站。</p></div>
+		<div class="notice notice-warning inline"><p><?php
+		echo esc_html( ! empty( $state['old_defaults'] ) ? '自动描述规则已更新，原报告仍保留。' : '设置或检查规则已变化。' );
+		echo esc_html( $state['run'] ? ( $state['run_stale'] ? '请完成当前批次后重新检查全站。' : '正在更新检查结果。' ) : '请重新检查全站。' );
+		?></p></div>
 	<?php elseif ( $state['pending'] ) : ?>
 		<div class="notice notice-info inline"><p><?php echo esc_html( sprintf( '还有 %s 个页面变更待核对。', number_format_i18n( $state['pending'] ) ) ); ?> <a href="<?php echo esc_url( audit_screen_url() ); ?>">刷新并处理</a></p></div>
 	<?php endif;
@@ -644,7 +664,7 @@ function render_audit_results( array $rows, array $args ): void {
 			<?php if ( isset( $args[$key] ) ) : ?><input type="hidden" name="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( $args[$key] ); ?>"><?php endif; ?>
 		<?php endforeach; ?>
 		<?php
-		audit_filter_select( 'audit_status', '检查状态', '全部状态', audit_status_labels(), $args );
+		audit_filter_select( 'audit_status', '检查状态', '全部状态', array_replace( audit_status_labels(), array( 'unknown' => '未验证（含待复检）' ) ), $args );
 		audit_filter_select( 'audit_issue', '命中规则', '全部规则', audit_rule_labels() + public_audit_labels() + relation_labels(), $args );
 		?>
 		<details class="llq-extra-filters" <?php if ( isset( $args['audit_type'] ) || isset( $args['audit_kind'] ) ) { echo 'open'; } ?>>
@@ -766,7 +786,7 @@ function render_audit_row( array $row, string $key, array $args ): void {
 		</th>
 		<?php list( $type_key, $type_label ) = audit_row_type( $row ); ?>
 		<td data-label="内容类型"><span class="llq-audit-type"><?php echo wp_kses( ui_icon( array( 'product' => 'product', 'home' => 'home', 'brand' => 'organization', 'archive' => 'bulk' )[ $type_key ] ?? 'file' ), ui_icon_elements() ) . esc_html( $type_label ); ?></span></td>
-		<td data-label="<?php echo isset( relation_labels()[ $args['audit_issue'] ?? '' ] ) ? '基础检查' : '检查结果'; ?>"><?php echo wp_kses_post( workspace_status( audit_status_labels()[$row['status']] ) ); ?>
+		<td data-label="<?php echo isset( relation_labels()[ $args['audit_issue'] ?? '' ] ) ? '基础检查' : '检查结果'; ?>"><?php echo wp_kses_post( workspace_status( audit_row_status_label( $row ) ) ); ?>
 			<?php if ( isset( $row['basic'] ) ) : ?>
 				<details class="llq-row-breakdown">
 					<summary aria-label="<?php echo esc_attr( '查看分项状态，公开 ' . $row['public_label'] ); ?>"><?php echo esc_html( '公开 ' . $row['public_label'] ); ?></summary>
@@ -793,7 +813,8 @@ function render_audit_row( array $row, string $key, array $args ): void {
 		</td>
 		<td data-label="操作">
 			<div class="llq-audit-row-tools">
-				<a class="button button-small" href="<?php echo esc_url( $detail ); ?>">查看详情</a>
+				<?php $recheck = ! empty( $row['public_expired'] ) && 'unknown' === $row['status']; ?>
+				<a class="button button-small" href="<?php echo esc_url( $recheck ? audit_public_review_url( $row, $url ) : $detail ); ?>"><?php echo $recheck ? '去复检' : '查看详情'; ?></a>
 				<details class="llq-audit-more">
 					<summary aria-label="更多操作"><span class="llq-audit-dots" aria-hidden="true"></span><span class="screen-reader-text">更多操作</span></summary>
 					<div class="llq-audit-more-pop">
@@ -804,7 +825,7 @@ function render_audit_row( array $row, string $key, array $args ): void {
 								<button type="submit" class="button-link" name="item_id" value="<?php echo (int) $id; ?>">单页复查</button>
 							</form>
 						<?php endif; ?>
-						<a href="<?php echo esc_url( audit_public_review_url( $row, $url ) ); ?>">复检公开页面</a>
+						<a href="<?php echo esc_url( $recheck ? $detail : audit_public_review_url( $row, $url ) ); ?>"><?php echo $recheck ? '查看详情' : '复检公开页面'; ?></a>
 					</div>
 				</details>
 			</div>
@@ -828,7 +849,7 @@ function render_audit_detail( ?array $row, array $args, string $key, array $summ
 			?>
 			<section class="llq-panel llq-audit-detail-meta">
 				<div class="llq-audit-detail-facts">
-					<?php echo wp_kses_post( workspace_status( audit_status_labels()[$row['status']] ) ); ?>
+					<?php echo wp_kses_post( workspace_status( audit_row_status_label( $row ) ) ); ?>
 					<span class="llq-audit-type"><?php echo esc_html( audit_row_type( $row )[1] ); ?></span>
 					<?php if ( isset( $row['basic'] ) ) : ?>
 						<span><?php echo esc_html( '基础 ' . $row['basic'] . ' · 公开 ' . $row['public_label'] . ' · 内容 ' . $row['quality'] ); ?></span>

@@ -2,9 +2,9 @@
 
 [Home](../README.md) · [中文首页](../README.zh-CN.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md)
 
-本页对应 1.22.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
+本页对应 2.0.0。公开仓库包含可运行插件、离线探针、打包脚本和 CI 配置。集成测试请使用独立的临时 WordPress 站点，不能拿生产站做写入或卸载实验。
 
-The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 1.22.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
+The public repository contains the runtime, offline probes, packaging script and CI configuration. The examples below target 2.0.0. Hooks are implementation references for this version. Review the relevant source when upgrading.
 
 ## Build locally · 本地验证
 
@@ -13,8 +13,8 @@ Use PHP with DOM, mbstring and cURL, Python 3 and Node.js. Run from the reposito
 ```sh
 python tests/verify.py
 php tests/seo197-boundary.php
-python tests/build-release.py 007SEOGEO-1.22.0.zip
-python tests/build-release.py --channel wordpress-org local-search-seo.1.22.0.zip
+python tests/build-release.py 007SEOGEO-2.0.0.zip
+python tests/build-release.py --channel wordpress-org local-search-seo.2.0.0.zip
 ```
 
 - [verify.py](../tests/verify.py) checks release headers, required files, upstream attribution, PHP and JavaScript syntax, and inspection and sitemap probes.
@@ -85,6 +85,24 @@ add_filter(
 6. Review the [WordPress.org Plugin Check](https://wordpress.org/plugins/plugin-check/) output separately. A green project CI run covers the public checks in this repository. It does not establish directory approval.
 
 自托管版保留 Update URI。目录送检版会移除该头、引导、更新模块和对应联网说明。[查看官方检查命令及结果](plugin-check-1.10.0.md)。
+
+<a id="checks-200"></a>
+
+## 2.0.0 验收范围 · Release checks
+
+仓库的 `python tests/verify.py` 包括 PHP 与 JavaScript 语法、双渠道打包、SEO 默认值、公开采样、新旧分工、GEO 问答边界和输入校验。单独复现可运行下列命令。
+
+```sh
+php tests/inspection-probes.php local-search-seo --geo200
+php tests/inspection-probes.php local-search-seo --operations200
+php tests/inspection-probes.php local-search-seo --render-evidence
+php tests/seo200-defaults.php
+node tests/inspection-input200.js
+```
+
+除仓库离线套件外，发行前在独立站点测试 WordPress 6.8.3 / PHP 7.4.33、7.1.4 和 7.2 / PHP 8.3.30。重点包括版本覆盖、批量返回与撤回、不同编辑权限、网址维护、XML、分工切换，以及 320、390、768、1024、1440 像素的布局。实机示例和限制见[2.0 使用说明](start-2.0.zh-CN.md#limits)。集成环境及其测试数据库不随插件发布。
+
+The offline suite is separate from the disposable WordPress sites used for release testing. Local checks do not establish CDN freshness, search visibility or citations. A local match only identifies content to review. Tests of optional AI workflows used controlled responses and did not spend paid tokens.
 
 <a id="checks-1220"></a>
 

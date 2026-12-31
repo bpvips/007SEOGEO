@@ -370,10 +370,17 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 	$deadline = microtime( true ) + max( 1, min( 12, $seconds ) );
 	$manual = '' !== $override;
 	if ( $manual ) { $tokens = array( '0' ); }
-	foreach ( array_unique( $tokens ) as $token ) {
-		if ( ! preg_match( '/^(?:0|[1-9][0-9]*)$/D', $token ) ) { wp_die( '存在无效的内容编号。', '', array( 'response' => 400, 'back_link' => true ) ); }
+	// Validate the entire batch before the first HTTP request. ID 0 and the static front page share one target.
+	$targets_by_id = array();
+	foreach ( $tokens as $token ) {
+		if ( ! is_scalar( $token ) || ! preg_match( '/^(?:0|[1-9][0-9]*)$/D', (string) $token ) || (string) (int) $token !== (string) $token ) {
+			wp_die( '存在无效的内容编号。', '', array( 'response' => 400, 'back_link' => true ) );
+		}
 		$id = (int) $token;
 		if ( ! $manual && ! $id && 'page' === get_option( 'show_on_front' ) ) { $id = (int) get_option( 'page_on_front' ); }
+		if ( ! isset( $targets_by_id[$id] ) ) { $targets_by_id[$id] = (string) $token; }
+	}
+	foreach ( $targets_by_id as $id => $token ) {
 		$url = $manual ? $override : ( $id ? get_permalink( $id ) : home_url( '/' ) );
 		if ( ! $manual && ( ( $id && ! route_public_post( $id ) ) || ! $url ) ) {
 			$report[] = array( 'id' => $id, 'time' => time(), 'status' => '未验证', 'note' => '内容未公开、受密码保护或不存在。', 'fields' => array(), 'errors' => array(), 'preview' => array(), 'chain' => array(),
@@ -389,7 +396,9 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 		elseif ( isset( $fetched['body'] ) ) { $context = inspection_context_for_url( $final ); }
 		else { $context = inspection_context( 'unknown', '对象未知或未验证' ); }
 		$content_id = $context['content_id'];
-		$preview = null === $content_id ? term_inspection_preview( $context ) : inspection_content_preview( $content_id, $config );
+		$term_sources = array();
+		$preview = null === $content_id ? term_inspection_preview( $context, $term_sources ) : inspection_content_preview( $content_id, $config );
+		if ( $term_sources ) { $fetched['preview_sources'] = $term_sources; }
 		if ( null !== $content_id ) {
 			// Snapshot only the origin flag. A later edit must not relabel a historical preview.
 			foreach ( array( 'title', 'description' ) as $key ) {
@@ -448,13 +457,22 @@ function inspection_collect( array $tokens, string $override = '', bool $check_l
 				$fetched['date_evidence'] = $details['dates'] ?? array();
 				if ( $check_links ) { $targets[count( $report )] = $details['targets']; }
 				$geo_context = geo_context( $content_id ?? 0, $profile, null !== $content_id && is_homepage_id( $content_id ) );
+				if ( '已验证' === $fetched['status'] && $standard && $content_id && current_user_can( 'edit_post', $content_id ) ) {
+					$original = get_post( $content_id );
+					if ( $original instanceof \WP_Post && ! $original->post_password && 'publish' === $original->post_status && false === strpos( $original->post_content, '<!--nextpage' ) ) {
+						$saved = geo_saved_report( $original, $geo_context );
+						$geo_context['saved_lead'] = $saved['reader']['lead'] ?? '';
+					}
+				}
 				$geo = geo_page_report( $fetched['body'], $config, $geo_context, true, $parameters );
-				if ( 'product' === $geo_context['kind'] || '' !== $geo_context['identity'] ) {
-					$geo['observations'][] = 'INFO · ' . ( $standard ? sprintf( '提取 %d 组可对照数据（上限 100 组）。', count( $parameters ) ) : '跨页比较需按内容编号复检标准地址。' );
+				if ( $parameters || 'product' === $geo_context['kind'] || '' !== $geo_context['identity'] ) {
+					$geo['observations'][] = 'INFO · ' . ( $standard ?
+						( $parameters ? sprintf( '可用于跨页比较的同条件数据 %d 组（上限 100 组）。', count( $parameters ) ) : '跨页比较暂缺同一对象、同一条件的数据组合。单页属性核对结果见下方。' )
+						: '跨页比较需按内容编号复检标准地址。' );
 				}
 				if ( '已验证' === $fetched['status'] && $standard && $content_id && $parameters ) { $page_parameters[count( $report )] = $parameters; }
 				$fetched['geo'] = $geo['observations'];
-				$fetched['geo_findings'] = $geo['findings'];
+				$fetched['geo_findings'] = geo_page_items( $geo );
 				$fetched['model_check'] = $geo['model_check'] ?? array();
 				$fetched['geo_profile_signature'] = geo_profile_signature( $profile );
 			}
@@ -672,7 +690,6 @@ function render_editor_output_preview( int $id ): void {
 	} else {
 		echo '<p>搜索标题可能随查询及设备被截断。</p>';
 	}
-	if ( current_user_can( 'manage_options' ) && route_public_post( $id ) ) { echo '<p><a href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '">复检公开页面</a></p>'; }
 }
 
 function render_editor_schema( int $id ): void {

@@ -54,6 +54,12 @@ namespace {
 	$observe = static function ( $values, $response = array(), $profile = 'default', $issues = array() ) use ( $url, $fetch ) {
 		return L\public_repeat_sample( $url, $response + $fetch, $values, $profile, $issues );
 	};
+	$upper = home_url( '/' . rawurlencode( '资料页' ) . '/' );
+	$lower = strtolower( $upper );
+	$first = L\public_repeat_sample( $lower, array( 'chain' => array( $lower ) ) + $fetch, $fields );
+	$now += 2;
+	$second = L\public_repeat_sample( $upper, array( 'chain' => array( $upper ) ) + $fetch, $fields );
+	expect_repeat( ! $first && ! empty( $second ), 'equivalent percent casing reuses recent observations' );
 	expect_repeat( ! $observe( $fields ), 'first visit' );
 	expect_repeat( ! $observe( $fields ), 'same second is not independent evidence' );
 	$now += 5;

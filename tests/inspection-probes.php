@@ -144,6 +144,16 @@ if (in_array('--comparison1201', $argv, true)) {
     exit;
 }
 
+if (in_array('--operations200', $argv, true)) {
+    require __DIR__ . '/operations200-probes.php';
+    exit;
+}
+
+if (in_array('--geo200', $argv, true)) {
+    require __DIR__ . '/geo200-probes.php';
+    exit;
+}
+
 if (in_array('--comparison', $argv, true)) {
     require __DIR__ . '/comparison118-probes.php';
     exit;
@@ -416,6 +426,18 @@ $contracts = [
             && LocalSearchSEO\output_recent_report() === $report
             && (LocalSearchSEO\inspection_title_sample(12)['fields']['title'][0]['value'] ?? '') === 'Public title';
     },
+    'static_home_aliases_produce_one_public_observation' => static function () {
+        $old=$GLOBALS['options'];
+        $GLOBALS['options']['show_on_front']='page';
+        $GLOBALS['options']['page_on_front']=12;
+        try {
+            foreach ([['0','12','13'],['12','0','13']] as $ids) {
+                $report=LocalSearchSEO\inspection_collect($ids);
+                if (array_column($report,'id') !== [12,13] || $report[0]['requested_ids'] !== $ids[0]) { return false; }
+            }
+            return true;
+        } finally { $GLOBALS['options']=$old; }
+    },
     'local_index_rules_require_ownership' => static function () {
         $id = 12;
         $GLOBALS['settings'] = [];
@@ -488,8 +510,15 @@ $contracts = [
         LocalSearchSEO\audit_output_settings_changed(['external' => ['robots', 'canonical']], ['external' => ['canonical', 'robots', 'dateUpdate']]);
         if ($db->revision !== 1) { return false; }
         LocalSearchSEO\audit_output_settings_changed(['external' => ['canonical', 'robots']], 0);
+        if ($db->revision !== 2) { return false; }
+        $savedOptions = $GLOBALS['options'];
+        $GLOBALS['options']['llq_seo_templates'] = ['post:post' => ['description' => '{摘要}']];
+        LocalSearchSEO\audit_output_settings_changed([], ['external' => ['title']]);
+        $unchanged = $db->revision === 2;
+        LocalSearchSEO\audit_output_settings_changed(['external' => ['description']], []);
+        $GLOBALS['options'] = $savedOptions;
         unset($GLOBALS['wpdb']);
-        return $db->revision === 2;
+        return $unchanged && $db->revision === 3;
     },
     'title_normalization_preserves_width_and_punctuation' => static function () {
         [$fields] = LocalSearchSEO\inspection_parse('<html><head><title>中文&nbsp;ÉQUIPE &amp; Co.</title></head></html>', ['x-robots-tag' => []]);

@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
 function feature_groups(): array {
 	return array(
 		'搜索展示' => array( 'title', 'description', 'keywords' ),
-		'内容优化' => array( 'intent', 'diagnosis', 'explain', 'rewrite' ),
+		'内容优化' => array( 'intent', 'diagnosis', 'explain', 'rewrite', 'summary' ),
 		'页面关联' => array( 'links', 'overlap' ),
 	);
 }
@@ -31,6 +31,7 @@ function feature_descriptions(): array {
 		'diagnosis'   => '找出内容缺口和优先修改的地方',
 		'explain'     => '把本站的检查结果变成具体改法',
 		'rewrite'     => '逐句对照原文和建议，按需复制',
+		'summary'     => '从已核对的正文中提取一至三句要点，可定位并复制',
 		'links'       => '从正文定位适合添加站内链接的原句',
 		'overlap'     => '比较已选页面，明确各自适合回答的问题',
 	);

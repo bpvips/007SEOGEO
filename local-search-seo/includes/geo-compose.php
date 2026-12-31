@@ -3,6 +3,8 @@ namespace LocalSearchSEO;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/geo-studio.php';
+
 function geo_url( int $id = 0 ): string {
 	return add_query_arg( 'post_id', $id, admin_url( 'admin.php?page=local-search-seo-geo-compose' ) );
 }
@@ -319,60 +321,16 @@ function render_geo(): void {
 	$types = entity_choices( $can_open ? $id : 0 );
 	$selected_type = query_value( 'geo_kind' );
 	$selected_type = isset( $types[$selected_type] ) ? $selected_type : '';
-	if ( $can_open ) {
-		echo '<div class="llq-page-intro">';
-		render_workspace_header( 'geo', 'GEO 优化' );
-		echo '<div class="llq-actions llq-geo-tools"><a href="' . esc_url( geo_url() ) . '">← 内容列表</a>';
-	} else {
-		echo '<section class="llq-panel llq-geo-index"><div class="llq-geo-lead"><div>';
-		render_workspace_header( 'geo', 'GEO 优化' );
-		echo '<h2 class="screen-reader-text">选择一个页面</h2><div class="llq-actionbar">';
-		echo '<form class="llq-audit-filters" method="get"><input type="hidden" name="page" value="local-search-seo-geo-compose">';
-		echo '<input type="search" name="geo_search" class="regular-text" aria-label="搜索内容标题" placeholder="搜索文章、页面或商品" value="' . esc_attr( $search ) . '"><button class="button button-primary">' . wp_kses( ui_icon( 'inspect' ), ui_icon_elements() ) . '搜索</button>';
-		if ( $search ) { echo '<a href="' . esc_url( geo_url() ) . '">清空搜索</a>'; }
-		echo '</form>';
-	}
-	echo '<details class="llq-geo-options"><summary>' . ( $can_open ? '更改用途' : '按编号打开' ) . '</summary>';
-	echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-geo-compose"><label>内容编号 <input type="number" min="1" name="post_id" required value="' . esc_attr( $id ?: '' ) . '"></label>';
-	echo '<label>页面用途 <select name="geo_kind"><option value="">自动识别</option>';
-	foreach ( $types as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '" ' . selected( $selected_type, $key, false ) . '>' . esc_html( $label ) . '</option>'; }
-	echo '</select></label> <button class="button">核对正文</button></form></details>';
-	echo '</div></div>';
+	render_workspace_header( 'geo', 'GEO 优化' );
 	if ( ! $can_open ) {
-		ui_figure( 'geo' );
+		geo_studio_list( $search, $id );
 		echo '</div>';
-		if ( $id ) { workspace_message( '无法打开此内容。请检查编号、内容类型和编辑权限。', 'warning' ); }
-		echo '<div class="llq-panel-heading"><h3>' . ( '' === $search ? '最近编辑' : '搜索结果' ) . '</h3>';
-		if ( current_user_can( 'manage_options' ) ) {
-			echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">主体与事实</a>';
-		}
-		echo '</div>';
-		$recent = get_posts( array(
-			'post_type'        => managed_post_types(),
-			'post_status'      => array( 'publish', 'draft', 'pending', 'private', 'future' ),
-			'orderby'          => 'modified',
-			'order'            => 'DESC',
-			'numberposts'      => '' === $search ? 8 : 20,
-			's'                => $search,
-			'search_columns'   => array( 'post_title' ),
-			'suppress_filters' => false,
-		) );
-		$shown = false;
-		foreach ( $recent as $candidate ) {
-			if ( ! current_user_can( 'edit_post', $candidate->ID ) ) { continue; }
-			if ( ! $shown ) { echo '<ul class="llq-task-list">'; $shown = true; }
-			$type = get_post_type_object( $candidate->post_type );
-			$glyph = 'page' === $candidate->post_type ? 'profile' : ( inferred_product_type( $candidate->post_type ) ? 'product' : 'file' );
-			echo '<li><a href="' . esc_url( geo_url( $candidate->ID ) ) . '"><span class="llq-action-glyph">' . wp_kses( ui_icon( $glyph ), ui_icon_elements() ) . '</span><strong>' . esc_html( get_the_title( $candidate ) ?: '无标题内容' ) . '</strong>';
-			echo '<span class="description">' . esc_html( $type->labels->singular_name . ' · #' . $candidate->ID ) . '</span><span class="llq-icon-link"><span class="screen-reader-text">检查内容</span>' . wp_kses( ui_icon( 'chevron' ), ui_icon_elements() ) . '</span></a></li>';
-		}
-		if ( $shown ) { echo '</ul>'; }
-		else { workspace_empty( '没有找到可编辑的内容', '可按内容编号打开。' ); }
-		echo '</section></div>';
 		return;
 	}
+	$list_state = geo_list_state( $search, geo_list_selection() );
+	geo_studio_tabs( $id, $list_state );
 	$settings = (array) get_option( 'llq_output_settings' );
-	$context = geo_context( $id, geo_brand_profile( $settings ), is_homepage_id( $id ), $selected_type ?: ( $draft['kind'] ?? '' ) );
+	$context = geo_context( $id, geo_brand_profile( $settings ), is_homepage_id( $id ), $selected_type );
 	$kind = $selected_type ?: ( $draft['kind'] ?? ( $context['kind'] ?: 'article' ) );
 	if ( ! isset( $types[$kind] ) ) { $kind = 'general'; }
 	$rows = $draft['rows'] ?? array();
@@ -386,48 +344,34 @@ function render_geo(): void {
 	}
 	$saved_record = get_post_meta( $id, '_llq_geo_publication', true );
 	$record = is_array( $saved_record ) ? $saved_record : array();
-	echo '<section id="llq-geo-evidence" class="llq-panel"><div class="llq-panel-heading"><h2>' . esc_html( get_the_title( $post ) ?: '无标题内容' ) . '</h2><span class="description">' . esc_html( $types[$context['kind']] ?? '普通页面' ) . ' · 已保存正文</span></div>';
-	if ( ! empty( $context['record'] ) ) { render_product_record( $context['record'] ); }
-	$geo = geo_page_report( $post->post_content, $settings, $context, false );
-	render_geo_findings( $geo['findings'], $id );
-	// Keep warnings and extraction failures visible even when there are other findings.
-	$alerts = preg_grep( '/^(?:WARNING|UNKNOWN) · /u', $geo['observations'] );
-	echo '<details class="llq-question"' . ( $alerts ? ' open' : '' ) . '><summary>正文检测记录</summary>';
-	render_geo_observations( $geo['observations'] );
-	echo '</details>';
-	if ( ! $alerts && ! $geo['findings'] && empty( $context['facts'] ) ) {
-		$examples = array(
-			'guide' => '核对步骤适用的版本和读者。',
-			'software' => '核对下载版本和运行平台。',
-			'course' => '核对招生对象、课程内容和时长。',
-			'event' => '核对活动时间、地点和报名条件。',
-			'product' => '对照规格表核对型号、数值、单位和适用条件。',
-			'service' => '核对服务地区、客户和限制条件。',
-			'article' => '核对关键结论的适用时间、例外和出处。',
-		);
-		echo '<p>' . esc_html( $examples[ $context['kind'] ] ?? '核对适用对象和重要结论的依据。' ) . '</p>';
+	echo '<section id="llq-geo-evidence" class="llq-panel llq-g-studio">';
+	geo_studio_panel( $post, geo_saved_report( $post, $context ), geo_light_samples() );
+	echo '<details class="llq-g-more"><summary>更多操作</summary>';
+	echo '<form method="get" class="llq-audit-filters"><input type="hidden" name="page" value="local-search-seo-geo-compose"><input type="hidden" name="post_id" value="' . (int) $id . '">';
+	foreach ( $list_state as $key => $value ) {
+		echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( rawurldecode( (string) $value ) ) . '">';
 	}
-	echo '<div class="llq-actions">';
-	if ( current_user_can( 'manage_options' ) && route_public_post( $id ) ) {
-		echo '<a class="button" href="' . esc_url( inspection_url( array( 'ids' => $id ) ) ) . '">复检公开正文</a>';
+	echo '<label>临时核对用途 <select name="geo_kind"><option value="">自动识别</option>';
+	foreach ( $types as $key => $label ) { echo '<option value="' . esc_attr( $key ) . '"' . selected( $selected_type, $key, false ) . '>' . esc_html( $label ) . '</option>'; }
+	echo '</select></label> <button class="button">核对正文</button></form>';
+	if ( current_user_can( 'manage_options' ) ) {
+		echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">主体与商品字段映射</a> · ';
 	}
-	if ( ! $geo['findings'] && empty( $context['facts'] ) ) {
-		$edit_link = get_edit_post_link( $id, 'raw' );
-		if ( $edit_link ) { echo '<a href="' . esc_url( $edit_link ) . '">编辑原页面</a>'; }
-	}
-	if ( 'product' === $context['kind'] && ! empty( $geo['findings'] ) && current_user_can( 'manage_options' ) ) {
-		echo '<a href="' . esc_url( admin_url( 'admin.php?page=local-search-seo-settings#llq-profile' ) ) . '">商品字段映射</a>';
-	}
-	if ( $draft ) { echo '<a href="#llq-geo-preview">预览草稿</a>'; }
-	if ( $record ) { echo '<a href="#llq-geo-published">已写入的问答</a>'; }
-	echo '</div></section>';
+	$manual = '1' === query_value( 'geo_qa' );
+	$show_answers = $manual || $draft || $rows || $record;
+	$open_url = $show_answers ? '#llq-geo-compose' : add_query_arg( array( 'geo_qa' => '1' ) + $list_state, geo_url( $id ) ) . '#llq-geo-compose';
+	echo '<a href="' . esc_url( $open_url ) . '">编辑问答（选填）</a></details>';
+	if ( $draft ) { echo '<p><a href="#llq-geo-preview">查看问答草稿</a></p>'; }
+	if ( $record ) { echo '<p><a href="#llq-geo-published">已写入的问答与撤回</a></p>'; }
+	echo '</section>';
+	if ( ! $show_answers ) { echo '</div>'; return; }
 	$examples = array(
 		'product' => '例如，某个型号在什么条件下能达到标称精度？答案中写明型号、数值、单位和测试条件，附上规格书。',
 		'article' => '例如，这项规定从哪天开始适用？用一句话回答，再补充生效日期、例外情况和原文链接。',
 		'service' => '例如，哪些地区可以上门服务？列出服务地区、适用客户和服务说明链接。',
 	);
 	echo '<section class="llq-panel llq-answer-guide" aria-label="问答">';
-	echo '<details class="llq-geo-compose" id="llq-geo-compose"' . ( $draft && 'preview' === $result ? ' open' : '' ) . '><summary>' . wp_kses( ui_icon( 'qa' ), ui_icon_elements() ) . '编辑问答（选填）</summary>';
+	echo '<details class="llq-geo-compose" id="llq-geo-compose"' . ( $manual || ( $draft && 'preview' === $result ) ? ' open' : '' ) . '><summary>' . wp_kses( ui_icon( 'qa' ), ui_icon_elements() ) . '编辑问答（选填）</summary>';
 	echo '<p>最多 3 组。草稿仅自己可见，确认写入后公开。</p>';
 	geo_form( $id, 'preview' );
 	echo '<label>页面类型 <select name="kind">';

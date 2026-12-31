@@ -7,9 +7,29 @@
 	const ids = form.elements.ids;
 	const url = form.elements.url;
 	const selectedPage = form.querySelector('[data-llq-selected-page]');
+	const help = form.querySelector('[data-llq-product-compare]');
+	const instructions = help.textContent;
+	const tooLarge = value => {
+		const max = ids.dataset.idMax;
+		return !!max && (value.length > max.length || (value.length === max.length && value > max));
+	};
+	function checkIds(active) {
+		const values = active ? ids.value.trim().split(/[\s,，]+/u).filter(Boolean) : [];
+		const num = new Set(values.map(value => value === '0' ? ids.dataset.frontId : value)).size;
+		let error = '';
+		if (values.length > 3) error = '一次最多填写 3 个编号，请分批复检。';
+		else if ((active && ids.value && !values.length) || values.some(v => !/^(0|[1-9][0-9]*)$/.test(v) || tooLarge(v))) {
+			error = '请输入有效的数字编号。首页填 0，多个编号用逗号分隔。';
+		}
+		ids.setCustomValidity(error);
+		ids.setAttribute('aria-invalid', error ? 'true' : 'false');
+		help.textContent = error || (num < values.length ? '有重复页面，将合并为 ' + num + ' 页复检。' : instructions);
+		help.classList.toggle('llq-input-error', !!error);
+	}
 	function sync() {
 		const byUrl = form.elements.lookup.value === 'url';
-		form.querySelector('[data-llq-product-compare]').hidden = byUrl;
+		help.hidden = byUrl;
+		checkIds(!byUrl);
 		ids.parentElement.hidden = byUrl;
 		url.parentElement.hidden = !byUrl;
 		if (selectedPage) selectedPage.hidden = byUrl || ids.value !== ids.defaultValue;

@@ -176,3 +176,60 @@
 @media (forced-colors: active) {
 	.llq-serp button[aria-pressed="true"] { outline: 1px solid Highlight; }
 }
+
+/* Show the live sources next to the preview. Never style the host editor's controls. */
+.llq-serp-origins {
+	display:flex; align-items:center; flex-wrap:wrap; gap:6px 24px;
+	margin-block-start:12px; font-size:13px; line-height:1.55;
+}
+.llq-serp-origins > span { color:#617187; display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+.llq-serp-origins strong { color:#215e8e; font-weight:600; }
+.llq-serp-origins [data-manual="1"] { color:#26394e; }
+.llq-serp .llq-serp-caption { margin-top:3px; }
+.llq-overrides { max-width:100%; min-width:0; padding:0; margin:8px 0 14px; color:#172b44; border-block:1px solid #dce5ef; background:transparent; }
+.llq-overrides [hidden],.llq-home-field [hidden] { display:none!important; }
+.llq-overrides > summary,.llq-term-controls > summary {
+	cursor:pointer; display:flex; flex-wrap:wrap; align-items:center; gap:9px; list-style:none;
+	min-height:43px; padding-block:4px; color:#1755a5; font-size:14px; font-weight:600;
+}
+.llq-overrides > summary::-webkit-details-marker,.llq-term-controls > summary::-webkit-details-marker { display:none; }
+.llq-overrides > summary::before,.llq-term-controls > summary::before {
+	content:""; display:inline-block; width:6px; height:6px; margin-inline:2px 4px;
+	border-inline-end:1.5px solid currentColor; border-block-end:1.5px solid currentColor;
+	transform:rotate(-45deg);
+}
+.llq-overrides[open] > summary::before,.llq-term-controls[open] > summary::before { transform:rotate(45deg) translate(-1px,-1px); }
+.llq-overrides > summary small { color:#596d84; font-size:12px; font-weight:400; }
+.llq-overrides .llq-override { margin-block:5px 10px; }
+.llq-overrides .llq-override-head { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin-bottom:4px; }
+.llq-overrides .llq-override-head label { margin:0 auto 0 0; padding:0; color:#1a314d; font-size:13px; font-weight:600; display:inline; }
+.llq-overrides .llq-override-head button,.llq-home-field button.button-link {
+	background:transparent; border:none; padding:0; color:#1755a5; font-size:13px;
+	line-height:1.6; min-height:28px; cursor:pointer; text-decoration:none;
+}
+.llq-overrides .llq-override-head button:hover,.llq-home-field button.button-link:hover { text-decoration:underline; }
+.llq-overrides .llq-override-head button:disabled { opacity:.65; cursor:wait; }
+.llq-overrides .llq-override :is(input,textarea) {
+	width:100%; max-width:100%; min-width:0; margin:0; border-radius:6px; border:1px solid #aab9cd; padding:7px 10px;
+	background:#fff; font:inherit; line-height:1.55; color:#14283d; box-sizing:border-box; height:auto;
+}
+.llq-overrides .llq-override textarea { resize:vertical; min-height:78px; }
+.llq-overrides .llq-override :is(input,textarea):focus { border-color:#2271b1; outline:1px solid #2271b1; }
+.llq-overrides [data-seo-message] { display:block; color:#526780; font-size:12px; margin-bottom:12px; }
+.llq-builder [data-seo-topic] :is(input[type=text],select) { display:block; width:100%; border:1px solid #aab9cd; min-height:34px; border-radius:6px; padding:6px; }
+.llq-builder .llq-serp { margin-block:8px; }
+.llq-builder .llq-override-head { gap:6px; }
+.llq-builder .llq-override-head button { min-height:32px; }
+.llq-builder .llq-override :is(input,textarea) { font-size:14px; line-height:1.6; }
+.llq-term-controls { margin-bottom:8px; }
+@media(max-width:782px){
+	.llq-overrides .llq-override-head button,.llq-home-field button.button-link { min-height:38px; }
+	.llq-overrides .llq-override :is(input,textarea) { font-size:16px; }
+	.llq-overrides > summary small { font-size:12px; }
+}
+
+.llq-workspace .llq-seo-patterns:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:16px; }
+.llq-workspace .llq-seo-patterns button[aria-pressed="true"] { color:#1256a3; background:#edf5ff; border-color:#3278be; }
+.llq-workspace #llq-templates .llq-template-fields { margin:8px 0 12px; border-top:1px solid #e3e8ef; }
+.llq-workspace #llq-templates .llq-template-fields summary { padding:11px 0; color:#145599; cursor:pointer; font-weight:600; }
+.llq-workspace #llq-templates [data-pattern-status]:empty { display:none; }

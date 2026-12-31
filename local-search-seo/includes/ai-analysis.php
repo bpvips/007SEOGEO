@@ -3,6 +3,7 @@ namespace LocalSearchSEO\AI;
 
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/geo-navigation.php';
 require_once __DIR__ . '/ai-usage.php';
 require_once __DIR__ . '/ai-history.php';
 require_once __DIR__ . '/ai-explanations.php';
@@ -42,6 +43,7 @@ function reviewed_text( string $raw, int $limit, bool &$redacted, bool &$truncat
 		return '';
 	}
 	$text = preg_replace( '~<!--.*?-->|<(script|style|template|pre|code|noscript|form)\b[^>]*>.*?</\1\s*>~is', ' ', $raw );
+	if ( null !== $parts ) { $text = \LocalSearchSEO\geo_excerpt_without_navigation( (string) $text ); }
 	$text = preg_replace( '~</?[a-z][^>]*>~i', ' ', strip_shortcodes( (string) $text ) );
 	$text = html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	$text = trim( (string) preg_replace( '/[\s\p{Z}\p{Cc}]+/u', ' ', $text ) );

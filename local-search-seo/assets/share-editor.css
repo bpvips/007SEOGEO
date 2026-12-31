@@ -47,6 +47,10 @@
 	box-shadow: 0 1px 4px #122b5721, 0 0 0 1px #d6e2f4;
 }
 .llq-social-switch button:focus-visible { outline: 2px solid #1357ef; outline-offset: 2px; }
+.llq-social .llq-social-copy { border:0; padding:0; margin:8px 0 12px; }
+.llq-social .llq-social-copy summary { cursor:pointer; padding:9px 0; color:#155692; font-weight:600; }
+.llq-social .llq-social-copy button { line-height:32px; }
+.llq-social .llq-social-copy [hidden] { display:none!important; }
 .llq-social-layout {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0,1fr));

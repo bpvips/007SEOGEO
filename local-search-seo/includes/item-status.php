@@ -198,7 +198,7 @@ function item_status_result( int $id, array $state, $rows ): array {
 	if ( 'passed' === $status ) { $reasons[] = '本次站内检查未发现问题。'; }
 	$advice = empty( $row['note'] ) && ! empty( $row['issues'] ) && isset( $tones[$status] )
 		? audit_issue_advice( $row['issues'][0], $row['reason'] ) : '';
-	$label = audit_status_labels()[$status];
+	$label = audit_row_status_label( $row );
 	if ( 'uncertain' === ( $row['read_state'] ?? '' ) ) {
 		if ( 'passed' === $status ) { $label = '站内通过'; }
 		$reasons[] = '已读取公开页面，缓存时效未验证。此灯不代表网站已收录。';
@@ -290,12 +290,12 @@ function render_item_light_link( \WP_Post $post, array $result, bool $geo ): voi
 	<?php
 }
 
-function render_item_editor_status( $post ): void {
+function render_item_editor_status( $post, ?array $geo_report = null, ?array $samples = null ): void {
 	if ( ! $post instanceof \WP_Post || 'auto-draft' === $post->post_status || ! current_user_can( 'edit_post', $post->ID ) ) { return; }
 	$media = 'attachment' === $post->post_type;
 	if ( $media ? ! wp_attachment_is_image( $post ) : ! in_array( $post->post_type, audit_content_types(), true ) ) { return; }
 	$results = array( 'seo' => item_status_for_post( $post ) );
-	if ( ! $media ) { $results['geo'] = geo_light_result( $post, geo_light_samples() ); }
+	if ( ! $media ) { $results['geo'] = geo_light_result( $post, $samples ?? geo_light_samples(), $geo_report ); }
 	echo '<div class="llq-editor-lights">';
 	foreach ( $results as $kind => $result ) :
 		$geo = 'geo' === $kind;
